@@ -259,6 +259,17 @@
   .sum-table tr.sum-group.warn td { color: var(--warn); }
   .sum-table td.sum-removed { color: var(--bad); }
   .sum-table td.sum-missing { color: var(--warn); }
+  .mgr-table { font-size: 13px; }
+  .mgr-table th, .mgr-table td { padding: 5px 8px; }
+  .mgr-table th.num { font-size: 12px; line-height: 1.2; white-space: normal; cursor: help; }
+  .mgr-table td.num, .mgr-table th.num { text-align: right; }
+  .mgr-table td.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .mgr-table td.bad, .mgr-table b.bad { color: var(--bad); }
+  .mgr-table td.warn { color: var(--warn); }
+  .fix-summary .mgr-wrap { max-height: none; }
+  .mgr-note { margin: 4px 0 12px; }
+  .sum-filter { margin: 0 0 6px; font-size: 13px; }
+  .sum-filter select { font-size: 13px; padding: 2px 4px; }
   .score-cell { display: flex; gap: 6px; align-items: center; }
   .score-cell select { max-width: 160px; }
   .fix-table input.score-note { margin-top: 4px; width: 100%; max-width: 280px; font-size: 13px; }

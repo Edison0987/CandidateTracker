@@ -2194,7 +2194,9 @@
     var o = state.overrides[app.key] || {};
     if (catId === 'conflict') {
       var line = state.rowChoices[app.key];
-      return 'Used line ' + line + (app.statusRaw ? ' (' + app.statusRaw + (app.date ? ', ' + Core.formatDate(app.date) : '') + ')' : '');
+      var others = (app.lines || []).filter(function (l) { return l !== Number(line); });
+      return 'Used line ' + line + (app.statusRaw ? ' (' + app.statusRaw + (app.date ? ', ' + Core.formatDate(app.date) : '') + ')' : '') +
+        (others.length ? '; ' + (others.length === 1 ? 'line ' : 'lines ') + others.join(', ') + ' combined into it' : '');
     }
     if (catId === 'status') return 'Status → ' + (app.statusLabel || o.status);
     if (catId === 'date') return 'Status date → ' + (app.date ? Core.formatDate(app.date) : o.date);
@@ -2209,6 +2211,71 @@
   }
   var MISSING_TEXT = { conflict: 'Clashing details not resolved', status: 'Status still missing', date: 'Status date still missing',
     score: 'Score still missing', manager: 'Still no hiring manager', attention: 'Still to check' };
+
+  // Per hiring manager: rows in the file -> what happened to them -> what is in the email.
+  function breakdownHtml(list) {
+    if (!list.length) return '';
+    function n(v, sign, cls) {
+      return v ? '<td class="num ' + (cls || '') + '">' + sign + v + '</td>' : '<td class="num muted">0</td>';
+    }
+    var h = '<h4 class="sum-head">Each hiring manager: from the file to the email</h4>' +
+      '<div class="fix-table-wrap mgr-wrap"><table class="fix-table mgr-table"><thead><tr>' +
+      '<th>Hiring manager</th>' +
+      '<th class="num" title="Candidate rows with this manager in the export file">In the file</th>' +
+      '<th class="num" title="Rows you removed for this report (step 2)">Removed by you</th>' +
+      '<th class="num" title="Extra rows for the same person and job, combined into one">Combined</th>' +
+      '<th class="num" title="Candidates who ended up under a different manager (−), or came from another manager or from no manager (+)">Moved</th>' +
+      '<th class="num" title="Hired, rejected, withdrawn...: no email line">Finished</th>' +
+      '<th class="num" title="Still being checked (Needs your attention): named at the end of the email">Being checked</th>' +
+      '<th class="num" title="Listed in the email as on track, no action needed yet">On track</th>' +
+      '<th class="num" title="Listed in the email as needing a next step">Stuck</th>' +
+      '</tr></thead><tbody>';
+    list.forEach(function (m) {
+      var moved = (m.movedOut ? '−' + m.movedOut : '') + (m.movedOut && m.movedIn ? ' ' : '') + (m.movedIn ? '+' + m.movedIn : '');
+      h += '<tr><td>' + (m.key ? '<button type="button" class="link mgr-pick" data-key="' + esc(m.key) + '">' + esc(m.name) + '</button>' +
+          (m.damaged === m.inFile ? ' <span class="muted small" title="Read from a damaged row whose columns may be shifted, so this may not be a manager">(damaged row)</span>' : '')
+          : '<button type="button" class="link mgr-pick" data-key="">No manager in the file</button>') + '</td>' +
+        '<td class="num"><b>' + m.inFile + '</b></td>' + n(m.removed, '−', 'bad') + n(m.combined, '−') +
+        (moved ? '<td class="num">' + moved + '</td>' : '<td class="num muted">0</td>') +
+        n(m.finished, '') + n(m.review, '', 'warn') + n(m.onTrack, '') +
+        '<td class="num"><b class="' + (m.stuck ? 'bad' : '') + '">' + m.stuck + '</b></td></tr>';
+    });
+    h += '</tbody></table></div>' +
+      '<p class="small muted mgr-note">Each line adds up: in the file − removed − combined ± moved = finished + being checked + on track + stuck. ' +
+      'The email\'s follow-up list is the "Stuck" number; on track candidates are listed below it, and "being checked" ones are named at the end. ' +
+      'Finished candidates get no line. Candidates with no manager are not in any email (see "No managers assigned"). Click a name to see their rows below.</p>';
+    return h;
+  }
+  function wireSummaryFilter() {
+    var sel = $('sumMgr');
+    if (!sel) return;
+    function apply() {
+      var k = sel.value, shown = 0;
+      var trs = Array.prototype.slice.call(document.querySelectorAll('#sumTable tbody tr'));
+      trs.forEach(function (tr) {
+        if (tr.classList.contains('sum-group')) return;
+        var on = k === '*' || tr.getAttribute('data-m').indexOf('|' + k + '|') !== -1;
+        tr.classList.toggle('hidden', !on);
+        if (on) shown++;
+      });
+      // Hide a step's heading when none of its rows are shown.
+      trs.forEach(function (tr, i) {
+        if (!tr.classList.contains('sum-group')) return;
+        var any = false;
+        for (var j = i + 1; j < trs.length && !trs[j].classList.contains('sum-group'); j++) if (!trs[j].classList.contains('hidden')) any = true;
+        tr.classList.toggle('hidden', !any);
+      });
+      $('sumMgrCount').textContent = k === '*' ? '' : (shown ? plural(shown, 'row') : 'Nothing changed for this manager');
+    }
+    sel.addEventListener('change', apply);
+    Array.prototype.forEach.call(document.querySelectorAll('.mgr-pick'), function (b) {
+      b.addEventListener('click', function () {
+        sel.value = b.getAttribute('data-key');
+        apply();
+        sel.scrollIntoView({ block: 'nearest' });
+      });
+    });
+  }
 
   function showWizardSummary() {
     wiz.sending = false;
@@ -2236,18 +2303,45 @@
     nSaved += edits.length;
     var noAddr = managersInFile().filter(function (m) { return !m.email && m.open; }).map(function (m) { return m.name; });
 
-    function row(name, job, change, cls) {
-      return '<tr><td><b>' + esc(name || '(no name)') + '</b></td><td>' + esc(job || '—') + '</td><td class="' + (cls || '') + '">' + change + '</td></tr>';
+    // Hiring manager as written on that line of the file (what the office counts in the
+    // export); one added in step 6 or from Settings says so. m.keys: the managers it counts for.
+    function mgrOfRec(rec) {
+      var file = rec.fileManager != null ? rec.fileManager : (rec.manager || '');
+      return { text: file || '—', keys: [Core.managerKey(file)] };
+    }
+    function mgrOfApp(app) {
+      var rec = (app.allRecords || []).filter(function (r) { return r.line === app.line; })[0];
+      var file = rec ? (rec.fileManager != null ? rec.fileManager : rec.manager || '') : (app.manager || '');
+      var final = app.assignedManager || '';
+      var keys = [Core.managerKey(file), Core.managerKey(final)];
+      if (app.edited) return { text: (final || '—') + ' (corrected by you)', keys: keys };
+      if (file) return { text: file + (final && Core.managerKey(final) !== Core.managerKey(file) ? ' → ' + final : ''), keys: keys };
+      if (!final) return { text: '—', keys: keys };
+      return { text: final + (app.managerSource === 'assigned' ? ' (added by you)' : app.managerSource === 'job-default' ? ' (from Settings)' : ' (from another row)'), keys: keys };
+    }
+    function row(name, job, change, cls, m) {
+      return '<tr data-m="|' + esc(m.keys.join('|')) + '|"><td><b>' + esc(name || '(no name)') + '</b></td><td>' + esc(job || '—') + '</td><td>' + esc(m.text) + '</td><td class="' + (cls || '') + '">' + change + '</td></tr>';
     }
     function group(title, n, cls) {
-      return '<tr class="sum-group ' + (cls || '') + '"><td colspan="3">' + esc(title) + ' <span class="muted small">(' + n + ')</span></td></tr>';
+      return '<tr class="sum-group ' + (cls || '') + '"><td colspan="4">' + esc(title) + ' <span class="muted small">(' + n + ')</span></td></tr>';
     }
+    // Rows the tool combined by itself (same person and job): exact copies, older statuses.
+    var combined = [];
+    state.result.applications.forEach(function (app) {
+      if (state.rowChoices[app.key]) return;   // listed under "Clashing details"
+      (app.allRecords || []).forEach(function (rec) {
+        if (rec.line !== app.line) combined.push({ app: app, rec: rec });
+      });
+    });
+    combined.sort(function (a, b) { return a.rec.line - b.rec.line; });
+    var breakdown = Core.managerBreakdown(state.result);
 
     var html = '<div class="fix-summary">';
     // The same summary boxes as on the page, with your changes already counted in.
     renderStats(state.result);
     html += '<h4 class="sum-head">This week\'s results, with your changes</h4><div class="stats sum-stats">' + $('stats').innerHTML + '</div>' +
       '<div class="small muted sum-reconcile' + ($('reconcile').classList.contains('note') ? ' note' : '') + '">' + esc($('reconcile').textContent) + '</div>' +
+      breakdownHtml(breakdown) +
       '<h4 class="sum-head">What you changed</h4>';
     html += '<p class="fix-cat ms-intro">' +
       '<span class="ms-stat good">' + plural(nSaved, 'detail') + ' filled in</span>' +
@@ -2255,31 +2349,44 @@
       (skipped.length ? '<span class="ms-stat warn">' + skipped.length + ' still missing</span>' : '') +
       '<span class="ms-stat' + (noAddr.length ? ' warn' : ' good') + '">' + (noAddr.length ? plural(noAddr.length, 'manager') + ' without an email address' : 'All manager emails saved') + '</span></p>';
 
-    if (!nSaved && !removed.length && !skipped.length) {
+    if (!nSaved && !removed.length && !skipped.length && !combined.length) {
       var left = fixRemaining(state.result, false);
       html += left.total ? '<p>You haven\'t changed anything yet. ' + plural(left.total, 'detail is', 'details are') + ' still missing (see the steps above); those candidates stay in "Needs your attention" or "No managers assigned".</p>'
         : '<p>Nothing needed changing. The lists are ready.</p>';
     } else {
-      html += '<div class="fix-table-wrap"><table class="fix-table sum-table"><thead><tr><th>Candidate</th><th>Job</th><th>What changed</th></tr></thead><tbody>';
+      html += '<div class="sum-filter"><label>Show rows for <select id="sumMgr"><option value="*">all hiring managers</option>' +
+        breakdown.map(function (m) { return '<option value="' + esc(m.key) + '">' + esc(m.key ? m.name : 'no manager in the file') + '</option>'; }).join('') +
+        '</select></label> <span id="sumMgrCount" class="muted small"></span></div>';
+      html += '<div class="fix-table-wrap"><table class="fix-table sum-table" id="sumTable"><thead><tr><th>Candidate</th><th>Job</th><th>Hiring manager (in the file)</th><th>What changed</th></tr></thead><tbody>';
       FIX_CATS.forEach(function (cat, i) {
         var items = byCat[cat.id] || [];
         if (cat.id === 'multi' && removed.length) {
           html += group((i + 1) + '. ' + cat.chip + ': rows removed', removed.length, 'bad');
           removed.forEach(function (rec) {
-            html += row(rec.name, rec.job, 'Removed line ' + rec.line + ' <span class="muted">(' + esc(rec.statusRaw || 'no status') + ')</span>', 'sum-removed');
+            html += row(rec.name, rec.job, 'Removed line ' + rec.line + ' <span class="muted">(' + esc(rec.statusRaw || 'no status') + ')</span>', 'sum-removed', mgrOfRec(rec));
+          });
+        }
+        if (cat.id === 'multi' && combined.length) {
+          html += group('Rows combined by the tool (same person and job)', combined.length);
+          combined.forEach(function (c) {
+            html += row(c.rec.name || c.app.name, c.rec.job || c.app.job, 'Line ' + c.rec.line + ' <span class="muted">(' + esc(c.rec.statusRaw || 'no status') + ')</span> combined into line ' + c.app.line +
+              (c.app.statusRaw ? ' <span class="muted">(' + esc(c.app.statusRaw) + ')</span>' : ''), '', mgrOfRec(c.rec));
           });
         }
         if (cat.id === 'attention' && edits.length) {
           html += group((i + 1) + '. ' + cat.chip + ': rows corrected', edits.length);
-          edits.forEach(function (e) { html += row(e.app.name, e.app.job, 'Corrected the values on line ' + esc(e.line)); });
+          edits.forEach(function (e) {
+            var m = e.app.key ? mgrOfApp(e.app) : { text: (state.rowEdits[e.line].manager || '—') + ' (corrected by you)', keys: [Core.managerKey(state.rowEdits[e.line].manager || '')] };
+            html += row(e.app.name, e.app.job, 'Corrected the values on line ' + esc(e.line), '', m);
+          });
         }
         if (!items.length) return;
         html += group((i + 1) + '. ' + cat.chip, items.length);
-        items.forEach(function (it) { html += row(it.app.name, it.app.job, esc(it.text)); });
+        items.forEach(function (it) { html += row(it.app.name, it.app.job, esc(it.text), '', mgrOfApp(it.app)); });
       });
       if (skipped.length) {
         html += group('Skipped: still missing', skipped.length, 'warn');
-        skipped.forEach(function (it) { html += row(it.app.name, it.app.job, esc(it.text), 'sum-missing'); });
+        skipped.forEach(function (it) { html += row(it.app.name, it.app.job, esc(it.text), 'sum-missing', mgrOfApp(it.app)); });
       }
       html += '</tbody></table></div>';
     }
@@ -2287,6 +2394,7 @@
     if (noAddr.length) html += '<p class="fix-hint">No email address yet for ' + esc(noAddr.join(', ')) + '. Their emails can still be copied.</p>';
     html += '<p class="fix-hint">Nothing in the export file is changed. You can undo any of this under "Details you filled in" on the page.</p></div>';
     $('fixBody').innerHTML = html;
+    wireSummaryFilter();
     $('fixBack').classList.toggle('hidden', !wiz.history.length);
     $('fixBack').disabled = false;
     $('fixSkip').classList.add('hidden');

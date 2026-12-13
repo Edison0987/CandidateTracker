@@ -139,3 +139,28 @@ test('a damaged row gets a best guess, and the office can correct its values', (
   assert.ok(ignored.applications.some((a) => a.name === 'Sound Row'));
   assert.ok(!ignored.applications.some((a) => a.name === 'X'));
 });
+
+test('per-manager breakdown: every row in the file is accounted for, and "stuck" matches the email', () => {
+  const files = ['messy.csv', 'attention.csv', 'qa-mix.csv'].map((f) => fs.readFileSync(path.join(__dirname, 'fixtures', f), 'utf8'));
+  files.forEach((text) => {
+    const r = run(text, { removedLines: { 3: true } });
+    const b = Core.managerBreakdown(r);
+    assert.equal(b.reduce((n, m) => n + m.inFile, 0), r.counts.dataRows);
+    b.forEach((m) => {
+      assert.equal(m.inFile - m.removed - m.combined - m.movedOut + m.movedIn, m.finished + m.review + m.onTrack + m.stuck, m.name);
+      const em = r.managers.find((x) => x.key === m.key);
+      if (em) assert.equal(m.stuck, em.stuck.length, m.name);
+    });
+  });
+  // A removed row counts under the manager written on it; a manager added by the office is "moved in".
+  const text = H + 'A,a@x.com,Plumber,Dana Wu,Offer Sent,2026-11-01,\n' +
+    'B,b@x.com,Plumber,Dana Wu,Offer Sent,2026-11-01,\n' +
+    'C,c@x.com,Plumber,,Offer Sent,2026-11-01,\n' +
+    'D,d@x.com,Plumber,dana wu,Hired,2026-11-01,\n' +
+    'A,a@x.com,Plumber,Dana Wu,Offer Sent,2026-11-01,\n';
+  const r = run(text, { removedLines: { 3: true }, assignments: { 'c@x.com|plumber|c': 'Dana Wu' } });
+  const dana = Core.managerBreakdown(r).find((m) => m.key === 'dana wu');
+  assert.deepEqual([dana.inFile, dana.removed, dana.combined, dana.movedIn, dana.finished, dana.stuck], [4, 1, 1, 1, 1, 2]);
+  const none = Core.managerBreakdown(r).find((m) => m.key === '');
+  assert.deepEqual([none.inFile, none.movedOut], [1, 1]);
+});

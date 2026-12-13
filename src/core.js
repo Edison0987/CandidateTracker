@@ -696,6 +696,7 @@
         notes: [],
         problems: []      // reasons this row cannot be trusted as read
       };
+      rec.fileManager = rec.manager;   // as written in the file, before any correction
       // A row that spans several lines swallowed the lines after it (stray quote mark).
       var endLine = parsed.endLines[r];
       if (endLine > rec.line && wrappedNormally(row, r)) {
@@ -979,6 +980,62 @@
     result.review.sort(sortForDisplay);
 
     return result;
+  }
+
+  /**
+   * Per hiring manager, where the rows the file lists under them ended up, so the
+   * office can see why "42 rows for Dana Wu in the file" became "35 in the email".
+   * For each manager:  inFile - removed - combined - movedOut + movedIn
+   *                    = finished + review + onTrack + stuck
+   * movedOut/movedIn: the candidate ended up under a different manager (one added by
+   * you or from Settings, another row of the same candidate, or none for a damaged row).
+   * Rows with no manager in the file are counted under key '' ("no manager in the file").
+   */
+  function managerBreakdown(result) {
+    var rows = {};
+    var order = [];
+    var spell = {};
+    function get(name) {
+      var k = managerKey(name || '');
+      if (!rows[k]) {
+        rows[k] = { key: k, name: '', inFile: 0, removed: 0, combined: 0, movedOut: 0, movedIn: 0,
+          finished: 0, review: 0, onTrack: 0, stuck: 0, damaged: 0 };
+        order.push(k);
+      }
+      if (name) (spell[k] = spell[k] || {})[name] = ((spell[k] || {})[name] || 0) + 1;
+      return rows[k];
+    }
+    (result.removed || []).forEach(function (rec) {
+      var m = get(rec.fileManager != null ? rec.fileManager : rec.manager);
+      m.inFile++; m.removed++;
+      if (rec.malformed) m.damaged++;
+    });
+    (result.applications || []).forEach(function (app) {
+      var final = app.assignedManager || '';
+      (app.allRecords || []).forEach(function (rec) {
+        var m = get(rec.fileManager != null ? rec.fileManager : rec.manager);
+        m.inFile++;
+        if (rec.malformed) m.damaged++;   // its columns may be shifted: the "manager" may be another value
+        if (rec.line !== app.line) { m.combined++; return; }
+        var to = get(final);
+        if (to !== m) { m.movedOut++; to.movedIn++; }
+        if (app.outcome === 'closed') to.finished++;
+        else if (app.outcome === 'stuck') to.stuck++;
+        else if (app.outcome === 'on-track') to.onTrack++;
+        else to.review++;
+      });
+    });
+    // Show each manager as the emails do (the most common spelling).
+    var shown = {};
+    (result.managers || []).concat(result.finishedManagers || []).forEach(function (m) { shown[m.key] = m.name; });
+    order.forEach(function (k) {
+      var names = spell[k] ? Object.keys(spell[k]).sort(function (a, b) { return spell[k][b] - spell[k][a]; }) : [];
+      rows[k].name = shown[k] || names[0] || '';
+    });
+    return order.map(function (k) { return rows[k]; }).sort(function (a, b) {
+      if (!a.key !== !b.key) return a.key ? -1 : 1;   // "no manager" last
+      return a.name.localeCompare(b.name);
+    });
   }
 
   function sortForDisplay(a, b) {
@@ -1589,6 +1646,8 @@
     isoDate: isoDate,
     toReportDate: toReportDate,
     analyze: analyze,
+    managerBreakdown: managerBreakdown,
+    managerKey: managerKey,
     buildEmail: buildEmail,
     emailModel: emailModel,
     otherJobNotes: otherJobNotes,

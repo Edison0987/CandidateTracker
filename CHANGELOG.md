@@ -37,6 +37,7 @@ Each entry says what I asked for, what changed, and how it was checked. Where a 
 | 28. Fix unknown statuses and damaged rows in the tool | 13 Dec, midday | 76 |
 | 29. Paste keys for Windows and Mac | 13 Dec, midday | 76 |
 | 30. Going back to "Needs your attention" keeps your answers | 13 Dec, afternoon | 76 |
+| 31. Summary: hiring manager column and per-manager count | 13 Dec, afternoon | 77 |
 
 ---
 
@@ -720,3 +721,25 @@ What changed:
 - Change Ben's date to the other reading, set Zoe's status to "leave for now", cancel Gus's edit, and save. Ben's date changes; Zoe and Gus are back in "Needs your attention"; the spelling is removed from Settings and the "On Hold" new status is kept.
 - Going back again shows the new state. No errors; 76 tests pass.
 - Evidence: `needs-attention-back.png`
+
+## 31. Summary: hiring manager column and per-manager count
+
+**Asked for:** add each candidate's hiring manager to the "What you changed" table, to count how many rows were removed per manager. The user's file had 42 rows under Dana Wu but 35 candidates in her email. Product owner's answers, 13 Dec: column plus a per-manager count; the manager column shows the manager **as written in the file**.
+
+What changed:
+- **Each hiring manager: from the file to the email.** A new table in the summary, one line per manager. It shows rows in the file, then removed by you, combined (extra rows for the same person and job), moved (to or from another manager), finished, being checked, on track and stuck. Each line adds up: in the file − removed − combined ± moved = finished + being checked + on track + stuck. "Stuck" is the number in the email's follow-up list.
+  - Rows with no manager have their own line, "No manager in the file".
+  - A "manager" read from a damaged row (shifted columns, e.g. a job title) is marked "(damaged row)".
+- **Hiring manager (in the file)** column in "What you changed":
+  - a manager added in step 6 shows "(added by you)"; one from Settings shows "(from Settings)";
+  - a corrected row shows "(corrected by you)";
+  - a candidate who ended up under someone else shows "file name → new name".
+- **Show rows for [manager]** filters the table. Clicking a name in the count table does the same.
+- **Rows combined by the tool** is a new group in the table. It lists rows merged automatically (exact copies, older statuses), so every "Combined" count can be traced to a line. "Clashing details" rows now also say which lines were combined into the one used.
+- `Core.managerBreakdown(result)` (in [src/core.js](src/core.js)) does the counting; each row keeps the manager written in the file (`fileManager`) even after a correction.
+
+**Checked:**
+- In Chrome, with `tests/fixtures/messy.csv` and `qa-mix.csv`: the table, the filter (Dana Wu → 7 rows; no manager → 4) and the step headings hide when empty. No errors.
+- Every line adds up for every test and QA file (and the 12,000-row file), and the row totals equal the candidate rows read.
+- **Tests:** 77 pass. The new test in [tests/attention.test.js](tests/attention.test.js) covers the sums, "stuck" matching the email, a removed row counted under its file manager, and a manager added by you counted as moved.
+- Evidence: `summary-per-manager.png`
