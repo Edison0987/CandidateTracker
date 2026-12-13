@@ -1,6 +1,6 @@
 # Changes since QA round 2: for review
 
-> **Status, 13 Dec ~10:05: done; kept as a record.** QA used this document for round 3 ([qa/round3/ROUND3-REPORT.md](../qa/round3/ROUND3-REPORT.md)). The QA agent then fixed N1, N2, N3, R3-1 and R3-2 (CHANGELOG §25, decisions 31–35), and the development agent added §24. The build hashes below are out of date: the current build is in [SUBMISSION-CHECKLIST.md](SUBMISSION-CHECKLIST.md).
+> **Status, 13 Dec ~10:05: done; kept as a record.** QA used this document for round 3 ([qa/round3/ROUND3-REPORT.md](../qa/round3/ROUND3-REPORT.md)). The QA agent then fixed N1, N2, N3, R3-1 and R3-2 (CHANGELOG §25, decisions 31–35), and the development agent added §24. The build hashes below are out of date: the current build is in [SUBMISSION-CHECKLIST.md](SUBMISSION-CHECKLIST.md). *13 Dec, late evening:* `docs/SUGGESTED-EDITS-NEXT-STEP.md`, mentioned in §6 below, has been deleted. Its README fixes were applied, and the rest was dropped (decisions.md, "Assessment Completed wording").
 
 **For:** the independent QA reviewer
 **Prepared:** 13 Dec 2026, 01:00 (UTC+8), by the documentation agent. I didn't write any of the code below. This replaces the 12 Dec 19:35 version of this file and covers **every** change since your round 2 report (12 Dec, 17:51).

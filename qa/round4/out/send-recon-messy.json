@@ -1,0 +1,96 @@
+[
+ {
+  "manager": "Dana Wu",
+  "line": "From the file to this email: 14 rows in the file − 8 being checked = 6 stuck in this email Show the 8 rows not in the stuck list",
+  "head": "Dana Wu 6 stuck 8 to check",
+  "rows": [
+   [
+    "6",
+    "Cy Diaz",
+    "Office Assistant",
+    "Being checked: Status date could be read either way round, and this file writes dates both ways: \"11/12/26\" could be 12 Nov 2026 or 11 Dec 2026. Named at the end of the email"
+   ],
+   [
+    "8",
+    "Ed Ford",
+    "Office Assistant",
+    "Being checked: Status date is not a real date (\"31/02/2026\"). Named at the end of the email"
+   ],
+   [
+    "9",
+    "Flo Gray",
+    "Office Assistant",
+    "Being checked: Status date is in a format the tool does not recognise (\"next tuesday\"). Named at the end of the email"
+   ],
+   [
+    "10",
+    "Gus Hill",
+    "Office Assistant",
+    "Being checked: Status date 15 Jan 2027 is after the report date. Named at the end of the email"
+   ],
+   [
+    "11",
+    "Hal Ito",
+    "Office Assistant",
+    "Being checked: Unknown status \"On Hold\": the tool has no rule for it (a typo, or a status it doesn't know yet). Named at the end of the email"
+   ],
+   [
+    "12",
+    "Ida Jones",
+    "Office Assistant",
+    "Being checked: No status. Named at the end of the email"
+   ],
+   [
+    "13",
+    "Jo King",
+    "Office Assistant",
+    "Being checked: No email address, so the tool cannot tell whether other rows are the same person. Named at the end of the email"
+   ],
+   [
+    "14",
+    "Jo King",
+    "Office Assistant",
+    "Being checked: No email address, so the tool cannot tell whether other rows are the same person. Named at the end of the email"
+   ]
+  ],
+  "foot": "Row numbers are as in Excel or Google Sheets (the heading is row 1). The other 6 rows with Dana Wu in the file are in the stuck list."
+ },
+ {
+  "manager": "Mike Torres",
+  "line": "From the file to this email: 10 rows in the file − 2 combined − 1 moved to someone else − 1 finished − 1 being checked = 5 stuck in this email Show the 5 rows not in the stuck list",
+  "head": "Mike Torres 5 stuck 1 to check",
+  "rows": [
+   [
+    "18",
+    "Max Ng",
+    "Plumber",
+    "Finished (Rejected): no line in the email"
+   ],
+   [
+    "19",
+    "Ned Oh",
+    "Plumber",
+    "Being checked: Conflicting rows for the same application (lines 19, 20: Send Assessment on 15 Nov 2026, then Interview Requested on 15 Nov 2026) and the dates do not show which is current. Named at the end of the email"
+   ],
+   [
+    "20",
+    "Ned Oh",
+    "Plumber",
+    "Combined into row 19 (same person and job); this row said Interview Requested"
+   ],
+   [
+    "21",
+    "Ola Pak",
+    "Plumber",
+    "Combined into row 22 (same person and job); this row said Send Assessment"
+   ],
+   [
+    "24",
+    "Ray Ru",
+    "Plumber",
+    "No manager now (damaged row, so its manager is not trusted): see \"Needs your attention\""
+   ]
+  ],
+  "foot": "Row numbers are as in Excel or Google Sheets (the heading is row 1). The other 5 rows with Mike Torres in the file are in the stuck list."
+ }
+]

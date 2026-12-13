@@ -1,0 +1,432 @@
+[
+ {
+  "id": "DR-01",
+  "area": "Dates",
+  "title": "Month-first majority (5 vs 1): either-way date read month-first with a note; the day-first-only date read as its only date",
+  "pass": true,
+  "expected": "mdy-suspect; 05/11 → 11 May with note; 27/11 → 27 Nov",
+  "actual": "mdy-suspect; 05/11 → 2026-05-11 notes=[\"Status date \\\"05/11/2026\\\" read month-first as 11 May 2026, like most of this file (it could also be read day-first)\"]; 27/11 → 2026-11-27",
+  "status": "PASS"
+ },
+ {
+  "id": "DR-02",
+  "area": "Dates",
+  "title": "Day-first majority (4 vs 1): either-way read day-first, the month-first-only date read as its only date",
+  "pass": true,
+  "expected": "dmy-suspect; 05/11 → 5 Nov; 11/23 → 23 Nov",
+  "actual": "dmy-suspect; 05/11 → 2026-11-05; 11/23 → 2026-11-23 warn=[\"Date read day-first (5 Nov 2026) because this file writes dates day-first\"]",
+  "status": "PASS"
+ },
+ {
+  "id": "DR-03",
+  "area": "Dates",
+  "title": "Tie 3 vs 3: no majority → either-way dates held; the six one-way dates read",
+  "pass": true,
+  "expected": "unsure; 05/11 held with 2 readings; others read",
+  "actual": "unsure; P6 Q|Offer Sent|review|days=null|mgr=Mike Torres|key=p6@x.com|plumber|p6 q|review=[\"Status date could be read either way round, and this file writes dates both ways: \\\"05/11/2026\\\" could be 11 May 2026 or 5 Nov 2026\"] readings=[\"2026-05-11\",\"2026-11-05\"]; note=[\"This file does not show whether its dates are written month-first (11/25/2026) or day-first (25/11/2026): 3 dates only work month-first and 3 only day-first. Dates that could be read either way (such as 05/11/2026) are not guessed: they are listed under \\\"Needs your attention\\\" for you to pick the right date.\"]",
+  "status": "PASS"
+ },
+ {
+  "id": "DR-04",
+  "area": "Dates",
+  "title": "Only 2 day-first-only dates, no month-first: no majority → either-way held (decision 47 \"only 1–2 day-first\")",
+  "pass": true,
+  "expected": "unsure; 05/11 held",
+  "actual": "unsure; P2 Q|Offer Sent|review|days=null|mgr=Mike Torres|key=p2@x.com|plumber|p2 q|review=[\"Status date could be read either way round, and this file writes dates both ways: \\\"05/11/2026\\\" could be 11 May 2026 or 5 Nov 2026\"]",
+  "status": "PASS"
+ },
+ {
+  "id": "DR-05",
+  "area": "Dates",
+  "title": "2 day-first vs 1 month-first: still \"no majority\" (needs 3) → either-way held",
+  "pass": true,
+  "expected": "unsure; 05/11 held; readings in order [month-first, day-first]",
+  "actual": "unsure; review; readings=[\"2026-05-11\",\"2026-11-05\"]; note=[\"This file does not show whether its dates are written month-first (11/25/2026) or day-first (25/11/2026): 1 date only works month-first and 2 only day-first. Dates that could be read either way (such as 05/11/2026) are not guessed: they are listed under \\\"Needs your attention\\\" for you to pick the right date.\"]",
+  "status": "PASS"
+ },
+ {
+  "id": "DR-06",
+  "area": "Dates",
+  "title": "Every slash date on days 1–12 (no date shows the format): each one held (decision 47); count them",
+  "status": "PASS",
+  "expected": "6 of 7 held (the ISO date is read)",
+  "actual": "6 held; convention=unsure"
+ },
+ {
+  "id": "DR-07",
+  "area": "Dates",
+  "title": "Wording: in a file with no clue at all, the candidate's reason must not say \"this file writes dates both ways\"",
+  "pass": false,
+  "expected": "a reason that matches the file note (\"does not show whether…\")",
+  "actual": "reason=\"Status date could be read either way round, and this file writes dates both ways: \"11/02/2026\" could be 2 Nov 2026 or 11 Feb 2026\" | file note=\"This file does not show whether its dates are written month-first (11/25/2026) or day-first (25/11/2026). Dates that could be read either way (such as 05/11/2026) are not guessed: they are listed under \"Needs your attention\" for you to pick the right date.\"",
+  "status": "FAIL"
+ },
+ {
+  "id": "DR-08",
+  "area": "Dates",
+  "title": "Wording: tie file (3 vs 3) – reason consistent with the file note",
+  "status": "INFO",
+  "actual": "reason=\"Status date could be read either way round, and this file writes dates both ways: \"05/11/2026\" could be 11 May 2026 or 5 Nov 2026\" | note=\"This file does not show whether its dates are written month-first (11/25/2026) or day-first (25/11/2026): 3 dates only work month-first and 3 only day-first. Dates that could be read either way (such as 05/11/2026) are not guessed: they are listed under \"Needs your attention\" for you to pick the right date.\""
+ },
+ {
+  "id": "DR-09a",
+  "area": "Dates",
+  "title": "Dates with a time, space HH:MM: counted as day-first evidence and read correctly",
+  "pass": true,
+  "expected": "convention dmy, all four dates read, 05/11 → 5 Nov",
+  "actual": "convention=dmy; 25/11/2026 14:00→2026-11-25, 26/11/2026 14:00→2026-11-26, 27/11/2026 14:00→2026-11-27, 05/11/2026 14:00→2026-11-05",
+  "status": "PASS"
+ },
+ {
+  "id": "DR-09b",
+  "area": "Dates",
+  "title": "Dates with a time, space HH:MM:SS: counted as day-first evidence and read correctly",
+  "pass": true,
+  "expected": "convention dmy, all four dates read, 05/11 → 5 Nov",
+  "actual": "convention=dmy; 25/11/2026 14:00:00→2026-11-25, 26/11/2026 14:00:00→2026-11-26, 27/11/2026 14:00:00→2026-11-27, 05/11/2026 14:00:00→2026-11-05",
+  "status": "PASS"
+ },
+ {
+  "id": "DR-09c",
+  "area": "Dates",
+  "title": "Dates with a time, 12-hour: counted as day-first evidence and read correctly",
+  "pass": true,
+  "expected": "convention dmy, all four dates read, 05/11 → 5 Nov",
+  "actual": "convention=dmy; 25/11/2026 2:00 PM→2026-11-25, 26/11/2026 2:00 PM→2026-11-26, 27/11/2026 2:00 PM→2026-11-27, 05/11/2026 2:00 PM→2026-11-05",
+  "status": "PASS"
+ },
+ {
+  "id": "DR-09d",
+  "area": "Dates",
+  "title": "Dates with a time, T separator: counted as day-first evidence and read correctly",
+  "pass": true,
+  "expected": "convention dmy, all four dates read, 05/11 → 5 Nov",
+  "actual": "convention=dmy; 25/11/2026T14:00→2026-11-25, 26/11/2026T14:00→2026-11-26, 27/11/2026T14:00→2026-11-27, 05/11/2026T14:00→2026-11-05",
+  "status": "PASS"
+ },
+ {
+  "id": "DR-09e",
+  "area": "Dates",
+  "title": "Dates with a time, comma then time (quoted): counted as day-first evidence and read correctly",
+  "pass": null,
+  "expected": "convention dmy, all four dates read, 05/11 → 5 Nov",
+  "actual": "convention=unsure; 25/11/2026, 14:00→2026-11-25, 26/11/2026, 14:00→2026-11-26, 27/11/2026, 14:00→2026-11-27, 05/11/2026, 14:00→ambiguous",
+  "status": "FAIL"
+ },
+ {
+  "id": "DR-09f",
+  "area": "Dates",
+  "title": "Dates with a time, two spaces: counted as day-first evidence and read correctly",
+  "pass": true,
+  "expected": "convention dmy, all four dates read, 05/11 → 5 Nov",
+  "actual": "convention=dmy; 25/11/2026 14:00→2026-11-25, 26/11/2026 14:00→2026-11-26, 27/11/2026 14:00→2026-11-27, 05/11/2026 14:00→2026-11-05",
+  "status": "PASS"
+ },
+ {
+  "id": "DR-09g",
+  "area": "Dates",
+  "title": "Dates with a time, with offset: counted as day-first evidence and read correctly",
+  "pass": true,
+  "expected": "convention dmy, all four dates read, 05/11 → 5 Nov",
+  "actual": "convention=dmy; 25/11/2026 14:00 +01:00→2026-11-25, 26/11/2026 14:00 +01:00→2026-11-26, 27/11/2026 14:00 +01:00→2026-11-27, 05/11/2026 14:00 +01:00→2026-11-05",
+  "status": "PASS"
+ },
+ {
+  "id": "DR-09h",
+  "area": "Dates",
+  "title": "Dates with a time, dot date: counted as day-first evidence and read correctly",
+  "pass": true,
+  "expected": "convention dmy, all four dates read, 05/11 → 5 Nov",
+  "actual": "convention=dmy; 25.11.2026→2026-11-25, 26.11.2026→2026-11-26, 27.11.2026→2026-11-27, 05.11.2026→2026-11-05",
+  "status": "PASS"
+ },
+ {
+  "id": "DR-10",
+  "area": "Dates",
+  "title": "Either-way date where one reading is after the report date: still held, and the after-report-date reading is offered",
+  "status": "INFO",
+  "actual": "review; readings=[\"2026-11-12\",\"2026-12-11\"] (report date 2026-12-01)"
+ },
+ {
+  "id": "DR-11",
+  "area": "Dates",
+  "title": "Day = month (05/05/2026) is never held",
+  "pass": true,
+  "actual": "P0 Q|Offer Sent|stuck|days=210|mgr=Mike Torres|key=p0@x.com|plumber|p0 q|review=[]",
+  "status": "PASS"
+ },
+ {
+  "id": "DR-12",
+  "area": "Dates",
+  "title": "Two-digit year either-way (05/11/26) treated like 05/11/2026",
+  "pass": true,
+  "actual": "dmy; 2026-11-05",
+  "status": "PASS"
+ },
+ {
+  "id": "DR-13",
+  "area": "Dates",
+  "title": "Dates on finished (Rejected) rows count as evidence: a file whose only clue is on finished rows",
+  "status": "INFO",
+  "actual": "convention=dmy; D D → D D|Offer Sent|stuck|days=26|mgr=Mike Torres|key=d@x.com|plumber|d d|review=[]"
+ },
+ {
+  "id": "DR-14",
+  "area": "Dates",
+  "title": "Sample (11/30/2026 shows month-first) still reads month-first, nothing held for dates",
+  "pass": true,
+  "actual": "mdy; held for date: 0",
+  "status": "PASS"
+ },
+ {
+  "id": "DR-15",
+  "area": "Dates",
+  "title": "R04-style: duplicate rows where one copy writes the date \"11/12/2026\" and the other \"12 Nov 2026\" (no slash clue in the file)",
+  "status": "INFO",
+  "actual": "1 app; Hana Lee|Send Assessment|review|days=19|mgr=Mike Torres|key=hana@x.com|plumber|hana lee|review=[\"Conflicting rows for the same application (lines 2, 3: Send Assessment on 12 Nov 2026, then Send Assessment on 11/12/2026) and the dates do not show which is current\"]; conflict=true"
+ },
+ {
+  "id": "AT-01",
+  "area": "Step 8 keys",
+  "title": "Step 4 date for a candidate with no email, then the email typed in step 8: the date must stay",
+  "pass": true,
+  "expected": "still dated 20 Nov and judged (stuck)",
+  "actual": "before typing: Bea Lake|Interview Scheduled|review|days=11|mgr=Dana Wu|key=line:2|bea lake|review=[\"No email address, so the tool cannot tell whether other rows are the same person\"] || after typing: Bea Lake|Interview Scheduled|stuck|days=11|mgr=Dana Wu|key=line:2|bea lake|review=[]",
+  "status": "PASS"
+ },
+ {
+  "id": "AT-02",
+  "area": "Step 8 keys",
+  "title": "Step 6 manager for a candidate with no email, then the email typed in step 8: the manager must stay",
+  "pass": true,
+  "expected": "still assigned to Mike Torres",
+  "actual": "before typing: Bea Lake|Interview Scheduled|review|days=11|mgr=Mike Torres|key=line:2|bea lake|review=[\"No email address, so the tool cannot tell whether other rows are the same person\"] || after typing: Bea Lake|Interview Scheduled|stuck|days=11|mgr=Mike Torres|key=line:2|bea lake|review=[]",
+  "status": "PASS"
+ },
+ {
+  "id": "AT-03",
+  "area": "Step 8 keys",
+  "title": "Step 5 \"Retake needed\" for a candidate with no email, then the email typed: the retake must stay",
+  "pass": true,
+  "expected": "retake kept (stuck, \"Arrange a retake\")",
+  "actual": "before typing: Bea Lake|Assessment Completed|review|days=3|mgr=Dana Wu|key=line:2|bea lake|review=[\"No email address, so the tool cannot tell whether other rows are the same person\"] || after typing: Bea Lake|Assessment Completed|stuck|days=3|mgr=Dana Wu|key=line:2|bea lake|review=[]",
+  "status": "PASS"
+ },
+ {
+  "id": "AT-04",
+  "area": "Step 8 keys",
+  "title": "Step 5 score for a nameless candidate, then the name typed in step 8: the score must stay",
+  "pass": true,
+  "expected": "score 70 kept",
+  "actual": "before typing: (no name)|Assessment Completed|review|days=11|mgr=Dana Wu|key=nn@x.com|plumber||review=[\"No candidate name\"] || after typing: Nina Shah|Assessment Completed|stuck|days=11|mgr=Dana Wu|key=nn@x.com|plumber||review=[]",
+  "status": "PASS"
+ },
+ {
+  "id": "AT-05",
+  "area": "Step 8 keys",
+  "title": "Step 8 date picked for an either-way date on a row with no email, then (second visit) the email typed: the picked date must stay",
+  "pass": true,
+  "expected": "date 5 Nov kept",
+  "actual": "before typing: Bea Lake|Offer Sent|review|days=26|mgr=Dana Wu|key=line:2|bea lake|review=[\"No email address, so the tool cannot tell whether other rows are the same person\"] || after typing: Bea Lake|Offer Sent|stuck|days=26|mgr=Dana Wu|key=line:2|bea lake|review=[]",
+  "status": "PASS"
+ },
+ {
+  "id": "AT-06",
+  "area": "Step 8 details",
+  "title": "Two \"Bea Lake\" rows (no email) given the same email: one candidate, latest row (Offer Sent 26 Nov)",
+  "pass": true,
+  "actual": "Bea Lake|Offer Sent|on-track|days=5|mgr=Dana Wu|key=line:2|bea lake|review=[]",
+  "status": "PASS"
+ },
+ {
+  "id": "AT-07",
+  "area": "Step 8 details",
+  "title": "Two \"Bea Lake\" rows given the same email whose statuses go backwards: becomes a \"Clashing details\" case (step 1), not silently merged",
+  "pass": true,
+  "actual": "Bea Lake|New candidate|review|days=5|mgr=Dana Wu|key=line:2|bea lake|review=[\"Status went backwards (Offer Sent on 20 Nov 2026, then New candidate on 26 Nov 2026). Could be a re-application or a data-entry mistake; check which is right (lines 2, 3)\"] conflict=true",
+  "status": "PASS"
+ },
+ {
+  "id": "AT-08",
+  "area": "Step 8 details",
+  "title": "Two \"Bea Lake\" rows given the same email, different managers: flagged, not merged into one manager silently",
+  "pass": true,
+  "actual": "Bea Lake|Offer Sent|review|days=5|mgr=Mike Torres|key=line:2|bea lake|review=[\"Rows for the same application name different hiring managers (Interview Requested on 20 Nov 2026, then Offer Sent on 26 Nov 2026, lines 2, 3)\"]",
+  "status": "PASS"
+ },
+ {
+  "id": "AT-09",
+  "area": "Step 8 details",
+  "title": "Only ONE of the two Bea Lake rows keeps its typed email (the other cleared): two candidates again, the cleared one back in step 8",
+  "status": "INFO",
+  "actual": "Bea Lake|Offer Sent|on-track|days=5|mgr=Dana Wu|key=line:3|bea lake|review=[] || Bea Lake|Assessment Completed|review|days=11|mgr=Dana Wu|key=line:2|bea lake|review=[\"No email address, so the tool cannot tell whether other rows are the same person\"]"
+ },
+ {
+  "id": "AT-10",
+  "area": "Step 8 details",
+  "title": "\"Keep as is\" on a missing email: candidate goes into the email, with a visible note",
+  "pass": true,
+  "actual": "Bea Lake|Offer Sent|stuck|days=11|mgr=Dana Wu|key=line:2|bea lake|review=[] warnings=[] | email mentions Bea: true",
+  "status": "PASS"
+ },
+ {
+  "id": "AT-11",
+  "area": "Step 8 details",
+  "title": "Scores outside 0–100 are held (decision 48) in every way they can be written",
+  "pass": false,
+  "expected": "held: 101, 150, -5, 100.5, 101%, \" 101 \", 1,000; not held: 100, 0, 85%",
+  "actual": "wrong: \"101%\" held=false, \"1,000\" held=false",
+  "status": "FAIL"
+ },
+ {
+  "id": "AT-12",
+  "area": "Step 8 details",
+  "title": "Broken email addresses are held; real ones (any case) are not",
+  "pass": false,
+  "actual": "wrong: \"mailto:bea@x.com\" held=false",
+  "status": "FAIL"
+ },
+ {
+  "id": "AT-13",
+  "area": "Step 8 details",
+  "title": "Placeholder names (\"N/A\", \"-\", \"TBD\", \"test\") are not \"no name\": they reach the manager's email",
+  "status": "INFO",
+  "actual": "\"N/A\"→stuck, \"-\"→stuck, \"TBD\"→stuck, \"test\"→stuck"
+ },
+ {
+  "id": "AT-14",
+  "area": "Step 8 details",
+  "title": "Finished candidates with no email or no name are not held (decision 48)",
+  "pass": true,
+  "actual": "(no name)|Rejected|closed|days=null|mgr=Mike Torres|key=a@x.com|plumber||review=[] || B B|Hired|closed|days=null|mgr=Mike Torres|key=line:3|b b|review=[]",
+  "status": "PASS"
+ },
+ {
+  "id": "AT-15",
+  "area": "Step 8 details",
+  "title": "Typed score 150 in step 8 (core does not trust the page): still held",
+  "pass": true,
+  "actual": "Max Bell|Assessment Completed|review|days=6|mgr=Mike Torres|key=max@x.com|plumber|max bell|review=[\"Score 150 is not between 0 and 100\"]",
+  "status": "PASS"
+ },
+ {
+  "id": "AT-16",
+  "area": "Step 8 details",
+  "title": "Typed email that is not an email (core): still held",
+  "pass": true,
+  "actual": "Cole Lake|New candidate|review|days=19|mgr=Mike Torres|key=not-an-email|plumber|cole lake|review=[\"Email address \\\"still-not\\\" does not look like an email address\"]",
+  "status": "PASS"
+ },
+ {
+  "id": "AT-17",
+  "area": "Step 8 unknown status",
+  "title": "A remembered spelling (alias) is used on the next file, and a status kept as new has its own limit",
+  "pass": true,
+  "actual": "Zoe Hill|Assessment Completed|stuck|days=11|mgr=Mike Torres|key=z@x.com|plumber|zoe hill|review=[] || Fay Lim|On Hold|stuck|days=11|mgr=Mike Torres|key=f@x.com|plumber|fay lim|review=[]",
+  "status": "PASS"
+ },
+ {
+  "id": "AT-18",
+  "area": "Step 8 damaged rows",
+  "title": "Best guess for \"Dana,Wu\" split by a comma: manager \"Dana, Wu\"; saving the guess judges the row",
+  "pass": true,
+  "actual": "guess={\"name\":\"Gus Tan\",\"email\":\"gus@x.com\",\"job\":\"Plumber\",\"manager\":\"Dana, Wu\",\"status\":\"Offer Sent\",\"date\":\"11/19/2026\",\"score\":\"\"} → Gus Tan|Offer Sent|stuck|days=12|mgr=Dana, Wu|key=gus@x.com|plumber|gus tan|review=[]",
+  "status": "PASS"
+ },
+ {
+  "id": "AT-19",
+  "area": "Step 8 damaged rows",
+  "title": "N6 (missing middle value, 6 of 7 values) is still not detected, so \"Edit this row\" is never offered",
+  "status": "FAIL",
+  "expected": "row flagged as damaged (offered for editing)",
+  "actual": "Ann Lo|2026-11-10|review|days=null|mgr=Offer Sent|key=ann@x.com|plumber|ann lo|review=[\"Unknown status \\\"2026-11-10\\\": the tool has no rule for it (a typo, or a status it doesn't know yet)\",\"Status date is in a format the tool does not recognise (\\\"70\\\")\"] rowGuess=null"
+ },
+ {
+  "id": "CAP-01",
+  "area": "Capitals",
+  "title": "\"chris morgan\" ×3 and \"Chris Morgan\" ×1: shown as \"Chris Morgan\", greeted \"Hi Chris,\"",
+  "pass": true,
+  "actual": "Chris Morgan",
+  "status": "PASS"
+ },
+ {
+  "id": "CAP-02",
+  "area": "Capitals",
+  "title": "Job \"plumber\" on one candidate and \"Plumber\" on others (different candidates): the email shows \"Plumber\" for all",
+  "pass": false,
+  "expected": "Plumber ×3 (decision 49, product owner item 6)",
+  "actual": "Plumber, Plumber, plumber",
+  "status": "FAIL"
+ },
+ {
+  "id": "CAP-03",
+  "area": "Capitals",
+  "title": "Manager written \"DANA WU\" and \"dana wu\" only (no proper spelling in the file)",
+  "status": "INFO",
+  "actual": "shown as \"dana wu\", greeting \"Hi dana,\""
+ },
+ {
+  "id": "CAP-04",
+  "area": "Capitals",
+  "title": "Name particles: \"Ana de la Cruz\" ×5 vs \"Ana De La Cruz\" ×1 as manager",
+  "status": "INFO",
+  "actual": "shown as \"Ana De La Cruz\""
+ },
+ {
+  "id": "CAP-05",
+  "area": "Capitals",
+  "title": "Candidate name \"noah reed\" and \"Noah Reed\" on two rows of the same application → \"Noah Reed\"",
+  "pass": true,
+  "actual": "Noah Reed|Interview Requested|stuck|days=8|mgr=Mike Torres|key=noah@x.com|plumber|noah reed|review=[]",
+  "status": "PASS"
+ },
+ {
+  "id": "CAP-06",
+  "area": "Capitals",
+  "title": "Per-manager count shows the same spelling as the email (\"Chris Morgan\")",
+  "pass": true,
+  "actual": "Chris Morgan",
+  "status": "PASS"
+ },
+ {
+  "id": "PM-01",
+  "area": "Per-manager count",
+  "title": "Every file: each manager line adds up, matches the email lists, row totals equal data rows, line check holds",
+  "pass": true,
+  "expected": "0 violations",
+  "actual": "64 files; 0 violations",
+  "status": "PASS"
+ },
+ {
+  "id": "PM-02",
+  "area": "Row numbers",
+  "title": "Spreadsheet row numbers (rec.row) match Python csv record numbers for every file without a stray quote",
+  "status": "ERROR",
+  "actual": "Error: spawnSync py ENOENT     at Object.spawnSync (node:internal/child_process:1120:20)"
+ },
+ {
+  "id": "PM-03",
+  "area": "Row numbers",
+  "title": "rows-and-lines.csv: row numbers as Excel would show them (2 blank lines before the heading, a 3-line note, a 2-line name)",
+  "pass": true,
+  "expected": "{\"A One\":4,\"B Two\":6,\"C Three\":7,\"D Four\":8,\"E Five\":11}",
+  "actual": "{\"A One\":\"row 4/line 4\",\"B Two\":\"row 6/line 8\",\"C Three\":\"row 7/line 9\",\"D Four\":\"row 8/line 11\",\"E Five\":\"row 11/line 14\"}",
+  "status": "PASS"
+ },
+ {
+  "id": "PM-04",
+  "area": "Per-manager count",
+  "title": "Fuzz: 1,500 random messy files × random answers in steps 1–8 (removes, picks, managers, job rules, dates, scores, retakes, row edits, typed emails/names, keep): count always adds up",
+  "pass": true,
+  "expected": "0 violations",
+  "actual": "1500 runs; 0 violations",
+  "status": "PASS"
+ },
+ {
+  "id": "LD-01",
+  "area": "Load",
+  "title": "How many candidates each file now holds in \"Needs your attention\", by reason",
+  "status": "INFO",
+  "actual": "data/sample.csv: 7 of 44 held (2 ms) {\"No status date, so days in status cannot be worked out\":5,\"Status went backwards (Offer Sent on N Nov N, then New candidate on N \":1,\"Status went backwards (Interview Scheduled on N Nov N, then New candid\":1}\n            data/large-12000.csv: 418 of 11770 held (285 ms) {\"No status date, so days in status cannot be worked out\":418}\n            tests/fixtures/messy.csv: 11 of 24 held (1 ms) {\"No email address, so the tool cannot tell whether other rows are the s\":3,\"Status date could be read either way round, and this file writes dates\":1,\"Status date is not a real date (\\\"…\\\")\":1,\"Status date is in a format the tool does not recognise (\\\"…\\\")\":1,\"Status date N Jan N is after the report date\":1,\"Unknown status \\\"…\\\": the tool has no rule for it (a typo, or a status i\":1,\"No status\":1,\"Conflicting rows for the same application  and the dates do not show w\":1,\"Row has N values but the file has N columns (more values than columns)\":1}\n            tests/fixtures/attention.csv: 5 of 12 held (1 ms) {\"Unknown status \\\"…\\\": the tool has no rule for it (a typo, or a status i\":2,\"Status date N Jan N is after the report date\":1,\"Status date N Mar N is more than a year before the report date, so it \":1,\"Row has N values but the file has N columns (more values than columns)\":1}\n            qa/round4/files/owner-like-messy.csv: 12 of 41 held (1 ms) {\"Unknown status \\\"…\\\": the tool has no rule for it (a typo, or a status i\":3,\"Status date N Jan N is after the report date\":1,\"No candidate name\":1,\"No email address, so the tool cannot tell whether other rows are the s\":2,\"Email address \\\"…\\\" does not look like an email address\":1,\"Status date N Mar N is more than a year before the report date, so it \":1,\"Row has N values but the file has N columns (more values than columns)\":1,\"Score N is not between N and N\":1,\"Status went backwards (Interview Scheduled on N Nov N, then New candid\":1}\n            qa/round4/files/all-days-1-12.csv: 4 of 5 held (1 ms) {\"Status date could be read either way round, and this file writes dates\":4}"
+ }
+]

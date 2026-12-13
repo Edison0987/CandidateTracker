@@ -1,0 +1,383 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [6 0 R 8 0 R 10 0 R] /Count 3 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Length 10646 >>
+stream
+BT /F2 14 Tf 0.114 0.141 0.188 rg 36 562 Td (Follow-up list: Dana Wu) Tj ET
+BT /F1 7.5 Tf 0.357 0.396 0.467 rg 36 543.6 Td (As of 12 Dec 2026 \267 26 need a next step) Tj ET
+BT /F2 10 Tf 0.114 0.141 0.188 rg 36 524.17 Td (Need a next step \(most overdue first\)) Tj ET
+0.945 0.953 0.965 rg 36 498.54 720 18.13 re f
+BT /F2 7.5 Tf 0.357 0.396 0.467 rg 40 505.17 Td (#) Tj ET
+BT /F2 7.5 Tf 0.357 0.396 0.467 rg 65.2 505.17 Td (Candidate) Tj ET
+BT /F2 7.5 Tf 0.357 0.396 0.467 rg 241.6 505.17 Td (Job) Tj ET
+BT /F2 7.5 Tf 0.357 0.396 0.467 rg 335.2 505.17 Td (Status) Tj ET
+BT /F2 7.5 Tf 0.357 0.396 0.467 rg 428.8 505.17 Td (Status date) Tj ET
+BT /F2 7.5 Tf 0.357 0.396 0.467 rg 500.8 505.17 Td (Total wait time) Tj ET
+BT /F2 7.5 Tf 0.357 0.396 0.467 rg 565.6 505.17 Td (Overdue by) Tj ET
+BT /F2 7.5 Tf 0.357 0.396 0.467 rg 626.8 505.17 Td (Next step) Tj ET
+0.835 0.855 0.886 RG 0.6 w 36 498.54 m 756 498.54 l S
+BT /F1 8.5 Tf 0.357 0.396 0.467 rg 40 486.04 Td (1) Tj ET
+BT /F2 8.5 Tf 0.114 0.141 0.188 rg 65.2 486.04 Td (Kai Lopez) Tj ET
+BT /F1 7.5 Tf 0.141 0.341 0.773 rg 65.2 475.56 Td (kai.lopez@example.com) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 241.6 486.04 Td (Office Assistant) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 486.04 Td (Interview Scheduled) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 428.8 486.04 Td (10 Nov 2026) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 500.8 486.04 Td (32 days) Tj ET
+BT /F2 8.5 Tf 0.643 0.149 0.173 rg 565.6 486.04 Td (25 days) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 626.8 486.04 Td (Check date; record outcome) Tj ET
+0.902 0.914 0.933 RG 0.6 w 36 468.93 m 756 468.93 l S
+BT /F1 8.5 Tf 0.357 0.396 0.467 rg 40 456.43 Td (2) Tj ET
+BT /F2 8.5 Tf 0.114 0.141 0.188 rg 65.2 456.43 Td (Ana Kim) Tj ET
+BT /F1 7.5 Tf 0.141 0.341 0.773 rg 65.2 445.95 Td (ana.kim@example.com) Tj ET
+BT /F1 7.5 Tf 0.604 0.357 0.000 rg 65.2 435.82 Td (Score 72 on file: status may be out of date) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 241.6 456.43 Td (Customer Service Rep) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 456.43 Td (Send Assessment) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 428.8 456.43 Td (11 Nov 2026) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 500.8 456.43 Td (31 days) Tj ET
+BT /F2 8.5 Tf 0.643 0.149 0.173 rg 565.6 456.43 Td (24 days) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 626.8 456.43 Td (Check it was sent; chase it) Tj ET
+0.902 0.914 0.933 RG 0.6 w 36 429.19 m 756 429.19 l S
+BT /F1 8.5 Tf 0.357 0.396 0.467 rg 40 416.69 Td (3) Tj ET
+BT /F2 8.5 Tf 0.114 0.141 0.188 rg 65.2 416.69 Td (Pia Patel) Tj ET
+BT /F1 7.5 Tf 0.141 0.341 0.773 rg 65.2 406.21 Td (pia.patel@example.com) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 241.6 416.69 Td (Customer Service Rep) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 416.69 Td (Offer Sent) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 428.8 416.69 Td (11 Nov 2026) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 500.8 416.69 Td (31 days) Tj ET
+BT /F2 8.5 Tf 0.643 0.149 0.173 rg 565.6 416.69 Td (24 days) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 626.8 416.69 Td (Chase the offer decision) Tj ET
+0.902 0.914 0.933 RG 0.6 w 36 399.58 m 756 399.58 l S
+BT /F1 8.5 Tf 0.357 0.396 0.467 rg 40 387.08 Td (4) Tj ET
+BT /F2 8.5 Tf 0.114 0.141 0.188 rg 65.2 387.08 Td (Nia Brown) Tj ET
+BT /F1 7.5 Tf 0.141 0.341 0.773 rg 65.2 376.6 Td (nia.brown@example.com) Tj ET
+BT /F1 7.5 Tf 0.604 0.357 0.000 rg 65.2 366.47 Td (Score 72 on file: status may be out of date) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 241.6 387.08 Td (Office Assistant) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 387.08 Td (Send Assessment) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 428.8 387.08 Td (12 Nov 2026) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 500.8 387.08 Td (30 days) Tj ET
+BT /F2 8.5 Tf 0.643 0.149 0.173 rg 565.6 387.08 Td (23 days) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 626.8 387.08 Td (Check it was sent; chase it) Tj ET
+0.902 0.914 0.933 RG 0.6 w 36 359.84 m 756 359.84 l S
+BT /F1 8.5 Tf 0.357 0.396 0.467 rg 40 347.34 Td (5) Tj ET
+BT /F2 8.5 Tf 0.114 0.141 0.188 rg 65.2 347.34 Td (Sam Santos) Tj ET
+BT /F1 7.5 Tf 0.141 0.341 0.773 rg 65.2 336.86 Td (sam.santos@example.com) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 241.6 347.34 Td (Office Assistant) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 347.34 Td (Interview Scheduled) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 428.8 347.34 Td (14 Nov 2026) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 500.8 347.34 Td (28 days) Tj ET
+BT /F2 8.5 Tf 0.643 0.149 0.173 rg 565.6 347.34 Td (21 days) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 626.8 347.34 Td (Check date; record outcome) Tj ET
+0.902 0.914 0.933 RG 0.6 w 36 330.23 m 756 330.23 l S
+BT /F1 8.5 Tf 0.357 0.396 0.467 rg 40 317.73 Td (6) Tj ET
+BT /F2 8.5 Tf 0.114 0.141 0.188 rg 65.2 317.73 Td (Omar Patel) Tj ET
+BT /F1 7.5 Tf 0.141 0.341 0.773 rg 65.2 307.25 Td (omar.patel@example.com) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 241.6 317.73 Td (Office Assistant) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 317.73 Td (Assessment) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 306.25 Td (Completed) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 428.8 317.73 Td (19 Nov 2026) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 500.8 317.73 Td (23 days) Tj ET
+BT /F2 8.5 Tf 0.643 0.149 0.173 rg 565.6 317.73 Td (21 days) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 626.8 317.73 Td (Review results and call) Tj ET
+0.902 0.914 0.933 RG 0.6 w 36 299.27 m 756 299.27 l S
+BT /F1 8.5 Tf 0.357 0.396 0.467 rg 40 286.77 Td (7) Tj ET
+BT /F2 8.5 Tf 0.114 0.141 0.188 rg 65.2 286.77 Td (Dev Garcia) Tj ET
+BT /F1 7.5 Tf 0.141 0.341 0.773 rg 65.2 276.29 Td (dev.garcia@example.com) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 241.6 286.77 Td (Customer Service Rep) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 286.77 Td (Offer Sent) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 428.8 286.77 Td (15 Nov 2026) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 500.8 286.77 Td (27 days) Tj ET
+BT /F2 8.5 Tf 0.643 0.149 0.173 rg 565.6 286.77 Td (20 days) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 626.8 286.77 Td (Chase the offer decision) Tj ET
+0.902 0.914 0.933 RG 0.6 w 36 269.66 m 756 269.66 l S
+BT /F1 8.5 Tf 0.357 0.396 0.467 rg 40 257.16 Td (8) Tj ET
+BT /F2 8.5 Tf 0.114 0.141 0.188 rg 65.2 257.16 Td (Hana Nguyen) Tj ET
+BT /F1 7.5 Tf 0.141 0.341 0.773 rg 65.2 246.68 Td (hana.nguyen@example.com) Tj ET
+BT /F1 7.5 Tf 0.604 0.357 0.000 rg 65.2 236.55 Td (Score 85 on file: status may be out of date) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 241.6 257.16 Td (Electrician) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 257.16 Td (New candidate) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 428.8 257.16 Td (15 Nov 2026) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 500.8 257.16 Td (27 days) Tj ET
+BT /F2 8.5 Tf 0.643 0.149 0.173 rg 565.6 257.16 Td (20 days) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 626.8 257.16 Td (Review the application) Tj ET
+0.902 0.914 0.933 RG 0.6 w 36 229.92 m 756 229.92 l S
+BT /F1 8.5 Tf 0.357 0.396 0.467 rg 40 217.42 Td (9) Tj ET
+BT /F2 8.5 Tf 0.114 0.141 0.188 rg 65.2 217.42 Td (Hana Smith) Tj ET
+BT /F1 7.5 Tf 0.141 0.341 0.773 rg 65.2 206.94 Td (hana.smith@example.com) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 241.6 217.42 Td (Electrician) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 217.42 Td (Assessment) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 205.94 Td (Completed) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 428.8 217.42 Td (21 Nov 2026) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 500.8 217.42 Td (21 days) Tj ET
+BT /F2 8.5 Tf 0.643 0.149 0.173 rg 565.6 217.42 Td (19 days) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 626.8 217.42 Td (Review results and call) Tj ET
+0.902 0.914 0.933 RG 0.6 w 36 198.96 m 756 198.96 l S
+BT /F1 8.5 Tf 0.357 0.396 0.467 rg 40 186.46 Td (10) Tj ET
+BT /F2 8.5 Tf 0.114 0.141 0.188 rg 65.2 186.46 Td (Eli Garcia) Tj ET
+BT /F1 7.5 Tf 0.141 0.341 0.773 rg 65.2 175.98 Td (eli.garcia@example.com) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 241.6 186.46 Td (Electrician) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 186.46 Td (Assessment) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 174.98 Td (Completed) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 428.8 186.46 Td (22 Nov 2026) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 500.8 186.46 Td (20 days) Tj ET
+BT /F2 8.5 Tf 0.643 0.149 0.173 rg 565.6 186.46 Td (18 days) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 626.8 186.46 Td (Review results and call) Tj ET
+0.902 0.914 0.933 RG 0.6 w 36 168 m 756 168 l S
+BT /F1 8.5 Tf 0.357 0.396 0.467 rg 40 155.5 Td (11) Tj ET
+BT /F2 8.5 Tf 0.114 0.141 0.188 rg 65.2 155.5 Td (Ben Kim) Tj ET
+BT /F1 7.5 Tf 0.141 0.341 0.773 rg 65.2 145.02 Td (ben.kim@example.com) Tj ET
+BT /F1 7.5 Tf 0.604 0.357 0.000 rg 65.2 134.89 Td (Score 64 on file: status may be out of date) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 241.6 155.5 Td (Electrician) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 155.5 Td (New candidate) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 428.8 155.5 Td (18 Nov 2026) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 500.8 155.5 Td (24 days) Tj ET
+BT /F2 8.5 Tf 0.643 0.149 0.173 rg 565.6 155.5 Td (17 days) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 626.8 155.5 Td (Review the application) Tj ET
+0.902 0.914 0.933 RG 0.6 w 36 128.26 m 756 128.26 l S
+BT /F1 8.5 Tf 0.357 0.396 0.467 rg 40 115.76 Td (12) Tj ET
+BT /F2 8.5 Tf 0.114 0.141 0.188 rg 65.2 115.76 Td (Carla Garcia) Tj ET
+BT /F1 7.5 Tf 0.141 0.341 0.773 rg 65.2 105.28 Td (carla.garcia@example.com) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 241.6 115.76 Td (Office Assistant) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 115.76 Td (Offer Sent) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 428.8 115.76 Td (18 Nov 2026) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 500.8 115.76 Td (24 days) Tj ET
+BT /F2 8.5 Tf 0.643 0.149 0.173 rg 565.6 115.76 Td (17 days) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 626.8 115.76 Td (Chase the offer decision) Tj ET
+0.902 0.914 0.933 RG 0.6 w 36 98.65 m 756 98.65 l S
+BT /F1 8.5 Tf 0.357 0.396 0.467 rg 40 86.15 Td (13) Tj ET
+BT /F2 8.5 Tf 0.114 0.141 0.188 rg 65.2 86.15 Td (Tara Lee) Tj ET
+BT /F1 7.5 Tf 0.141 0.341 0.773 rg 65.2 75.67 Td (tara.lee@example.com) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 241.6 86.15 Td (Office Assistant) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 86.15 Td (Send Assessment) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 428.8 86.15 Td (19 Nov 2026) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 500.8 86.15 Td (23 days) Tj ET
+BT /F2 8.5 Tf 0.643 0.149 0.173 rg 565.6 86.15 Td (16 days) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 626.8 86.15 Td (Check it was sent; chase it) Tj ET
+0.902 0.914 0.933 RG 0.6 w 36 69.04 m 756 69.04 l S
+BT /F1 7 Tf 0.357 0.396 0.467 rg 720.2 20 Td (Page 1 of 3) Tj ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 5 0 R >>
+endobj
+7 0 obj
+<< /Length 10696 >>
+stream
+0.945 0.953 0.965 rg 36 557.87 720 18.13 re f
+BT /F2 7.5 Tf 0.357 0.396 0.467 rg 40 564.5 Td (#) Tj ET
+BT /F2 7.5 Tf 0.357 0.396 0.467 rg 65.2 564.5 Td (Candidate) Tj ET
+BT /F2 7.5 Tf 0.357 0.396 0.467 rg 241.6 564.5 Td (Job) Tj ET
+BT /F2 7.5 Tf 0.357 0.396 0.467 rg 335.2 564.5 Td (Status) Tj ET
+BT /F2 7.5 Tf 0.357 0.396 0.467 rg 428.8 564.5 Td (Status date) Tj ET
+BT /F2 7.5 Tf 0.357 0.396 0.467 rg 500.8 564.5 Td (Total wait time) Tj ET
+BT /F2 7.5 Tf 0.357 0.396 0.467 rg 565.6 564.5 Td (Overdue by) Tj ET
+BT /F2 7.5 Tf 0.357 0.396 0.467 rg 626.8 564.5 Td (Next step) Tj ET
+0.835 0.855 0.886 RG 0.6 w 36 557.87 m 756 557.87 l S
+BT /F1 8.5 Tf 0.357 0.396 0.467 rg 40 545.37 Td (14) Tj ET
+BT /F2 8.5 Tf 0.114 0.141 0.188 rg 65.2 545.37 Td (Lena Lee) Tj ET
+BT /F1 7.5 Tf 0.141 0.341 0.773 rg 65.2 534.89 Td (lena.lee@example.com) Tj ET
+BT /F1 7.5 Tf 0.604 0.357 0.000 rg 65.2 524.76 Td (Also applied for HVAC Technician \(Mike Torres \267) Tj ET
+BT /F1 7.5 Tf 0.604 0.357 0.000 rg 65.2 514.63 Td (Interview Requested, 22 days\); Also applied for) Tj ET
+BT /F1 7.5 Tf 0.604 0.357 0.000 rg 65.2 504.5 Td (Plumber \(Mike Torres \267 Interview Requested, 27) Tj ET
+BT /F1 7.5 Tf 0.604 0.357 0.000 rg 65.2 494.37 Td (days\)) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 241.6 545.37 Td (Electrician) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 545.37 Td (Interview Scheduled) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 428.8 545.37 Td (20 Nov 2026) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 500.8 545.37 Td (22 days) Tj ET
+BT /F2 8.5 Tf 0.643 0.149 0.173 rg 565.6 545.37 Td (15 days) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 626.8 545.37 Td (Check date; record outcome) Tj ET
+0.902 0.914 0.933 RG 0.6 w 36 487.74 m 756 487.74 l S
+BT /F1 8.5 Tf 0.357 0.396 0.467 rg 40 475.24 Td (15) Tj ET
+BT /F2 8.5 Tf 0.114 0.141 0.188 rg 65.2 475.24 Td (Ana Patel) Tj ET
+BT /F1 7.5 Tf 0.141 0.341 0.773 rg 65.2 464.76 Td (ana.patel@example.com) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 241.6 475.24 Td (Customer Service Rep) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 475.24 Td (Interview Scheduled) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 428.8 475.24 Td (21 Nov 2026) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 500.8 475.24 Td (21 days) Tj ET
+BT /F2 8.5 Tf 0.643 0.149 0.173 rg 565.6 475.24 Td (14 days) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 626.8 475.24 Td (Check date; record outcome) Tj ET
+0.902 0.914 0.933 RG 0.6 w 36 458.13 m 756 458.13 l S
+BT /F1 8.5 Tf 0.357 0.396 0.467 rg 40 445.63 Td (16) Tj ET
+BT /F2 8.5 Tf 0.114 0.141 0.188 rg 65.2 445.63 Td (Ivan Santos) Tj ET
+BT /F1 7.5 Tf 0.141 0.341 0.773 rg 65.2 435.15 Td (ivan.santos@example.com) Tj ET
+BT /F1 7.5 Tf 0.604 0.357 0.000 rg 65.2 425.02 Td (Also applied for Plumber \(Mike Torres \267 Interview) Tj ET
+BT /F1 7.5 Tf 0.604 0.357 0.000 rg 65.2 414.89 Td (Scheduled, 17 days\)) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 241.6 445.63 Td (Office Assistant) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 445.63 Td (Assessment) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 434.15 Td (Completed) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 428.8 445.63 Td (26 Nov 2026) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 500.8 445.63 Td (16 days) Tj ET
+BT /F2 8.5 Tf 0.643 0.149 0.173 rg 565.6 445.63 Td (14 days) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 626.8 445.63 Td (Review results and call) Tj ET
+0.902 0.914 0.933 RG 0.6 w 36 408.26 m 756 408.26 l S
+BT /F1 8.5 Tf 0.357 0.396 0.467 rg 40 395.76 Td (17) Tj ET
+BT /F2 8.5 Tf 0.114 0.141 0.188 rg 65.2 395.76 Td (Lena Smith) Tj ET
+BT /F1 7.5 Tf 0.141 0.341 0.773 rg 65.2 385.28 Td (lena.smith@example.com) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 241.6 395.76 Td (Customer Service Rep) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 395.76 Td (Assessment) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 384.28 Td (Completed) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 428.8 395.76 Td (27 Nov 2026) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 500.8 395.76 Td (15 days) Tj ET
+BT /F2 8.5 Tf 0.643 0.149 0.173 rg 565.6 395.76 Td (13 days) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 626.8 395.76 Td (Review results and call) Tj ET
+0.902 0.914 0.933 RG 0.6 w 36 377.3 m 756 377.3 l S
+BT /F1 8.5 Tf 0.357 0.396 0.467 rg 40 364.8 Td (18) Tj ET
+BT /F2 8.5 Tf 0.114 0.141 0.188 rg 65.2 364.8 Td (Carla Patel) Tj ET
+BT /F1 7.5 Tf 0.141 0.341 0.773 rg 65.2 354.32 Td (carla.patel@example.com) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 241.6 364.8 Td (Office Assistant) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 364.8 Td (Assessment) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 353.32 Td (Completed) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 428.8 364.8 Td (28 Nov 2026) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 500.8 364.8 Td (14 days) Tj ET
+BT /F2 8.5 Tf 0.643 0.149 0.173 rg 565.6 364.8 Td (12 days) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 626.8 364.8 Td (Review results and call) Tj ET
+0.902 0.914 0.933 RG 0.6 w 36 346.34 m 756 346.34 l S
+BT /F1 8.5 Tf 0.357 0.396 0.467 rg 40 333.84 Td (19) Tj ET
+BT /F2 8.5 Tf 0.114 0.141 0.188 rg 65.2 333.84 Td (Pia Lee) Tj ET
+BT /F1 7.5 Tf 0.141 0.341 0.773 rg 65.2 323.36 Td (pia.lee@example.com) Tj ET
+BT /F1 7.5 Tf 0.604 0.357 0.000 rg 65.2 313.23 Td (Score not found in Discovered; Also applied for) Tj ET
+BT /F1 7.5 Tf 0.604 0.357 0.000 rg 65.2 303.1 Td (Customer Service Rep \(Dana Wu \267 record being) Tj ET
+BT /F1 7.5 Tf 0.604 0.357 0.000 rg 65.2 292.97 Td (checked\)) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 241.6 333.84 Td (Electrician) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 333.84 Td (Assessment) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 322.36 Td (Completed) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 428.8 333.84 Td (30 Nov 2026) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 500.8 333.84 Td (12 days) Tj ET
+BT /F2 8.5 Tf 0.643 0.149 0.173 rg 565.6 333.84 Td (10 days) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 626.8 333.84 Td (Review results and call) Tj ET
+0.902 0.914 0.933 RG 0.6 w 36 286.34 m 756 286.34 l S
+BT /F1 8.5 Tf 0.357 0.396 0.467 rg 40 273.84 Td (20) Tj ET
+BT /F2 8.5 Tf 0.114 0.141 0.188 rg 65.2 273.84 Td (Ana Smith) Tj ET
+BT /F1 7.5 Tf 0.141 0.341 0.773 rg 65.2 263.36 Td (ana.smith@example.com) Tj ET
+BT /F1 7.5 Tf 0.604 0.357 0.000 rg 65.2 253.23 Td (Score 72 on file: status may be out of date) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 241.6 273.84 Td (Electrician) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 273.84 Td (Send Assessment) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 428.8 273.84 Td (26 Nov 2026) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 500.8 273.84 Td (16 days) Tj ET
+BT /F2 8.5 Tf 0.643 0.149 0.173 rg 565.6 273.84 Td (9 days) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 626.8 273.84 Td (Check it was sent; chase it) Tj ET
+0.902 0.914 0.933 RG 0.6 w 36 246.6 m 756 246.6 l S
+BT /F1 8.5 Tf 0.357 0.396 0.467 rg 40 234.1 Td (21) Tj ET
+BT /F2 8.5 Tf 0.114 0.141 0.188 rg 65.2 234.1 Td (Marco Garcia) Tj ET
+BT /F1 7.5 Tf 0.141 0.341 0.773 rg 65.2 223.62 Td (marco.garcia@example.com) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 241.6 234.1 Td (Office Assistant) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 234.1 Td (Interview Scheduled) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 428.8 234.1 Td (28 Nov 2026) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 500.8 234.1 Td (14 days) Tj ET
+BT /F2 8.5 Tf 0.643 0.149 0.173 rg 565.6 234.1 Td (7 days) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 626.8 234.1 Td (Check date; record outcome) Tj ET
+0.902 0.914 0.933 RG 0.6 w 36 216.99 m 756 216.99 l S
+BT /F1 8.5 Tf 0.357 0.396 0.467 rg 40 204.49 Td (22) Tj ET
+BT /F2 8.5 Tf 0.114 0.141 0.188 rg 65.2 204.49 Td (Marco Reyes) Tj ET
+BT /F1 7.5 Tf 0.141 0.341 0.773 rg 65.2 194.01 Td (marco.reyes@example.com) Tj ET
+BT /F1 7.5 Tf 0.604 0.357 0.000 rg 65.2 183.88 Td (Score 85 on file: status may be out of date) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 241.6 204.49 Td (Customer Service Rep) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 204.49 Td (New candidate) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 428.8 204.49 Td (28 Nov 2026) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 500.8 204.49 Td (14 days) Tj ET
+BT /F2 8.5 Tf 0.643 0.149 0.173 rg 565.6 204.49 Td (7 days) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 626.8 204.49 Td (Review the application) Tj ET
+0.902 0.914 0.933 RG 0.6 w 36 177.25 m 756 177.25 l S
+BT /F1 8.5 Tf 0.357 0.396 0.467 rg 40 164.75 Td (23) Tj ET
+BT /F2 8.5 Tf 0.114 0.141 0.188 rg 65.2 164.75 Td (Eli Kim) Tj ET
+BT /F1 7.5 Tf 0.141 0.341 0.773 rg 65.2 154.27 Td (eli.kim@example.com) Tj ET
+BT /F1 7.5 Tf 0.604 0.357 0.000 rg 65.2 144.14 Td (Also applied for Electrician \(Dana Wu \267 record) Tj ET
+BT /F1 7.5 Tf 0.604 0.357 0.000 rg 65.2 134.01 Td (being checked\)) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 241.6 164.75 Td (Office Assistant) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 164.75 Td (Interview Scheduled) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 428.8 164.75 Td (29 Nov 2026) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 500.8 164.75 Td (13 days) Tj ET
+BT /F2 8.5 Tf 0.643 0.149 0.173 rg 565.6 164.75 Td (6 days) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 626.8 164.75 Td (Check date; record outcome) Tj ET
+0.902 0.914 0.933 RG 0.6 w 36 127.38 m 756 127.38 l S
+BT /F1 8.5 Tf 0.357 0.396 0.467 rg 40 114.88 Td (24) Tj ET
+BT /F2 8.5 Tf 0.114 0.141 0.188 rg 65.2 114.88 Td (Rosa Smith) Tj ET
+BT /F1 7.5 Tf 0.141 0.341 0.773 rg 65.2 104.4 Td (rosa.smith@example.com) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 241.6 114.88 Td (Electrician) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 114.88 Td (Offer Sent) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 428.8 114.88 Td (29 Nov 2026) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 500.8 114.88 Td (13 days) Tj ET
+BT /F2 8.5 Tf 0.643 0.149 0.173 rg 565.6 114.88 Td (6 days) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 626.8 114.88 Td (Chase the offer decision) Tj ET
+0.902 0.914 0.933 RG 0.6 w 36 97.77 m 756 97.77 l S
+BT /F1 8.5 Tf 0.357 0.396 0.467 rg 40 85.27 Td (25) Tj ET
+BT /F2 8.5 Tf 0.114 0.141 0.188 rg 65.2 85.27 Td (Tara Smith) Tj ET
+BT /F1 7.5 Tf 0.141 0.341 0.773 rg 65.2 74.79 Td (tara.smith@example.com) Tj ET
+BT /F1 7.5 Tf 0.604 0.357 0.000 rg 65.2 64.66 Td (Score 72 on file: status may be out of date) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 241.6 85.27 Td (Office Assistant) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 85.27 Td (Send Assessment) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 428.8 85.27 Td (29 Nov 2026) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 500.8 85.27 Td (13 days) Tj ET
+BT /F2 8.5 Tf 0.643 0.149 0.173 rg 565.6 85.27 Td (6 days) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 626.8 85.27 Td (Check it was sent; chase it) Tj ET
+0.902 0.914 0.933 RG 0.6 w 36 58.03 m 756 58.03 l S
+BT /F1 7 Tf 0.357 0.396 0.467 rg 720.2 20 Td (Page 2 of 3) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 7 0 R >>
+endobj
+9 0 obj
+<< /Length 1738 >>
+stream
+0.945 0.953 0.965 rg 36 557.87 720 18.13 re f
+BT /F2 7.5 Tf 0.357 0.396 0.467 rg 40 564.5 Td (#) Tj ET
+BT /F2 7.5 Tf 0.357 0.396 0.467 rg 65.2 564.5 Td (Candidate) Tj ET
+BT /F2 7.5 Tf 0.357 0.396 0.467 rg 241.6 564.5 Td (Job) Tj ET
+BT /F2 7.5 Tf 0.357 0.396 0.467 rg 335.2 564.5 Td (Status) Tj ET
+BT /F2 7.5 Tf 0.357 0.396 0.467 rg 428.8 564.5 Td (Status date) Tj ET
+BT /F2 7.5 Tf 0.357 0.396 0.467 rg 500.8 564.5 Td (Total wait time) Tj ET
+BT /F2 7.5 Tf 0.357 0.396 0.467 rg 565.6 564.5 Td (Overdue by) Tj ET
+BT /F2 7.5 Tf 0.357 0.396 0.467 rg 626.8 564.5 Td (Next step) Tj ET
+0.835 0.855 0.886 RG 0.6 w 36 557.87 m 756 557.87 l S
+BT /F1 8.5 Tf 0.357 0.396 0.467 rg 40 545.37 Td (26) Tj ET
+BT /F2 8.5 Tf 0.114 0.141 0.188 rg 65.2 545.37 Td (Pia Lopez) Tj ET
+BT /F1 7.5 Tf 0.141 0.341 0.773 rg 65.2 534.89 Td (pia.lopez@example.com) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 241.6 545.37 Td (Electrician) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 335.2 545.37 Td (Interview Scheduled) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 428.8 545.37 Td (30 Nov 2026) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 500.8 545.37 Td (12 days) Tj ET
+BT /F2 8.5 Tf 0.643 0.149 0.173 rg 565.6 545.37 Td (5 days) Tj ET
+BT /F1 8.5 Tf 0.114 0.141 0.188 rg 626.8 545.37 Td (Check date; record outcome) Tj ET
+0.902 0.914 0.933 RG 0.6 w 36 528.26 m 756 528.26 l S
+BT /F1 7.5 Tf 0.357 0.396 0.467 rg 36 516.76 Td (Also checking 3 records before they can be judged: Pia Lee \(Customer Service Rep\): date missing or unreadable; Eli Kim \(Electrician\): date missing or unreadable; Quinn Santos \(Office Assistant\): date missing or) Tj ET
+BT /F1 7.5 Tf 0.357 0.396 0.467 rg 36 506.63 Td (unreadable.) Tj ET
+BT /F1 7 Tf 0.357 0.396 0.467 rg 720.2 20 Td (Page 3 of 3) Tj ET
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 9 0 R >>
+endobj
+11 0 obj
+<< /Title (Follow-up list: Dana Wu \(12 Dec 2026\)) /Producer (Stuck Candidates) >>
+endobj
+xref
+0 12
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000134 00000 n 
+0000000231 00000 n 
+0000000333 00000 n 
+0000011032 00000 n 
+0000011168 00000 n 
+0000021917 00000 n 
+0000022053 00000 n 
+0000023843 00000 n 
+0000023980 00000 n 
+trailer
+<< /Size 12 /Root 1 0 R /Info 11 0 R >>
+startxref
+24080
+%%EOF

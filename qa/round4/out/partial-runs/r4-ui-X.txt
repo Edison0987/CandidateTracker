@@ -1,0 +1,17 @@
+Chrome Chrome/158.0.8127.108  page file:///C:/Users/My PC/CandidateTracker/index.html
+
+=== X: Typed name for a nameless row; "Edit this row" that turns Gus Tan into a copy of Jon Bell; back; cancel
+FAIL X-01 Typed name for the nameless row: used in the email; Back shows the row fixed ✓ with the typed name
+      expected: Tess Ting in Mike Torres's list; step 8 row fixed ✓ name=Tess Ting
+      actual:   in emails: false | step 8: Tess Ting fixed=true name=Tess Ting
+PASS X-02 A corrected row that becomes a copy of another candidate: merged; Back still shows the corrected row
+      expected: one row (line 8), fixed ✓, editing with the corrected values
+      actual:   nav 6 / 12 / 1 / 5 / 4 / 0 → 4 / 11 / 0 / 4 / 4 / 1 | summary mentions Jon Bell: Jon BellPlumberDana WuLine 11 (Offer Sent) combined into line 8 (Offer Sent)8. Needs your attention: rows corrected (1)Jon BellP | step 8: Jon Bell jon.bell@example.com · line 8, 11 fixed=true editing=true
+PASS X-03 Cancel edit on that row, save: the page is back to the file's values
+      expected: identical to the first upload
+      actual:   identical
+PASS Z-01 No JavaScript errors during the run
+      expected: none
+      actual:   none
+
+TOTAL 4 {"FAIL":1,"PASS":3}  run 2026-12-13T15:07:13.086Z  app.js e79447996b32 core.js c48bf2dadc91 index.html 6c329d2e2946

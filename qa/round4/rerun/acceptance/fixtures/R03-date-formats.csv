@@ -1,0 +1,9 @@
+Candidate Name,Email,Job Title,Hiring Manager,Status,Status Date,Assessment Score
+D1 One,d1@x.com,Plumber,Mike Torres,Offer Sent,2026-11-12,
+D2 Two,d2@x.com,Plumber,Mike Torres,Offer Sent,11/12/2026,
+D3 Three,d3@x.com,Plumber,Mike Torres,Offer Sent,12 Nov 2026,
+D4 Four,d4@x.com,Plumber,Mike Torres,Offer Sent,"Nov 12, 2026",
+D5 Five,d5@x.com,Plumber,Mike Torres,Offer Sent,November 12 2026,
+D6 Six,d6@x.com,Plumber,Mike Torres,Offer Sent,12-Nov-2026,
+D7 Seven,d7@x.com,Plumber,Mike Torres,Offer Sent,2026-11-12T09:30:00Z,
+D8 Eight,d8@x.com,Plumber,Mike Torres,Offer Sent,11/12/2026 9:30 AM,

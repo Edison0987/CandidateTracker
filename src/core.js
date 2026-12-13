@@ -772,6 +772,9 @@
       var ce = cellEdits[rec.line];
       rec.typed = [];
       if (ce && !rec.malformed) {
+        // The candidate keeps the identity the file gave it, so answers saved for it in other
+        // steps (date, score, retake, manager) still apply after an email or name is typed (QA).
+        rec.keyEmail = rec.email; rec.keyName = rec.name;
         if (ce.keep) rec.keepAsIs = true;
         [['name', 'name', 'Name'], ['email', 'email', 'Email'], ['score', 'scoreRaw', 'Score']].forEach(function (f) {
           var v = clean(ce[f[0]] == null ? '' : String(ce[f[0]]));
@@ -1116,6 +1119,7 @@
    * on a different person who happens to be on that line next week.
    */
   function appKey(rec, line) {
+    if (rec.keyEmail != null) rec = { email: rec.keyEmail, name: rec.keyName, job: rec.job, malformed: rec.malformed };
     if (rec.email && rec.job && !rec.malformed) return rec.email + '|' + keyOf(rec.job) + '|' + keyOf(rec.name);
     return 'line:' + line + '|' + keyOf(rec.name);
   }

@@ -244,3 +244,25 @@ test('the properly capitalised spelling is used: managers, jobs and names (decis
   assert.equal(noah.job, 'Plumber');
   assert.equal(noah.name, 'Noah Reed');
 });
+
+test('typing an email or name in step 8 keeps the answers saved in other steps (QA)', () => {
+  const text = H + 'Pat Doe,,Plumber,Dana Wu,Assessment Completed,2026-11-01,\n' +   // line 2: no email, no score
+    'Sam Roe,,Plumber,,Offer Sent,,70\n';                                               // line 3: no email, no date, no manager
+  const r0 = run(text);
+  const [k2, k3] = r0.applications.map((a) => a.key);
+  const opts = {
+    overrides: { [k2]: { scoreFlag: 'retake' }, [k3]: { date: '2026-11-20' } },
+    assignments: { [k3]: 'Mike Torres' },
+    cellEdits: { 2: { email: 'pat@x.com' }, 3: { email: 'sam@x.com', name: 'Samuel Roe' } }
+  };
+  const r = run(text, opts);
+  const pat = r.applications.find((a) => a.line === 2), sam = r.applications.find((a) => a.line === 3);
+  assert.equal(pat.key, k2, 'same identity as before the email was typed');
+  assert.equal(pat.email, 'pat@x.com');
+  assert.equal(pat.scoreFlag, 'retake');
+  assert.equal(pat.shortAction, 'Arrange a retake');
+  assert.equal(sam.key, k3);
+  assert.equal(sam.name, 'Samuel Roe');
+  assert.equal(iso(sam), '2026-11-20');
+  assert.equal(sam.assignedManager, 'Mike Torres');
+});

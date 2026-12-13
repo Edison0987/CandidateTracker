@@ -1,0 +1,24 @@
+Chrome Chrome/158.0.8127.108  page file:///C:/Users/My PC/CandidateTracker/index.html
+
+=== P: tests/fixtures/attention.csv: answer every row in step 8, go back, change and clear answers
+INFO P-01 Step 8 lists the candidates the steps before it do not cover, each with what is wrong and a fix or next step
+      expected: see list
+      actual:   screens No managers assigned → No manager email → Needs your attention | Dev Shah [date] Status date 15 Jan 2027 is after the report date || Eli Park [date] Status date 2 Mar 2024 is more than a year before the report date, so it is probably wrong || Fay Lim [status] Unknown status "On Hold": the tool has no rule for it (a typo, or a status it doesn't know || Gus Tan [row] Row has 8 values but the file has 7 columns (more values than columns), so its columns may || Zoe Hill [status] Unknown status "Assessment completedd": the tool has no rule for it (a typo, or a status i / Did you mean Assessment Completed?
+PASS P-02 Saving step 8 applies every answer: the summary lists them; Settings remember the spelling and the new status
+      expected: alias and new status in Settings; review count lower
+      actual:   did: Dev Shah: typed 2026-11-15; Eli Park: Date is correct; Fay Lim: new status 5 days; Gus Tan: Edit this row (guess kept) Gus Tan|gus.tan@example.com|Plumber|Dana, Wu|Offer Sent|11/19/2026|; Zoe Hill: Did you mean → assessment completed | title "Ready to create the lists" | stats ["5 details filled in","2 managers without an email address"] | chips ["1. Clashing details ✓","2. Multiple applications ✓","3. Missing status ✓","4. Missing status dates ✓","5. Missing scores (1 missing)","6. No managers assigned ✓","7. No manager email (2 missing)","8. Needs your attention ✓","9. Send emails"] | aliases {"assessment completedd":"assessment completed"} extra [{"label":"On Hold","thresholdDays":5,"action":"Chase the hold"}] | page review 1 / 12 / 0 / 0 / 9 / 0
+PASS P-03 Back to step 8: every answered row is marked "fixed ✓" and its control holds the answer
+      expected: all answered rows fixed ✓ with their values
+      actual:   Dev Shah fixed=true [date] date=2026-11-15 ok=false sel= editing=false why="Was: Status date 15 Jan 2027 is after the report date" || Eli Park fixed=true [date] date= ok=true sel= editing=false why="Was: Status date 2 Mar 2024 is more than a year before the r" || Fay Lim fixed=true [status] date= ok=false sel=__new editing=false why="Was: Unknown status "On Hold": the tool has no rule for it (" || Gus Tan fixed=true [row] date= ok=false sel= editing=true why="Was: Row has 8 values but the file has 7 columns (more value" || Zoe Hill fixed=true [status] date= ok=false sel=assessment completed editing=false why="Was: Unknown status "Assessment completedd": the tool has no"
+FAIL P-04 Clearing every answer in step 8 undoes it: the page is back to exactly what the file alone gives, and Settings forget the spelling and the new status
+      expected: page identical to the first upload; no alias or new status left in Settings
+      actual:   cleared: Dev Shah: date cleared; Eli Park: untick Date is correct; Fay Lim: leave for now; Gus Tan: Cancel edit (Edit this row, editing=null); Zoe Hill: leave for now | differs from first upload in: unassigned 
+         unassigned: at char 280: before "…ber 1 candidateSend all of these to Choose a manager…Dana WuMike Torres+ Add a new manager… remember for future Plumber candidatesAssignCandidateStatusOutcomeAssign just this oneGus Tangus.tan@example" after "…ber 1 candidateSend all of these to Choose a manager…Dana WuLisa ParkMike Torres+ Add a new manager… remember for future Plumber candidatesAssignCandidateStatusOutcomeAssign just this oneGus Tangus.ta" | aliases {} extra []
+PASS P-05 Back once more: the cleared rows are listed again as not fixed
+      expected: 5 rows, none fixed
+      actual:   Dev Shah fixed=false, Eli Park fixed=false, Fay Lim fixed=false, Gus Tan fixed=false, Zoe Hill fixed=false
+PASS Z-01 No JavaScript errors during the run
+      expected: none
+      actual:   none
+
+TOTAL 6 {"INFO":1,"PASS":4,"FAIL":1}  run 2026-12-13T15:04:35.696Z  app.js e79447996b32 core.js c48bf2dadc91 index.html 6c329d2e2946

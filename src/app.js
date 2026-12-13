@@ -1397,6 +1397,11 @@
       var app = findApp(k);
       var info = catId === 'attention' ? wiz.attIssue[k] : null;
       if (!app && info && info.line != null) app = findAppByLine(info.line);
+      // A row removed in this step stays listed (marked removed), so the removal can be undone here (QA).
+      if (!app && info && info.who && state.removedLines[info.line]) {
+        app = { key: k, removedRow: true, name: info.who.name, email: info.who.email, job: info.who.job, statusLabel: info.who.status,
+          lines: info.who.lines, line: info.line, outcome: 'review', reviewReasons: info.reasons, detailIssues: info.details || [] };
+      }
       return app;
     }).filter(function (a) { if (!a || seen[a.key]) return false; seen[a.key] = true; return true; });
   }
@@ -1412,10 +1417,12 @@
     if (live || a.outcome === 'review') {
       var info = { fix: live, issue: live === 'date' ? dateIssue(a) : null, readings: a.dateReadings ? a.dateReadings.slice() : null,
         reasons: a.reviewReasons.slice(), rowGuess: a.rowGuess, statusRaw: a.statusRaw, line: a.line, next: nextStepFor(a),
-        details: live === 'details' ? a.detailIssues.slice() : null, emailRaw: a.email, scoreRaw: a.scoreRaw };
+        details: live === 'details' ? a.detailIssues.slice() : null, emailRaw: a.email, scoreRaw: a.scoreRaw,
+        who: { name: a.name, email: a.email, job: a.job, status: a.statusLabel || a.statusRaw, lines: a.lines.slice() } };
       if (live) { wiz.attIssue[a.key] = info; if (a.line != null) wiz.attIssueByLine[a.line] = info; }
       return { info: info, fixed: false };
     }
+    if (a.removedRow) return { info: wiz.attIssue[a.key], fixed: true };
     var stored = wiz.attIssue[a.key] || (a.line != null ? wiz.attIssueByLine[a.line] : null);
     if (stored) { wiz.attIssue[a.key] = stored; return { info: stored, fixed: true }; }
     return { info: { fix: null, reasons: [], next: nextStepFor(a) }, fixed: true };
@@ -1575,9 +1582,12 @@
               '<input type="text" class="att-action" maxlength="80" placeholder="Next step, e.g. Chase the background check" value="' + esc(extra ? extra.action || '' : '') + '"></div>' +
               '<div class="row-err"></div><div class="muted small">' + esc(info.next) + '</div>';
           } else if (fix === 'details') {
+            // Two rows given the same email are one candidate now: one answer covers both rows (QA).
+            var detLines = [info.line].concat((a.lines || []).filter(function (l) { return l !== info.line && state.cellEdits[l]; }));
             var ce = state.cellEdits[info.line] || {};
             var removed = !!state.removedLines[info.line];
-            cell = '<div class="att-details" data-line="' + esc(info.line) + '">' + info.details.map(function (d) {
+            cell = (a.removedRow ? '<div class="small"><span class="tag bad">removed</span> Untick "Remove this row" and save to put it back.</div>' : '') +
+              '<div class="att-details" data-line="' + esc(info.line) + '" data-lines="' + esc(detLines.join(',')) + '">' + info.details.map(function (d) {
                 var ph = d === 'email' ? (info.emailRaw ? 'was "' + info.emailRaw + '"' : 'name@example.com') : d === 'score' ? 'was ' + info.scoreRaw : 'Full name';
                 return '<label class="att-dl"><span>' + DETAIL_FIELDS[d] + '</span><input type="' + (d === 'score' ? 'number' : d === 'email' ? 'email' : 'text') + '" class="att-d" data-f="' + d + '"' +
                   (d === 'score' ? ' min="0" max="100" step="1"' : '') + ' placeholder="' + esc(ph) + '" value="' + esc(ce[d] || '') + '"' + (ce.keep ? ' disabled' : '') + '></label>';
@@ -1702,7 +1712,9 @@
     if (catId === 'attention') {
       var nPick = rowsFor('attention').filter(function (a) { return dateIssue(a) === 'pick'; }).length;
       bulk = '<label class="fix-bulk"><input type="checkbox" id="fixOnlyPossible"> Only show rows I can fix</label>' +
-        (nPick ? '<button type="button" id="fixPickAll" title="Fills every blank date that could be read two ways with the reading this file normally uses">Use the file\'s usual reading for all ' + nPick + '</button>' : '');
+        // The file has no majority (decision 47), so there is no "usual" reading: offer both (QA).
+        (nPick ? '<span class="fix-pickall">Fill all ' + nPick + ' blank dates: <button type="button" class="fixPickAll" data-i="0" title="e.g. 05/11/2026 = 11 May 2026">month-first (US)</button> ' +
+          '<button type="button" class="fixPickAll" data-i="1" title="e.g. 05/11/2026 = 5 Nov 2026">day-first (UK)</button></span>' : '');
     }
     if (catId === 'multi') {
       var nSuggest = state.result.multiRow.reduce(function (n, p) { return n + p.rows.filter(function (x) { return x.suggestDelete && !x.removed; }).length; }, 0);
@@ -1738,16 +1750,17 @@
       $('fixShown').textContent = q || onlyPossible ? shown + ' of ' + candidateRows().length + ' shown (the rest are kept, just hidden)' : plural(candidateRows().length, catId === 'emails' ? 'manager' : catId === 'multi' ? 'person' : 'candidate', catId === 'multi' ? 'people' : null);
     });
     filter.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
-    var pickAll = $('fixPickAll');
-    if (pickAll) pickAll.addEventListener('click', function () {
-      var filled = 0;
-      candidateRows().forEach(function (tr) {
-        if (tr.classList.contains('hidden')) return;
-        var first = tr.querySelector('.att-pick');
-        var inp = tr.querySelector('.fix-in');
-        if (first && inp && !inp.value && !inp.disabled) { inp.value = first.getAttribute('data-v'); filled++; }
+    Array.prototype.forEach.call(body.querySelectorAll('.fixPickAll'), function (pickAll) {
+      pickAll.addEventListener('click', function () {
+        var idx = Number(pickAll.getAttribute('data-i')), filled = 0;
+        candidateRows().forEach(function (tr) {
+          if (tr.classList.contains('hidden')) return;
+          var picks = tr.querySelectorAll('.att-pick');   // [month-first, day-first]
+          var inp = tr.querySelector('.fix-in');
+          if (picks.length === 2 && inp && !inp.value && !inp.disabled) { inp.value = picks[idx].getAttribute('data-v'); filled++; }
+        });
+        toast(filled ? 'Filled ' + plural(filled, 'date') + ' ' + (idx ? 'day-first' : 'month-first') + '. Check them, then save' : 'No blank dates to fill');
       });
-      toast(filled ? 'Filled ' + plural(filled, 'date') + '. Check them, then save' : 'No blank dates to fill');
     });
     Array.prototype.forEach.call(body.querySelectorAll('.att-pick'), function (b) {
       b.addEventListener('click', function () {
@@ -2165,7 +2178,10 @@
             if (v && !keep) { ce[i.getAttribute('data-f')] = v; typed.push(DETAIL_FIELDS[i.getAttribute('data-f')] + ' → ' + v); }
           });
           if (keep) ce = { keep: true };
-          if (Object.keys(ce).length) { state.cellEdits[dl] = ce; savedCount++; } else delete state.cellEdits[dl];
+          (det.getAttribute('data-lines') || dl).split(',').forEach(function (l) {
+            if (Object.keys(ce).length) state.cellEdits[l] = ce; else delete state.cellEdits[l];
+          });
+          if (Object.keys(ce).length) savedCount++;
           if (rm && rm.checked) { state.removedLines[dl] = true; savedCount++; } else if (rm) delete state.removedLines[dl];
           // Listed on the summary from state.cellEdits (the candidate may get a new key once an email is typed).
           wiz.handled['attention|' + key] = Object.keys(ce).length || (rm && rm.checked) ? 'details' : 'skipped';

@@ -1,0 +1,14 @@
+Chrome Chrome/158.0.8127.108  page file:///C:/Users/My PC/CandidateTracker/index.html
+
+=== W: Follow-ups: where "Bea Lake" appears after Q's answers; R-01 with "remember for future" unticked
+INFO W-01 Where "Bea Lake" appears in the "Needs your attention" section after her emails were typed (explains Q-03)
+      expected: context
+      actual:   (not in reviewWrap)
+FAIL W-02 Step 6 one-off pick (remember unticked) + step 4 date, then email typed in step 8: both still apply
+      expected: chips 4 and 6 ✓; Bea under Dana Wu, dated
+      actual:   "remember" ticked by default: true | chips ["1. Clashing details ✓","2. Multiple applications ✓","3. Missing status ✓","4. Missing status dates (1 missing)","5. Missing scores ✓","6. No managers assigned (1 missing)","7. No manager email (1 missing)","8. Needs your attention ✓","9. Send emails"] | nav before typing 1 / 2 / 0 / 1 / 1 / 0 after 2 / 2 / 1 / 1 / 1 / 0 | summary: This week's results, with your changes2candidate rows read2applications1stuck1need your attention1no manager assigned0on track0finished (rejected, hired…)Every line of the file is accounted for: 2 lines → 2 candidate rows → 2 applications. 1 stuck + 1 to check + 0 on track + 0 finished = 2.Each hiring manager: from the file to the emailHiring managerIn the fileRemoved by youCombinedMovedFinishedBeing checkedOn trackStuckDana Wu10000001No manager in the file10000100Each line adds up: in the file − removed − combined ± moved = finished + being checked + on track + stuck. The email's follow-up li
+PASS Z-01 No JavaScript errors during the run
+      expected: none
+      actual:   none
+
+TOTAL 3 {"INFO":1,"FAIL":1,"PASS":1}  run 2026-12-13T15:06:03.651Z  app.js e79447996b32 core.js c48bf2dadc91 index.html 6c329d2e2946

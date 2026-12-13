@@ -1,0 +1,96 @@
+[
+ {
+  "manager": "Dana Wu",
+  "line": "From the file to this email: 20 rows in the file − 1 finished − 2 being checked = 17 stuck in this email Show the 3 rows not in the stuck list",
+  "head": "Dana Wu 17 stuck 2 to check",
+  "rows": [
+   [
+    "20",
+    "Pia Lee",
+    "Customer Service Rep",
+    "Being checked: No status date, so days in status cannot be worked out. Named at the end of the email"
+   ],
+   [
+    "31",
+    "Quinn Brown",
+    "Customer Service Rep",
+    "Finished (Rejected): no line in the email"
+   ],
+   [
+    "46",
+    "Quinn Santos",
+    "Office Assistant",
+    "Being checked: No status date, so days in status cannot be worked out. Named at the end of the email"
+   ]
+  ],
+  "foot": "Row numbers are as in Excel or Google Sheets (the heading is row 1). The other 17 rows with Dana Wu in the file are in the stuck list."
+ },
+ {
+  "manager": "Mike Torres",
+  "line": "From the file to this email: 17 rows in the file − 3 combined − 3 finished − 4 being checked = 7 stuck in this email Show the 10 rows not in the stuck list",
+  "head": "Mike Torres 7 stuck 4 to check",
+  "rows": [
+   [
+    "3",
+    "Lena Lee",
+    "HVAC Technician",
+    "Being checked: No status date, so days in status cannot be worked out. Named at the end of the email"
+   ],
+   [
+    "4",
+    "Carla Nguyen",
+    "HVAC Technician",
+    "Being checked: No status date, so days in status cannot be worked out. Named at the end of the email"
+   ],
+   [
+    "6",
+    "Rosa Lopez",
+    "Plumber",
+    "Combined into row 48 (same person and job); this row said Interview Scheduled"
+   ],
+   [
+    "11",
+    "Jade Lee",
+    "HVAC Technician",
+    "Finished (Rejected): no line in the email"
+   ],
+   [
+    "24",
+    "Tara Reyes",
+    "HVAC Technician",
+    "Being checked: Status went backwards (Offer Sent on 24 Nov 2026, then New candidate on 30 Nov 2026). Could be a re-application or a data-entry mistake; check which is right (lines 24, 25). Named at the end of the email"
+   ],
+   [
+    "25",
+    "Tara Reyes",
+    "HVAC Technician",
+    "Combined into row 24 (same person and job); this row said Offer Sent"
+   ],
+   [
+    "29",
+    "Eli Santos",
+    "HVAC Technician",
+    "Finished (Rejected): no line in the email"
+   ],
+   [
+    "38",
+    "Fay Lopez",
+    "HVAC Technician",
+    "Finished (Rejected): no line in the email"
+   ],
+   [
+    "47",
+    "Hana Lee",
+    "HVAC Technician",
+    "Combined into row 5 (same person and job); this row said Send Assessment"
+   ],
+   [
+    "48",
+    "Rosa Lopez",
+    "Plumber",
+    "Being checked: Status went backwards (Interview Scheduled on 17 Nov 2026, then New candidate on 28 Nov 2026). Could be a re-application or a data-entry mistake; check which is right (lines 6, 48). Named at the end of the email"
+   ]
+  ],
+  "foot": "Row numbers are as in Excel or Google Sheets (the heading is row 1). The other 7 rows with Mike Torres in the file are in the stuck list."
+ }
+]

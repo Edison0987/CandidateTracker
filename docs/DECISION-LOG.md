@@ -1,8 +1,8 @@
 # Decision log
 
-Every decision made while building the Stuck Candidates tool, who made it, and why. These come from the raw agent session logs submitted with this work. Times are local (UTC+8), 12 Dec 2026 unless stated otherwise. *Updated 13 Dec ~10:05: sections D–F added for everything after 12 Dec 16:32.*
+Every decision made while building the Stuck Candidates tool, who made it, and why. These come from the raw agent session logs submitted with this work. Times are local (UTC+8), 12 Dec 2026 unless stated otherwise. *Updated 13 Dec ~10:05 (sections D–E, everything after 12 Dec 16:32) and 13 Dec late evening (sections F–G, everything from 13 Dec 10:41 to 22:37; section H, what is still open).*
 
-The numbers in sections C and E are this log's own; they don't match the decision numbers in decisions.md, which are given in brackets.
+The numbers in sections C, E and G are this log's own; they don't match the decision numbers in decisions.md, which are given in brackets.
 
 [decisions.md](../decisions.md) records the *rules* that changed after looking at the data. This log adds *who* decided and *why*, including product and process decisions that aren't rules.
 
@@ -25,7 +25,7 @@ Where the log doesn't record my reason, the entry says so rather than inventing 
 | P3 | 00:10 | Leave rules.md and done.md unchanged and record later changes in decisions.md. | Agent (I said "your call") | The brief asks for what was written *before* building, so the original has to survive. |
 | P4 | 16:18 | Start a separate, independent **QA agent** while development continues. It must not modify source files and must not mark a test as passed unless it was run. | Me | An agent checking its own work is not independent. The brief also scores running work in parallel and catching the agent's mistakes. |
 | P5 | 16:31 | The QA agent sorts findings by severity, and **I** decide which get fixed before submission. | Me | What to fix is a product decision, not the agent's. |
-| P6 | (this session) | A third agent writes documentation in parallel, with no access to source files, the README or the logs, and may not report unverified work as done. | Me | Keeps the docs honest and separate from the code. |
+| P6 | 12 Dec, from 16:32 | A third agent writes documentation in parallel. It may not touch source files or the logs, and may not report unverified work as done. From 13 Dec it was also allowed to edit README.md, CHANGELOG.md and decisions.md. | Me | Keeps the docs honest and separate from the code. |
 
 ## B. Scoping decisions (my answers to the agent's questions, 00:09)
 
@@ -100,20 +100,47 @@ The agent also made technical decisions that are now in decisions.md: #8 (rows w
 | 35 | 21:55 | "Send with…" menu: Gmail, Outlook web, Outlook desktop and Apple Mail, remembered, with a one-time tip (decision 29). | Me, on agent's advice | — |
 | 36 | 13 Dec 00:06 | Send step after the summary; **one manager at a time**; Sent marked on click; "nothing stuck" managers included (decision 30). | Me | The agent recommended placing it after the summary. For the rest it gave options without a recommendation. |
 | 37 | 13 Dec 01:33 | Result boxes on the summary (CHANGELOG §24). | Me | — |
-| 38 | 13 Dec 01:24 | R3-1: managers with only finished candidates get no email (decision 34). | **QA agent, waiting for me to confirm** | The alternative was to change step 7's wording. |
-| 39 | 13 Dec 01:24 | R3-2: the PDF drops accents it can't print rather than printing "?" (decision 35). | **QA agent, waiting for me to confirm** | — |
+| 38 | 13 Dec 01:24 | R3-1: managers with only finished candidates get no email (decision 34). | QA agent; **confirmed by me, 13 Dec 10:41**, with a change (see 40) | The alternative was to change step 7's wording. |
+| 39 | 13 Dec 01:24 | R3-2: the PDF drops accents it can't print rather than printing "?" (decision 35). | QA agent; **confirmed by me, 13 Dec 10:41** | "This is okay for me." |
 
-## F. Decisions still open
+## F. More process decisions (13 Dec)
 
-- **Confirm or reverse** QA's choices 38 and 39 (decisions 34 and 35).
-- **Whether the development agent should review** the QA-written fixes (CHANGELOG §25).
-- **Reasons to add** for 18b, 18c, 24 and P11.
-- **Answer QA's decision questions:**
-  - N7: should rows with near-identical names be merged?
-  - N11: should "check the date" candidates stay out of managers' emails?
-  - N4/N5: should the day-first rule be decided by majority?
-- **The developer's unanswered questions:**
-  - Rename the "Needs a human check" and "No hiring manager" sidebar items?
-  - Let the fix window correct old or future dates and unknown statuses?
-- **Next-step wording:** apply or drop [SUGGESTED-EDITS-NEXT-STEP.md](SUGGESTED-EDITS-NEXT-STEP.md) edits 1c, 2 and 3. Also choose what happens to candidates in "Needs a human check".
+| # | When | Decision | Who | Why |
+|---|---|---|---|---|
+| P13 | 10:41 | Had the **development agent review** the five fixes the QA agent wrote (CHANGELOG §26). | Me, on agent's advice | The agent asked "Do you want me to review them before you submit?"; I said yes. It closes the gap left by P11: nobody else had checked QA's code. |
+| P14 | 10:41–10:45 | Submit as a **local git repository plus a zip**, with the three session logs copied in **unedited**, although they contain my email address. | Me, on agent's advice | The brief asks for a repository or zip and the raw, unedited logs. |
+| P15 | 10:41 | Tested a real email myself, and the README's setup time. | Me | "I have tested the email and it works" (from the message, the Gmail route; this was before the on-screen Gmail guide was added). On the "under 10 minutes" check: "I tested it it is faster now". |
+| P16 | 22:22 | Gave the development agent my own messy 100-row file and asked which parts the tool can't handle (CHANGELOG §34). | Me | To test with data I made, not only the agents' test files. |
+| P17 | 13 Dec, night | Asked the documentation agent to review every change, tidy the docs, and write a prompt for QA to review and recommend fixes. | Me | The changes since 13 Dec 01:33 (CHANGELOG §26–34) have not been independently tested. |
+
+## G. Product decisions, 13 Dec from 10:41
+
+Decision numbers in brackets are decisions.md's. "Agent" here is the development agent.
+
+| # | When | Decision | Who | Why |
+|---|---|---|---|---|
+| 40 | 10:41 | Managers with only finished candidates still get no email, but **stay visible**: a grey card on the page and a "–" in the Send emails step (decision 34). | Me; where to show them on agent's advice | "The user of the system should still be able to see it so that the user knows it is good to know." |
+| 41 | 10:41 | Drop the suggested Assessment Completed wording ("Review results; call if not done"). | Me | Not recorded: "drop this for now". |
+| 42 | 10:41 | Put "Needs a human check" into the fix window as **one new step** with a next step for the office manager (decision 37). | Me; one step rather than two on agent's advice | "I want it to be included in the fix window so the user can give it some attention." |
+| 43 | 10:41 | The fix window may correct future and old dates, but not unknown statuses. | Me | Not recorded. **Reversed by me at 11:09** (see 47). |
+| 44 | 10:41 | Rename "Needs a human check" to **Needs your attention** and "No hiring manager" to **No managers assigned** (decision 38). | Me (the agent offered three names without recommending one) | To match the plain step names (my earlier decision 28). |
+| 45 | 10:41–10:45 | QA's questions: N7 (name typos stay separate, decision 40); N11 (the office manager sees the check-the-date cases); N4/N5 (decide day-first by majority, decision 36). | Me; N4/N5 on agent's advice | N7: "correct", meaning the current behaviour; the log has no further reason. |
+| 46 | 10:41–10:45 | Gmail: an **on-screen guide** beside the Gmail window (decision 39). | **Me, against agent's advice**; the side-by-side layout on agent's advice | The agent recommended "paste only, PDF when needed". I found the paste and the PDF drag "annoying" and asked for "a guiding prompt in the screen when GMAIL shows up". |
+| 47 | 11:09 | Unknown statuses **can** be fixed in the tool: change to a known status (spelling remembered) or keep as a new status (decision 42). | Me; remembering the spelling on agent's advice | "I want the user to have the option to fix it within the tool so theres no need to fix the file or in discovered or no need to re upload." Reverses 43. |
+| 48 | 11:09 | A line break inside a name, status or date is fixed automatically (decision 41). | Me, on agent's advice | Same reason as 47. |
+| 49 | 11:09 | Other damaged rows: **edit the row's values** in the tool (decision 43). | Me (the agent didn't recommend one of the three options) | Same reason as 47. |
+| 50 | 12:02 | The guide shows both Windows and Mac paste keys (CHANGELOG §29). | Me | "We do not know what device/os the user will be using." |
+| 51 | 12:25 | Going back to "Needs your attention" must keep and show my answers (CHANGELOG §30). | Me (bug report) | "I cannot change any of my previous answers." |
+| 52 | 15:46 | Summary: a hiring-manager column, **as written in the file**, plus a per-manager count (decision 44). | Me, on agent's advice | "In the file there is 42 candidates under dana wu but in the email theres only 35 … im trying to find out who was removed." |
+| 53 | 20:38 | A date that can only be one date (27/11/2026) is read, not held (decision 45). | Me | "27/11/2026 is already obvious that it is nov 27 2026." |
+| 54 | 21:18 | Each manager's Send screen gets **From the file to this email**: counts plus who is missing, folded, with spreadsheet row numbers (decision 46). | Me, on agent's advice, except the position: **below** the preview, where the agent recommended above | "When I countercheck the actual file it is easier for me." |
+| 55 | 22:30 | Missing or broken email, missing name, and scores outside 0–100 go to "Needs your attention", with a box or **Keep as is**; a nameless row can be removed (decision 48). | Me; the choices on agent's advice | Found by reviewing my own messy file (P16): Bea Lake was in Dana Wu's email twice, and a nameless test row and a score of 101 reached the emails. |
+| 56 | 22:30 | The properly capitalised spelling wins: "Chris Morgan", "Plumber" (decision 49). | Me, on agent's advice | The email said "Hi chris,". |
+| 57 | 22:30 | Dates that could be read either way **follow the file's majority**; ask only when there is no majority (decision 47). | Me, on agent's advice | "If the system sees other formats like 11/25/2026 … it should be obvious that the format is MM/DD/YYYY." **Side effect:** a file whose slash dates all fall on days 1–12 now asks about each one, so QA's acceptance tests R-03 and R-04 fail. The agent flagged this; I haven't said whether that is acceptable. |
+
+## H. Decisions still open
+
+- **Reasons to add** for 24 and P11. (18b is filled in; 18c was skipped, 13 Dec.)
+- **Decision 47's side effect:** accept that files whose dates all fall on days 1–12 ask about each date (QA acceptance R-03, R-04), or change it.
+- **Independent testing of the changes since 13 Dec 01:33** (CHANGELOG §26–34): no QA round has covered them yet (P17).
 - **The six questions for the customer** in decisions.md are unanswered.

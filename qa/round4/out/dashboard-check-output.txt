@@ -1,0 +1,23 @@
+PASS DB-sample sample: summary result boxes match the page
+      expected: boxes and line check identical to the page
+      actual:   title="Ready to create the lists" boxes=["47candidate rows read","44applications","35stuck","5need your attention","0no manager assigned","0on track","4finished (rejected, hired…)"] line check="Every line of the file is accounted for: 47 lines → 47 candidate rows → 44 applications (1 row combined with another row for the same person and job; 2 rows removed by you for this report). 35 stuck + 5 to check + 0 on track + 4 finished = 44." (amber=false) msg=[] autoOpened=true
+FAIL DB-sample, skip-all summary sample, skip-all summary: summary result boxes match the page
+      expected: boxes and line check identical to the page; says details are still missing (not "Nothing needed changing")
+      actual:   title="Ready to create the lists" boxes=["47candidate rows read","44applications","33stuck","7need your attention","10no manager assigned","0on track","4finished (rejected, hired…)"] line check="Every line of the file is accounted for: 47 lines → 47 candidate rows → 44 applications (1 exact duplicate row merged; 2 rows combined with another row for the same person and job). 33 stuck + 7 to check + 0 on track + 4 finished = 44." (amber=false) msg=[] autoOpened=true
+PASS DB-N1 notes line break N1 notes line break: summary result boxes match the page
+      expected: boxes and line check identical to the page; line check counts the wrapped line, no warning
+      actual:   title="Ready to create the lists" boxes=["2candidate rows read","2applications","2stuck","0need your attention","0no manager assigned","0on track","0finished (rejected, hired…)"] line check="Every line of the file is accounted for: 3 lines → 2 candidate rows → 2 applications (1 extra line inside quoted values, such as a note typed over two lines (read as part of their row)). 2 stuck + 0 to check + 0 on track + 0 finished = 2." (amber=false) msg=["Nothing needed changing. The lists are ready."] autoOpened=false
+FAIL DB-N2 trailing commas N2 trailing commas: summary result boxes match the page
+      expected: boxes and line check identical to the page; 2 stuck, 0 to check
+      actual:   title="Ready to create the lists" boxes=["2candidate rows read","2applications","2stuck","0need your attention","0no manager assigned","0on track","0finished (rejected, hired…)"] line check="Every line of the file is accounted for: 2 lines → 2 candidate rows → 2 applications. 2 stuck + 0 to check + 0 on track + 0 finished = 2." (amber=false) msg=["Nothing needed changing. The lists are ready."] autoOpened=false
+PASS DB-N3 stray quote N3 stray quote: summary result boxes match the page
+      expected: boxes and line check identical to the page; line check mentions the swallowed lines, amber
+      actual:   title="Ready to create the lists" boxes=["4candidate rows read","4applications","3stuck","1need your attention","1no manager assigned","0on track","0finished (rejected, hired…)"] line check="Every line of the file is accounted for: 6 lines → 4 candidate rows → 4 applications (2 lines swallowed into other rows by a stray quote mark (those rows need a check)). 3 stuck + 1 to check + 0 on track + 0 finished = 4." (amber=true) msg=[] autoOpened=true
+PASS DB-messy messy: summary result boxes match the page
+      expected: boxes and line check identical to the page
+      actual:   title="Ready to create the lists" boxes=["27candidate rows read","24applications","12stuck","11need your attention","3no manager assigned","0on track","1finished (rejected, hired…)"] line check="Every line of the file is accounted for: 28 lines → 27 candidate rows → 24 applications (1 exact duplicate row merged; 2 rows combined with another row for the same person and job; 1 blank row skipped). 12 stuck + 11 to check + 0 on track + 1 finished = 24." (amber=false) msg=[] autoOpened=true
+PASS DB-errors No JavaScript errors
+      expected: none
+      actual:   []
+
+TOTAL 7 {"PASS":5,"FAIL":2}  run 2026-12-13T14:58:14.871Z

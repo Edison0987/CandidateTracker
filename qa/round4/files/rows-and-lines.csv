@@ -1,0 +1,14 @@
+
+
+Candidate Name,Email,Job Title,Hiring Manager,Status,Status Date,Assessment Score,Notes
+A One,a1@x.com,Plumber,Mike Torres,Offer Sent,2026-11-10,,"note line 1
+note line 2
+note line 3"
+
+B Two,b2@x.com,Plumber,Mike Torres,Offer Sent,2026-11-10,,
+"C
+Three",c3@x.com,Plumber,Dana Wu,Offer Sent,2026-11-10,,
+D Four,d4@x.com,Plumber,Dana Wu,Offer Sent,2026-11-10,,"x"
+
+
+E Five,e5@x.com,Plumber,Dana Wu,Offer Sent,2026-11-10,,

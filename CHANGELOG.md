@@ -41,6 +41,7 @@ Each entry says what I asked for, what changed, and how it was checked. Where a 
 | 32. Dates that can only be one date are read, not held | 13 Dec, afternoon | 77 |
 | 33. Send screen: "From the file to this email" for each manager | 13 Dec, afternoon | 78 |
 | 34. Review of the product owner's messy file: details, dates, capitals | 13 Dec, evening | 81 |
+| 35. QA fixes: typed details keep earlier answers; Back; fill-all dates | 13 Dec, evening | 82 |
 
 ---
 
@@ -828,3 +829,25 @@ What changed:
 - **Tests:** 81 pass. New tests cover the detail checks and typed values, the capitals and the majority date rule; two date tests were rewritten for decision 47.
 - **QA scripts:** `qa-probes.js` 81/82 and `qa-probes-r2.js` 82/82 are unchanged; `attack.js` is unchanged at 34/42. **Acceptance went from 40/45 to 38/45.** R-03 and R-04 use files where every slash date falls on days 1–12, so no date shows the format, and decision 47 now asks about those dates instead of reading them month-first. This follows the product owner's choice; flagged to them.
 - Evidence: `needs-attention-details.png`
+
+## 35. QA fixes: typed details keep earlier answers; Back; fill-all dates
+
+**Asked for:** fix three issues the QA agent found in §34.
+
+1. **(High) Typing an email or name in step 8 threw away earlier answers** for that candidate: a step 4 date, a step 5 score or "Retake needed", and a step 6 manager unless "remember for this job" was ticked. With a retake, the manager's email showed the wrong next step.
+   - **Cause:** a candidate's identity is built from its email, job and name, and answers from the other steps are saved against that identity. A typed email or name gave the candidate a new identity, so those answers no longer matched.
+   - **Fix:** the candidate keeps the identity the file gave it (`keyEmail` / `keyName` in `appKey`, [src/core.js](src/core.js)). The typed values are still used for everything else, including joining two rows given the same email.
+2. **(Medium) Back in step 8 didn't fully undo:**
+   - The two Bea Lake rows given the same email showed as one row, and clearing it removed only one typed email. Now that row's answer covers every line of the candidate that has a typed value, so clearing it clears both and the two rows come back.
+   - A removed nameless row disappeared from step 8. It now stays listed, marked **removed**: untick "Remove this row" and save to put it back.
+3. **(Medium) "Use the file's usual reading for all" always filled in month-first,** even in a file with two day-first dates and one month-first. Since decision 47, either-way dates only wait for you when the file has **no** usual reading. So the button is replaced by **Fill all blank dates: month-first (US) / day-first (UK)**: check one in Discovered, then fill the rest the same way.
+
+**Checked:**
+- **Tests:** 82 pass. The new test: a "Retake needed", a typed date and an assigned manager all survive a typed email and name.
+- In Chrome, with the product owner's file:
+  - Bea Lake given an email, saved, Back: one row covering lines 81 and 82. Cleared and saved: two rows again.
+  - The nameless row removed, saved, Back: still listed, "removed". Unticked and saved: back in the list.
+  - Small file, "Retake needed" in step 5 and then an email typed in step 8: the email still says "Arrange a retake".
+  - A file with no majority: the two buttons fill 5 Nov / 6 Nov (day-first) or 11 May / 11 Jun (month-first).
+  - No errors.
+- **QA scripts:** unchanged (81/82, 82/82, 34/42, 38/45). The per-manager count still adds up on every file.

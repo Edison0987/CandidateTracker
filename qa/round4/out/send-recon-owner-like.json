@@ -1,0 +1,117 @@
+[
+ {
+  "manager": "Chris Morgan",
+  "line": "From the file to this email: 2 rows in the file = 2 stuck in this email",
+  "head": "Chris Morgan 2 stuck",
+  "rows": [],
+  "foot": "Row numbers are as in Excel or Google Sheets (the heading is row 1). The other 2 rows with Chris Morgan in the file are in the stuck list."
+ },
+ {
+  "manager": "Dana Wu",
+  "line": "From the file to this email: 18 rows in the file − 1 combined + 1 added − 1 finished − 1 being checked = 16 stuck in this email Show the 4 rows not in the stuck list",
+  "head": "Dana Wu 16 stuck 1 to check",
+  "rows": [
+   [
+    "2",
+    "Bea Lake",
+    "Plumber",
+    "Combined into row 3 (same person and job); this row said Assessment Completed"
+   ],
+   [
+    "14",
+    "Gus Tan",
+    "Plumber",
+    "Added: the file says Dana, you corrected the row; in the stuck list"
+   ],
+   [
+    "19line 20",
+    "Eli Park",
+    "Plumber",
+    "Being checked: Status date 2 Mar 2024 is more than a year before the report date, so it is probably wrong. Check it in Discovered. Named at the end of the email"
+   ],
+   [
+    "24line 25",
+    "Ivy North",
+    "Plumber",
+    "Finished (Rejected): no line in the email"
+   ]
+  ],
+  "foot": "Row numbers are as in Excel or Google Sheets (the heading is row 1). Other screens of the tool say \"line\", which is one more after a value written over two lines; both are shown where they differ. The other 15 rows with Dana Wu in the file are in the stuck list."
+ },
+ {
+  "manager": "Mike Torres",
+  "line": "From the file to this email: 20 rows in the file − 1 removed by you − 2 combined − 6 being checked = 11 stuck in this email Show the 9 rows not in the stuck list",
+  "head": "Mike Torres 11 stuck 6 to check",
+  "rows": [
+   [
+    "4",
+    "(no name)",
+    "Plumber",
+    "Removed by you (step 2), status New candidate"
+   ],
+   [
+    "5",
+    "Cole Lake",
+    "Plumber",
+    "Being checked: Email address \"not-an-email\" does not look like an email address. Named at the end of the email"
+   ],
+   [
+    "6",
+    "Max Bell",
+    "Plumber",
+    "Being checked: Score 101 is not between 0 and 100. Named at the end of the email"
+   ],
+   [
+    "12",
+    "Zoe Hill",
+    "Customer Service Rep",
+    "Being checked: Unknown status \"Assessment completedd\": the tool has no rule for it (a typo, or a status it doesn't know yet). Named at the end of the email"
+   ],
+   [
+    "13",
+    "Fay Lim",
+    "Electrician",
+    "Being checked: Unknown status \"On Hold\": the tool has no rule for it (a typo, or a status it doesn't know yet). Named at the end of the email"
+   ],
+   [
+    "18line 19",
+    "Dev Shah",
+    "Electrician",
+    "Being checked: Status date 15 Jan 2027 is after the report date. Named at the end of the email"
+   ],
+   [
+    "21line 22",
+    "Hana Lee",
+    "HVAC",
+    "Combined into row 20 (same person and job); this row said Send Assessment"
+   ],
+   [
+    "22line 23",
+    "Rosa Lopez",
+    "Plumber",
+    "Combined into row 23 (same person and job); this row said Interview Scheduled"
+   ],
+   [
+    "23line 24",
+    "Rosa Lopez",
+    "Plumber",
+    "Being checked: Status went backwards (Interview Scheduled on 17 Nov 2026, then New candidate on 28 Nov 2026). Could be a re-application or a data-entry mistake; check which is right (lines 23, 24). Named at the end of the email"
+   ]
+  ],
+  "foot": "Row numbers are as in Excel or Google Sheets (the heading is row 1). Other screens of the tool say \"line\", which is one more after a value written over two lines; both are shown where they differ. The other 11 rows with Mike Torres in the file are in the stuck list."
+ },
+ {
+  "manager": "Offer Sent",
+  "line": "From the file to this email: 1 row in the file − 1 being checked = 0 stuck in this email Show the 1 row not in the stuck list",
+  "head": "Offer Sent 0 stuck 1 to check",
+  "rows": [
+   [
+    "17line 18",
+    "Ann Lo",
+    "Plumber",
+    "Being checked: Unknown status \"11/10/2026\": the tool has no rule for it (a typo, or a status it doesn't know yet). Named at the end of the email"
+   ]
+  ],
+  "foot": "Row numbers are as in Excel or Google Sheets (the heading is row 1). Other screens of the tool say \"line\", which is one more after a value written over two lines; both are shown where they differ."
+ }
+]

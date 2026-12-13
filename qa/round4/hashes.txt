@@ -1,0 +1,25 @@
+Fingerprints tested (sha256, first 12), recorded 2026-12-13T15:09Z
+c48bf2dadc91  src/core.js
+e79447996b32  src/app.js
+3b7f171f46ab  src/export.js
+6c329d2e2946  index.html
+e87b790bf81e  package.json
+1ca2ab4295a2  tests/attention.test.js
+b13517cd474e  tests/core.test.js
+ce0b1a317023  tests/export.test.js
+1edbfbc32f6e  tests/make-large-file.js
+546a3d33ed88  tests/qa-regressions.test.js
+0b95bb640f8c  tests/qa-round3-fixes.test.js
+c09d3a2999eb  tests/fixtures/attention.csv
+538f3f2a23c6  tests/fixtures/day-first.csv
+e3b0c44298fc  tests/fixtures/empty.csv
+dfded73dd137  tests/fixtures/header-only.csv
+e8873f2292fa  tests/fixtures/messy.csv
+b4ae1b8b6964  tests/fixtures/missing-columns.csv
+c05da5a772bf  tests/fixtures/qa-mix.csv
+845afea420fb  tests/fixtures/semicolon.csv
+b1bdb45895fb  tests/fixtures/stray-quote.csv
+b6031770c358  tests/fixtures/whitespace-only.csv
+5cd8a3b46d2b  tests/fixtures/windows-1252.csv
+2979749304a2  data/sample.csv
+41e62815cbea  data/large-12000.csv
