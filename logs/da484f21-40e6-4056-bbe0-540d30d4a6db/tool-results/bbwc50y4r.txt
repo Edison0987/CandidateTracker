@@ -1,0 +1,400 @@
+=================== DT-21
+probe('DT-21', 'Implausibly old date (1/1/1970, a typical system default) is flagged, not reported as ~20,000 days stuck', () => {
+  const a = run(oneRow('Interview Requested', '1/1/1970')).applications[0];
+  return { pass: a.outcome === 'review', actual: summary(a) };
+});
+probe('DT-22', 'File with an unambiguous day-first date (25/11/2026): other ambiguous slash dates in the same file (05/11/2026) are flagged, not silently read month-first', () => {
+  const csv = H + 'A One,a@x.com,Plumber,Mike Torres,Offer Sent,25/11/2026,\nB Two,b@x.com,Plumber,Mike Torres,Offer Sent,05/11/2026,\n';
+  const b = run(csv).applications.find(a => a.name === 'B Two');
+  return { pass: b.outcome === 'review' || b.warnings.some(w => /day-first|ambiguous/i.test(w)), actual: summary(b) };
+});
+probe('DT-23', 'Two-digit-year oddity: "11/12/0026" is not silently read as 2026', () => {
+  const p = Core.parseDate('11/12/0026'); return { pass: !p.date, actual: JSON.stringify({ iso: Core.isoDate(p.date), problem: p.problem }) };
+});
+probe('DT-24', 'Report date parses and day counting is timezone-independent (UTC math)', () => {
+  const a = run(oneRow('Offer Sent', '2026-03-01'), { reportDate: '2026-04-01' }).applications[0]; // spans US DST change
+  return { pass: a.daysInStatus === 31, actual: summary(a) };
+});
+
+// ---------- Duplicates / identity ----------
+probe('DU-01', 'Duplicates differing only by case/whitespace in email & name are merged and reported', () => {
+  const csv = H + 'Lu Moe,lu.moe@x.com,Plumber,Mike Torres,Offer Sent,2026-11-20,\n  lu  moe ,LU.MOE@x.com ,plumber,mike torres,offer sent,11/20/2026,\n';
+  const r = run(csv);
+  return { pass: r.applications.length === 1 && r.counts.duplicateRowsMerged === 1, actual: `apps=${r.applications.length} merged=${r.counts.duplicateRowsMerged}` };
+=================== DT-22
+probe('DT-22', 'File with an unambiguous day-first date (25/11/2026): other ambiguous slash dates in the same file (05/11/2026) are flagged, not silently read month-first', () => {
+  const csv = H + 'A One,a@x.com,Plumber,Mike Torres,Offer Sent,25/11/2026,\nB Two,b@x.com,Plumber,Mike Torres,Offer Sent,05/11/2026,\n';
+  const b = run(csv).applications.find(a => a.name === 'B Two');
+  return { pass: b.outcome === 'review' || b.warnings.some(w => /day-first|ambiguous/i.test(w)), actual: summary(b) };
+});
+probe('DT-23', 'Two-digit-year oddity: "11/12/0026" is not silently read as 2026', () => {
+  const p = Core.parseDate('11/12/0026'); return { pass: !p.date, actual: JSON.stringify({ iso: Core.isoDate(p.date), problem: p.problem }) };
+});
+probe('DT-24', 'Report date parses and day counting is timezone-independent (UTC math)', () => {
+  const a = run(oneRow('Offer Sent', '2026-03-01'), { reportDate: '2026-04-01' }).applications[0]; // spans US DST change
+  return { pass: a.daysInStatus === 31, actual: summary(a) };
+});
+
+// ---------- Duplicates / identity ----------
+probe('DU-01', 'Duplicates differing only by case/whitespace in email & name are merged and reported', () => {
+  const csv = H + 'Lu Moe,lu.moe@x.com,Plumber,Mike Torres,Offer Sent,2026-11-20,\n  lu  moe ,LU.MOE@x.com ,plumber,mike torres,offer sent,11/20/2026,\n';
+  const r = run(csv);
+  return { pass: r.applications.length === 1 && r.counts.duplicateRowsMerged === 1, actual: `apps=${r.applications.length} merged=${r.counts.duplicateRowsMerged}` };
+});
+probe('DU-02', 'Two DIFFERENT people sharing one email (e.g. family address) + same job are NOT silently merged', () => {
+  const csv = H + 'Ana Kim,family@x.com,Plumber,Mike Torres,Offer Sent,2026-11-20,\nBen Kim,family@x.com,Plumber,Mike Torres,Offer Sent,2026-11-20,\n';
+  const r = run(csv);
+=================== DT-23
+probe('DT-23', 'Two-digit-year oddity: "11/12/0026" is not silently read as 2026', () => {
+  const p = Core.parseDate('11/12/0026'); return { pass: !p.date, actual: JSON.stringify({ iso: Core.isoDate(p.date), problem: p.problem }) };
+});
+probe('DT-24', 'Report date parses and day counting is timezone-independent (UTC math)', () => {
+  const a = run(oneRow('Offer Sent', '2026-03-01'), { reportDate: '2026-04-01' }).applications[0]; // spans US DST change
+  return { pass: a.daysInStatus === 31, actual: summary(a) };
+});
+
+// ---------- Duplicates / identity ----------
+probe('DU-01', 'Duplicates differing only by case/whitespace in email & name are merged and reported', () => {
+  const csv = H + 'Lu Moe,lu.moe@x.com,Plumber,Mike Torres,Offer Sent,2026-11-20,\n  lu  moe ,LU.MOE@x.com ,plumber,mike torres,offer sent,11/20/2026,\n';
+  const r = run(csv);
+  return { pass: r.applications.length === 1 && r.counts.duplicateRowsMerged === 1, actual: `apps=${r.applications.length} merged=${r.counts.duplicateRowsMerged}` };
+});
+probe('DU-02', 'Two DIFFERENT people sharing one email (e.g. family address) + same job are NOT silently merged', () => {
+  const csv = H + 'Ana Kim,family@x.com,Plumber,Mike Torres,Offer Sent,2026-11-20,\nBen Kim,family@x.com,Plumber,Mike Torres,Offer Sent,2026-11-20,\n';
+  const r = run(csv);
+  return { pass: r.applications.length === 2 || r.applications.some(a => a.outcome === 'review'), actual: `apps=${r.applications.length}; ` + r.applications.map(summary).join(' || ') };
+});
+probe('DU-03', 'Placeholder email "n/a" on two different candidates for same job: both remain visible (not merged)', () => {
+  const csv = H + 'Ana Kim,n/a,Plumber,Mike Torres,Interview Requested,2026-11-15,\nBen Ross,N/A,Plumber,Mike Torres,Offer Sent,2026-11-20,\n';
+  const r = run(csv);
+=================== DU-02
+probe('DU-02', 'Two DIFFERENT people sharing one email (e.g. family address) + same job are NOT silently merged', () => {
+  const csv = H + 'Ana Kim,family@x.com,Plumber,Mike Torres,Offer Sent,2026-11-20,\nBen Kim,family@x.com,Plumber,Mike Torres,Offer Sent,2026-11-20,\n';
+  const r = run(csv);
+  return { pass: r.applications.length === 2 || r.applications.some(a => a.outcome === 'review'), actual: `apps=${r.applications.length}; ` + r.applications.map(summary).join(' || ') };
+});
+probe('DU-03', 'Placeholder email "n/a" on two different candidates for same job: both remain visible (not merged)', () => {
+  const csv = H + 'Ana Kim,n/a,Plumber,Mike Torres,Interview Requested,2026-11-15,\nBen Ross,N/A,Plumber,Mike Torres,Offer Sent,2026-11-20,\n';
+  const r = run(csv);
+  const visible = r.applications.map(a => a.name);
+  return { pass: visible.includes('Ana Kim') && visible.includes('Ben Ross'), actual: `apps=${r.applications.length} names=${visible} ; ` + r.applications.map(summary).join(' || ') };
+});
+probe('DU-04', 'Different names, same email+job, forward progression: second person not swallowed', () => {
+  const csv = H + 'Ana Kim,shared@x.com,Plumber,Mike Torres,New candidate,2026-11-10,\nBen Ross,shared@x.com,Plumber,Mike Torres,Interview Requested,2026-11-20,\n';
+  const r = run(csv);
+  return { pass: r.applications.length === 2 || r.applications.some(a => a.outcome === 'review'), actual: r.applications.map(summary).join(' || ') };
+});
+probe('DU-05', 'Forward progression (Send Assessment 10 Nov → Assessment Completed 18 Nov): latest used, days from latest, noted', () => {
+  const csv = H + 'Ola Pak,ola@x.com,Plumber,Mike Torres,Send Assessment,2026-11-10,\nOla Pak,ola@x.com,Plumber,Mike Torres,Assessment Completed,2026-11-18,77\n';
+  const a = run(csv).applications[0];
+  return { pass: a.statusKey === 'assessment completed' && a.daysInStatus === 13 && a.notes.length > 0, actual: summary(a) };
+});
+probe('DU-06', 'Rejected then New candidate later → review (backwards)', () => {
+=================== DU-03
+probe('DU-03', 'Placeholder email "n/a" on two different candidates for same job: both remain visible (not merged)', () => {
+  const csv = H + 'Ana Kim,n/a,Plumber,Mike Torres,Interview Requested,2026-11-15,\nBen Ross,N/A,Plumber,Mike Torres,Offer Sent,2026-11-20,\n';
+  const r = run(csv);
+  const visible = r.applications.map(a => a.name);
+  return { pass: visible.includes('Ana Kim') && visible.includes('Ben Ross'), actual: `apps=${r.applications.length} names=${visible} ; ` + r.applications.map(summary).join(' || ') };
+});
+probe('DU-04', 'Different names, same email+job, forward progression: second person not swallowed', () => {
+  const csv = H + 'Ana Kim,shared@x.com,Plumber,Mike Torres,New candidate,2026-11-10,\nBen Ross,shared@x.com,Plumber,Mike Torres,Interview Requested,2026-11-20,\n';
+  const r = run(csv);
+  return { pass: r.applications.length === 2 || r.applications.some(a => a.outcome === 'review'), actual: r.applications.map(summary).join(' || ') };
+});
+probe('DU-05', 'Forward progression (Send Assessment 10 Nov → Assessment Completed 18 Nov): latest used, days from latest, noted', () => {
+  const csv = H + 'Ola Pak,ola@x.com,Plumber,Mike Torres,Send Assessment,2026-11-10,\nOla Pak,ola@x.com,Plumber,Mike Torres,Assessment Completed,2026-11-18,77\n';
+  const a = run(csv).applications[0];
+  return { pass: a.statusKey === 'assessment completed' && a.daysInStatus === 13 && a.notes.length > 0, actual: summary(a) };
+});
+probe('DU-06', 'Rejected then New candidate later → review (backwards)', () => {
+  const csv = H + 'X Y,xy@x.com,Plumber,Mike Torres,Rejected,2026-11-10,\nX Y,xy@x.com,Plumber,Mike Torres,New candidate,2026-11-18,\n';
+  const a = run(csv).applications[0];
+  return { pass: a.outcome === 'review', actual: summary(a) };
+});
+probe('DU-07', 'Same status/date, one row has manager and one blank → merged (blank filled), not sent to review', () => {
+=================== DU-04
+probe('DU-04', 'Different names, same email+job, forward progression: second person not swallowed', () => {
+  const csv = H + 'Ana Kim,shared@x.com,Plumber,Mike Torres,New candidate,2026-11-10,\nBen Ross,shared@x.com,Plumber,Mike Torres,Interview Requested,2026-11-20,\n';
+  const r = run(csv);
+  return { pass: r.applications.length === 2 || r.applications.some(a => a.outcome === 'review'), actual: r.applications.map(summary).join(' || ') };
+});
+probe('DU-05', 'Forward progression (Send Assessment 10 Nov → Assessment Completed 18 Nov): latest used, days from latest, noted', () => {
+  const csv = H + 'Ola Pak,ola@x.com,Plumber,Mike Torres,Send Assessment,2026-11-10,\nOla Pak,ola@x.com,Plumber,Mike Torres,Assessment Completed,2026-11-18,77\n';
+  const a = run(csv).applications[0];
+  return { pass: a.statusKey === 'assessment completed' && a.daysInStatus === 13 && a.notes.length > 0, actual: summary(a) };
+});
+probe('DU-06', 'Rejected then New candidate later → review (backwards)', () => {
+  const csv = H + 'X Y,xy@x.com,Plumber,Mike Torres,Rejected,2026-11-10,\nX Y,xy@x.com,Plumber,Mike Torres,New candidate,2026-11-18,\n';
+  const a = run(csv).applications[0];
+  return { pass: a.outcome === 'review', actual: summary(a) };
+});
+probe('DU-07', 'Same status/date, one row has manager and one blank → merged (blank filled), not sent to review', () => {
+  const csv = H + 'X Y,xy@x.com,Plumber,Mike Torres,Offer Sent,2026-11-10,\nX Y,xy@x.com,Plumber,,Offer Sent,2026-11-10,\n';
+  const a = run(csv).applications;
+  return { pass: a.length === 1 && a[0].outcome === 'stuck' && a[0].assignedManager === 'Mike Torres', actual: a.map(summary).join(' || ') };
+});
+probe('DU-08', 'Rows without email are never merged; same name+job → "possibly the same person" warning on both', () => {
+  const csv = H + 'Jo King,,Plumber,Mike Torres,New candidate,2026-11-10,\nJo King,,Plumber,Mike Torres,New candidate,2026-11-10,\n';
+=================== DU-07
+probe('DU-07', 'Same status/date, one row has manager and one blank → merged (blank filled), not sent to review', () => {
+  const csv = H + 'X Y,xy@x.com,Plumber,Mike Torres,Offer Sent,2026-11-10,\nX Y,xy@x.com,Plumber,,Offer Sent,2026-11-10,\n';
+  const a = run(csv).applications;
+  return { pass: a.length === 1 && a[0].outcome === 'stuck' && a[0].assignedManager === 'Mike Torres', actual: a.map(summary).join(' || ') };
+});
+probe('DU-08', 'Rows without email are never merged; same name+job → "possibly the same person" warning on both', () => {
+  const csv = H + 'Jo King,,Plumber,Mike Torres,New candidate,2026-11-10,\nJo King,,Plumber,Mike Torres,New candidate,2026-11-10,\n';
+  const r = run(csv);
+  return { pass: r.applications.length === 2 && r.applications.every(a => a.warnings.some(w => /same person/i.test(w))), actual: r.applications.map(summary).join(' || ') };
+});
+probe('DU-09', 'Row choice picks the selected conflicting row (Tara Reyes → Offer Sent 24 Nov = 7 days, on-track) and clears review', () => {
+  const r0 = run(sample); const a0 = r0.applications.find(x => x.name === 'Tara Reyes');
+  const offerLine = a0.conflictRows.find(c => /Offer/.test(c.statusRaw)).line;
+  const a = run(sample, { rowChoices: { [a0.key]: offerLine } }).applications.find(x => x.name === 'Tara Reyes');
+  return { pass: a.statusKey === 'offer sent' && a.reviewReasons.length === 0 && a.outcome === 'on-track' && a.daysInStatus === 7, actual: summary(a) };
+});
+
+// ---------- Hiring managers ----------
+probe('HM-01', 'Placeholder manager values ("N/A", "TBD", "-", "Unassigned") treated as unassigned, not as a person', () => {
+  const csv = H + ['N/A', 'TBD', '-', 'Unassigned', 'none'].map((m, i) => `P${i} Q,p${i}@x.com,Plumber,${m},Offer Sent,2026-11-10,`).join('\n') + '\n';
+  const r = run(csv);
+  return { pass: r.unassigned.length === 5 && r.managers.length === 0, actual: `unassigned=${r.unassigned.length} managers=[${r.managers.map(m => m.name).join(', ')}]` };
+=================== HM-01
+probe('HM-01', 'Placeholder manager values ("N/A", "TBD", "-", "Unassigned") treated as unassigned, not as a person', () => {
+  const csv = H + ['N/A', 'TBD', '-', 'Unassigned', 'none'].map((m, i) => `P${i} Q,p${i}@x.com,Plumber,${m},Offer Sent,2026-11-10,`).join('\n') + '\n';
+  const r = run(csv);
+  return { pass: r.unassigned.length === 5 && r.managers.length === 0, actual: `unassigned=${r.unassigned.length} managers=[${r.managers.map(m => m.name).join(', ')}]` };
+});
+probe('HM-02', 'Manager case variants (mike torres / Mike Torres) merged into one list and noted', () => {
+  const csv = H + 'A B,a@x.com,Plumber,Mike Torres,Offer Sent,2026-11-10,\nC D,c@x.com,Plumber,mike torres,Offer Sent,2026-11-10,\nE F,e@x.com,Plumber,Mike Torres,Offer Sent,2026-11-10,\n';
+  const r = run(csv);
+  return { pass: r.managers.length === 1 && r.managers[0].name === 'Mike Torres' && r.fileNotes.some(n => /different ways/.test(n)), actual: `managers=${r.managers.map(m => m.name + ':' + m.stuck.length)}` };
+});
+probe('HM-03', 'Near-variant manager spelling ("Mike Torres." / "M. Torres") at least warned about', () => {
+  const csv = H + 'A B,a@x.com,Plumber,Mike Torres,Offer Sent,2026-11-10,\nC D,c@x.com,Plumber,Mike Torres.,Offer Sent,2026-11-10,\n';
+  const r = run(csv);
+  return { pass: r.managers.length === 1 || r.fileNotes.some(n => /manager/i.test(n)), actual: `managers=[${r.managers.map(m => m.name).join(' | ')}] notes=${JSON.stringify(r.fileNotes)}` };
+});
+probe('HM-04', 'Manual assignment never overrides a manager in the file', () => {
+  const r = run(sample, { assignments: { 'kai.lopez@example.com|office assistant': 'Someone Else' } });
+  const a = byName(r, 'Kai Lopez')[0];
+  return { pass: a.assignedManager === 'Dana Wu' && a.managerSource === 'file', actual: summary(a) };
+});
+probe('HM-05', 'Job default fills blanks only', () => {
+  const r = run(sample, { jobDefaults: { 'electrician': 'Sam Lee', 'plumber': 'Wrong Person' } });
+=================== HM-03
+probe('HM-03', 'Near-variant manager spelling ("Mike Torres." / "M. Torres") at least warned about', () => {
+  const csv = H + 'A B,a@x.com,Plumber,Mike Torres,Offer Sent,2026-11-10,\nC D,c@x.com,Plumber,Mike Torres.,Offer Sent,2026-11-10,\n';
+  const r = run(csv);
+  return { pass: r.managers.length === 1 || r.fileNotes.some(n => /manager/i.test(n)), actual: `managers=[${r.managers.map(m => m.name).join(' | ')}] notes=${JSON.stringify(r.fileNotes)}` };
+});
+probe('HM-04', 'Manual assignment never overrides a manager in the file', () => {
+  const r = run(sample, { assignments: { 'kai.lopez@example.com|office assistant': 'Someone Else' } });
+  const a = byName(r, 'Kai Lopez')[0];
+  return { pass: a.assignedManager === 'Dana Wu' && a.managerSource === 'file', actual: summary(a) };
+});
+probe('HM-05', 'Job default fills blanks only', () => {
+  const r = run(sample, { jobDefaults: { 'electrician': 'Sam Lee', 'plumber': 'Wrong Person' } });
+  const elec = r.applications.filter(a => a.job === 'Electrician'); const plum = r.applications.filter(a => a.job === 'Plumber');
+  return { pass: elec.every(a => a.assignedManager === 'Sam Lee') && plum.every(a => a.assignedManager === 'Mike Torres'), actual: `elec=${[...new Set(elec.map(a => a.assignedManager))]} plumber=${[...new Set(plum.map(a => a.assignedManager))]}` };
+});
+probe('HM-06', 'A saved per-candidate assignment for a row WITHOUT email (key "line:N") does not leak onto a different person at the same line in next week\'s file', () => {
+  const week1 = H + 'Jo King,,Plumber,,Offer Sent,2026-11-10,\n';
+  const k = run(week1).applications[0].key; // app.js stores settings.assignments[k] in localStorage
+  const week2 = H + 'Someone New,,Electrician,,Offer Sent,2026-11-20,\n';
+  const a = run(week2, { assignments: { [k]: 'Mike Torres' } }).applications[0];
+  return { pass: a.assignedManager !== 'Mike Torres', actual: `week1 key=${k}; week2 → ${summary(a)}` };
+});
+=================== HM-06
+probe('HM-06', 'A saved per-candidate assignment for a row WITHOUT email (key "line:N") does not leak onto a different person at the same line in next week\'s file', () => {
+  const week1 = H + 'Jo King,,Plumber,,Offer Sent,2026-11-10,\n';
+  const k = run(week1).applications[0].key; // app.js stores settings.assignments[k] in localStorage
+  const week2 = H + 'Someone New,,Electrician,,Offer Sent,2026-11-20,\n';
+  const a = run(week2, { assignments: { [k]: 'Mike Torres' } }).applications[0];
+  return { pass: a.assignedManager !== 'Mike Torres', actual: `week1 key=${k}; week2 → ${summary(a)}` };
+});
+probe('HM-07', 'Unassigned candidates who are on-track are still listed somewhere visible (not only counted)', () => {
+  const r = run(oneRow('Offer Sent', '2026-11-30', { mgr: '' }));
+  const a = r.applications[0];
+  return { pass: r.unassigned.includes(a), actual: `outcome=${a.outcome} inUnassignedList=${r.unassigned.includes(a)} counts.unassigned=${r.counts.unassigned}` };
+});
+
+// ---------- CSV structure ----------
+probe('CS-01', 'Reordered columns + extra column → same verdicts as sample', () => {
+  const lines = sample.trim().split(/\r?\n/).map(l => Core.parseCsv(l).rows[0]);
+  const order = [6, 5, 4, 3, 2, 1, 0];
+  const csv = lines.map((r, i) => order.map(j => r[j]).concat(i === 0 ? 'Source' : 'Indeed').map(v => /[,"]/.test(v) ? `"${v}"` : v).join(',')).join('\n');
+  const a = run(sample), b = run(csv);
+  const sig = r => r.applications.map(x => x.key + x.outcome + x.daysInStatus).sort().join();
+  return { pass: sig(a) === sig(b) && b.fileNotes.some(n => /ignored/.test(n)), actual: `same=${sig(a) === sig(b)} notes=${JSON.stringify(b.fileNotes)}` };
+});
+=================== HM-07
+probe('HM-07', 'Unassigned candidates who are on-track are still listed somewhere visible (not only counted)', () => {
+  const r = run(oneRow('Offer Sent', '2026-11-30', { mgr: '' }));
+  const a = r.applications[0];
+  return { pass: r.unassigned.includes(a), actual: `outcome=${a.outcome} inUnassignedList=${r.unassigned.includes(a)} counts.unassigned=${r.counts.unassigned}` };
+});
+
+// ---------- CSV structure ----------
+probe('CS-01', 'Reordered columns + extra column → same verdicts as sample', () => {
+  const lines = sample.trim().split(/\r?\n/).map(l => Core.parseCsv(l).rows[0]);
+  const order = [6, 5, 4, 3, 2, 1, 0];
+  const csv = lines.map((r, i) => order.map(j => r[j]).concat(i === 0 ? 'Source' : 'Indeed').map(v => /[,"]/.test(v) ? `"${v}"` : v).join(',')).join('\n');
+  const a = run(sample), b = run(csv);
+  const sig = r => r.applications.map(x => x.key + x.outcome + x.daysInStatus).sort().join();
+  return { pass: sig(a) === sig(b) && b.fileNotes.some(n => /ignored/.test(n)), actual: `same=${sig(a) === sig(b)} notes=${JSON.stringify(b.fileNotes)}` };
+});
+probe('CS-02', 'Missing required column → fatal message naming it', () => {
+  const r = run('Candidate Name,Email,Job Title,Hiring Manager,Status\nA,a@x.com,P,M,New candidate\n');
+  return { pass: /Status Date/.test(r.fatal || ''), actual: r.fatal };
+});
+probe('CS-03', 'Empty / whitespace / header-only → clear fatal, no throw', () => {
+  const m = ['', '   \r\n\r\n', H].map(t => run(t).fatal);
+  return { pass: m.every(Boolean), actual: m.join(' | ') };
+=================== CS-04
+probe('CS-04', 'A stray unbalanced quote in row 2 must not silently swallow the remaining rows', () => {
+  const csv = H + 'A B,a@x.com,Plumber,Mike Torres,Offer Sent,2026-11-10,\nPipe 5" Guy,p@x.com,Plumber,Mike Torres,Offer Sent,2026-11-10,\n' +
+    Array.from({ length: 20 }, (_, i) => `C${i} D,c${i}@x.com,Plumber,Mike Torres,Offer Sent,2026-11-10,`).join('\n') + '\n';
+  const r = run(csv);
+  return { pass: r.counts.dataRows >= 22 || /row/.test(r.fatal || ''), actual: `physical lines in file=23 (incl header); dataRows read=${r.counts.dataRows} apps=${r.applications.length} fileNotes=${JSON.stringify(r.fileNotes)}` };
+});
+probe('CS-05', 'Unquoted comma in a name shifts columns: row is kept and flagged (not silently mis-assigned)', () => {
+  const r = run(H + 'Smith, Joe,joe@x.com,Plumber,Mike Torres,Offer Sent,2026-11-10,\n');
+  const a = r.applications[0];
+  return { pass: a.outcome === 'review' && a.notes.some(n => /more values/.test(n)), actual: summary(a) };
+});
+probe('CS-06', 'Header row preceded by a title line ("Applicants export") → clear message, not crash', () => {
+  const r = run('Applicants export 2026-12-01\n' + H + 'A,a@x.com,P,M,New candidate,2026-11-10,\n');
+  return { pass: !!r.fatal, actual: r.fatal };
+});
+probe('CS-07', 'Semicolon and tab delimiters read', () => {
+  const a = run(H.replace(/,/g, ';') + 'A B;a@x.com;Plumber;M;Offer Sent;2026-11-10;\n');
+  const b = run(H.replace(/,/g, '\t') + 'A B\ta@x.com\tPlumber\tM\tOffer Sent\t2026-11-10\t\n');
+  return { pass: a.applications.length === 1 && b.applications.length === 1, actual: `semi=${a.applications.length} tab=${b.applications.length}` };
+});
+probe('CS-08', 'XLSX bytes rejected with a helpful message', () => {
+  const r = run('PK\u0003\u0004binary...');
+=================== CS-05
+probe('CS-05', 'Unquoted comma in a name shifts columns: row is kept and flagged (not silently mis-assigned)', () => {
+  const r = run(H + 'Smith, Joe,joe@x.com,Plumber,Mike Torres,Offer Sent,2026-11-10,\n');
+  const a = r.applications[0];
+  return { pass: a.outcome === 'review' && a.notes.some(n => /more values/.test(n)), actual: summary(a) };
+});
+probe('CS-06', 'Header row preceded by a title line ("Applicants export") → clear message, not crash', () => {
+  const r = run('Applicants export 2026-12-01\n' + H + 'A,a@x.com,P,M,New candidate,2026-11-10,\n');
+  return { pass: !!r.fatal, actual: r.fatal };
+});
+probe('CS-07', 'Semicolon and tab delimiters read', () => {
+  const a = run(H.replace(/,/g, ';') + 'A B;a@x.com;Plumber;M;Offer Sent;2026-11-10;\n');
+  const b = run(H.replace(/,/g, '\t') + 'A B\ta@x.com\tPlumber\tM\tOffer Sent\t2026-11-10\t\n');
+  return { pass: a.applications.length === 1 && b.applications.length === 1, actual: `semi=${a.applications.length} tab=${b.applications.length}` };
+});
+probe('CS-08', 'XLSX bytes rejected with a helpful message', () => {
+  const r = run('PK\u0003\u0004binary...');
+  return { pass: /Excel/.test(r.fatal || ''), actual: r.fatal };
+});
+probe('CS-09', 'Unknown status (On Hold / Hired / Withdrawn) → review with reason', () => {
+  const r = run(oneRow('Hired', '2026-11-10'));
+  return { pass: r.applications[0].outcome === 'review', actual: summary(r.applications[0]) };
+});
+=================== CS-11
+probe('CS-11', 'Header named "Hiring Manager Name" is recognised as the manager column (otherwise every candidate silently becomes unassigned)', () => {
+  const r = run('Candidate Name,Email,Job Title,Hiring Manager Name,Status,Status Date\nA B,a@x.com,Plumber,Mike Torres,Offer Sent,2026-11-10\n');
+  return { pass: r.applications[0].assignedManager === 'Mike Torres', actual: `mgr="${r.applications[0].assignedManager}" notes=${JSON.stringify(r.fileNotes)}` };
+});
+
+probe('CS-05b', 'Column-shifted row does not create a bogus hiring manager (e.g. "Plumber") with its own email draft', () => {
+  const r = run(H + 'Smith, Joe,joe@x.com,Plumber,Mike Torres,Offer Sent,2026-11-10,\n');
+  return { pass: !r.managers.some(m => m.name === 'Plumber'), actual: `managers=[${r.managers.map(m => m.name + ' (review:' + m.review.length + ')').join(', ')}]` };
+});
+
+// ---------- Email output ----------
+probe('EM-01', 'Email lists stuck candidates most overdue first with days and next step', () => {
+  const r = run(sample); const m = r.managers.find(x => x.name === 'Dana Wu');
+  const em = Core.buildEmail(m, r.reportDate);
+  const od = m.stuck.map(a => a.overdueDays);
+  return { pass: od.every((v, i) => i === 0 || od[i - 1] >= v) && /overdue/.test(em.body), actual: `overdue order=${od} subject="${em.subject}"` };
+});
+probe('EM-02', 'HTML email escapes candidate names (no injection)', () => {
+  const r = run(oneRow('Offer Sent', '2026-11-10', { name: '<img src=x onerror=alert(1)>' }));
+  const em = Core.buildEmail(r.managers[0], r.reportDate);
+  return { pass: !/<img/.test(em.html), actual: em.html.includes('&lt;img') ? 'escaped' : 'NOT escaped' };
+});
+=================== CS-05b
+probe('CS-05b', 'Column-shifted row does not create a bogus hiring manager (e.g. "Plumber") with its own email draft', () => {
+  const r = run(H + 'Smith, Joe,joe@x.com,Plumber,Mike Torres,Offer Sent,2026-11-10,\n');
+  return { pass: !r.managers.some(m => m.name === 'Plumber'), actual: `managers=[${r.managers.map(m => m.name + ' (review:' + m.review.length + ')').join(', ')}]` };
+});
+
+// ---------- Email output ----------
+probe('EM-01', 'Email lists stuck candidates most overdue first with days and next step', () => {
+  const r = run(sample); const m = r.managers.find(x => x.name === 'Dana Wu');
+  const em = Core.buildEmail(m, r.reportDate);
+  const od = m.stuck.map(a => a.overdueDays);
+  return { pass: od.every((v, i) => i === 0 || od[i - 1] >= v) && /overdue/.test(em.body), actual: `overdue order=${od} subject="${em.subject}"` };
+});
+probe('EM-02', 'HTML email escapes candidate names (no injection)', () => {
+  const r = run(oneRow('Offer Sent', '2026-11-10', { name: '<img src=x onerror=alert(1)>' }));
+  const em = Core.buildEmail(r.managers[0], r.reportDate);
+  return { pass: !/<img/.test(em.html), actual: em.html.includes('&lt;img') ? 'escaped' : 'NOT escaped' };
+});
+probe('EM-03', 'Review line in email describes the real reason (e.g. conflicting records), not always "missing details"', () => {
+  const r = run(sample); const m = r.managers.find(x => x.name === 'Mike Torres');
+  const em = Core.buildEmail(m, r.reportDate);
+  const line = em.body.split('\n').find(l => /Also checking/.test(l)) || '';
+  const hasConflict = m.review.some(a => a.reviewReasons.some(x => /backwards|Conflicting/.test(x)));
+=================== EM-03
+probe('EM-03', 'Review line in email describes the real reason (e.g. conflicting records), not always "missing details"', () => {
+  const r = run(sample); const m = r.managers.find(x => x.name === 'Mike Torres');
+  const em = Core.buildEmail(m, r.reportDate);
+  const line = em.body.split('\n').find(l => /Also checking/.test(l)) || '';
+  const hasConflict = m.review.some(a => a.reviewReasons.some(x => /backwards|Conflicting/.test(x)));
+  return { pass: !(hasConflict && /missing details/.test(line) && !/conflict|disagree/i.test(line)), actual: line };
+});
+probe('EM-04', '"Send Assessment" reason does not assert the assessment WAS sent (rules.md: verify that it was sent)', () => {
+  const reason = Core.DEFAULT_RULES.statuses['send assessment'].reason;
+  return { pass: !/^Assessment sent/i.test(reason), actual: reason };
+});
+probe('EM-05', 'Email for a manager with nothing stuck has a sensible subject', () => {
+  const r = run(oneRow('Offer Sent', '2026-11-30'));
+  const em = Core.buildEmail(r.managers[0], r.reportDate);
+  return { pass: !/: 0 candidates/.test(em.subject), actual: em.subject };
+});
+probe('EM-06', 'Greeting for a manager written "Last, First" is not "Hi Torres,"', () => {
+  const r = run(oneRow('Offer Sent', '2026-11-10', { mgr: '"Torres, Mike"' }));
+  const em = Core.buildEmail(r.managers[0], r.reportDate);
+  return { pass: !/^Hi Torres,/.test(em.body), actual: em.body.split('\n')[0] };
+});
+
+=================== EM-04
+probe('EM-04', '"Send Assessment" reason does not assert the assessment WAS sent (rules.md: verify that it was sent)', () => {
+  const reason = Core.DEFAULT_RULES.statuses['send assessment'].reason;
+  return { pass: !/^Assessment sent/i.test(reason), actual: reason };
+});
+probe('EM-05', 'Email for a manager with nothing stuck has a sensible subject', () => {
+  const r = run(oneRow('Offer Sent', '2026-11-30'));
+  const em = Core.buildEmail(r.managers[0], r.reportDate);
+  return { pass: !/: 0 candidates/.test(em.subject), actual: em.subject };
+});
+probe('EM-06', 'Greeting for a manager written "Last, First" is not "Hi Torres,"', () => {
+  const r = run(oneRow('Offer Sent', '2026-11-10', { mgr: '"Torres, Mike"' }));
+  const em = Core.buildEmail(r.managers[0], r.reportDate);
+  return { pass: !/^Hi Torres,/.test(em.body), actual: em.body.split('\n')[0] };
+});
+
+// ---------- Overrides ----------
+probe('OV-01', 'Typed-in date fills a missing date and changes the verdict; original kept', () => {
+  const r0 = run(sample); const a0 = r0.applications.find(x => x.name === 'Pia Lee' && x.job === 'Customer Service Rep');
+  const a = run(sample, { overrides: { [a0.key]: { date: '2026-11-20' } } }).applications.find(x => x.key === a0.key);
+  return { pass: a.outcome === 'stuck' && a.original.dateRaw === '' && a.corrected.includes('status date'), actual: summary(a) };
+});
+probe('OV-02', 'Typed-in future date (via core API) is still flagged, not counted', () => {
+=================== EM-05
+probe('EM-05', 'Email for a manager with nothing stuck has a sensible subject', () => {
+  const r = run(oneRow('Offer Sent', '2026-11-30'));
+  const em = Core.buildEmail(r.managers[0], r.reportDate);
+  return { pass: !/: 0 candidates/.test(em.subject), actual: em.subject };
+});
+probe('EM-06', 'Greeting for a manager written "Last, First" is not "Hi Torres,"', () => {
+  const r = run(oneRow('Offer Sent', '2026-11-10', { mgr: '"Torres, Mike"' }));
+  const em = Core.buildEmail(r.managers[0], r.reportDate);

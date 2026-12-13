@@ -1,0 +1,10 @@
+Candidate Name,Email,Job Title,Hiring Manager,Status,Status Date,Assessment Score
+Ann Lee,n/a,Plumber,N/A,New candidate,2026-11-10,
+Bob Kim,N/A,Plumber,TBD,Interview Requested,2026-11-12,
+Cy Diaz,family@example.com,Plumber,Mike Torres,Interview Requested,2026-11-12,
+Di Diaz,family@example.com,Plumber,Mike Torres,Offer Sent,2026-11-20,
+Smith, Joe,joe.smith@example.com,Plumber,Mike Torres,Offer Sent,2026-11-10,
+Old Timer,old@example.com,Plumber,Mike Torres,Interview Requested,1/1/1970,
+Hal Hired,hal@example.com,Plumber,Mike Torres,Hired,2026-11-10,
+Wes Withdrew,wes@example.com,Plumber,-,Withdrawn,2026-11-10,
+Ola Hold,ola@example.com,Plumber,Mike Torres,On Hold,2026-11-10,

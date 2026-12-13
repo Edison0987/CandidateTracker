@@ -1,0 +1,29 @@
+﻿Status Date ,  STATUS,Source,candidate name,Hiring Manager,Job Title,Email,Assessment Score
+
+"Nov 12, 2026",Interview Requested,Indeed,"Smith, Jr., Joe",Mike Torres,Plumber,joe.smith@example.com,70
+2026/11/12,assessment completed ,Indeed,Amy Wong,mike torres,Plumber,AMY.WONG@example.com,81
+12-Nov-2026,Send Assessment,Referral,Bo Chen,Dana Wu,Office Assistant,bo.chen@example.com,
+11/12/26,New candidate,Indeed,Cy Diaz,Dana Wu,Office Assistant,cy.diaz@example.com,
+25/11/2026,Offer Sent,Indeed,Di Evans,Dana Wu,Office Assistant,di.evans@example.com,88
+31/02/2026,Offer Sent,Indeed,Ed Ford,Dana Wu,Office Assistant,ed.ford@example.com,88
+next tuesday,Offer Sent,Indeed,Flo Gray,Dana Wu,Office Assistant,flo.gray@example.com,88
+2027-01-15,Interview Scheduled,Indeed,Gus Hill,Dana Wu,Office Assistant,gus.hill@example.com,
+2026-11-10,On Hold,Indeed,Hal Ito,Dana Wu,Office Assistant,hal.ito@example.com,
+2026-11-10,,Indeed,Ida Jones,Dana Wu,Office Assistant,ida.jones@example.com,
+2026-11-10,New candidate,Indeed,Jo King,Dana Wu,Office Assistant,,
+2026-11-10,New candidate,Indeed,Jo King,Dana Wu,Office Assistant,,
+2026-11-10,New candidate,Indeed,Kim Lam,Dana Wu,,kim.lam@example.com,
+2026-11-20,Interview Requested,Indeed,Lu Moe,,Electrician,lu.moe@example.com,
+2026-11-20,Interview Requested,Indeed,  Lu  Moe ,,Electrician,lu.moe@example.com ,
+,Rejected,Indeed,Max Ng,Mike Torres,Plumber,max.ng@example.com,40
+2026-11-15,Send Assessment,Indeed,Ned Oh,Mike Torres,Plumber,ned.oh@example.com,
+2026-11-15,Interview Requested,Indeed,Ned Oh,Mike Torres,Plumber,ned.oh@example.com,
+2026-11-10,Send Assessment,Indeed,Ola Pak,Mike Torres,Plumber,ola.pak@example.com,
+2026-11-18,Assessment Completed,Indeed,Ola Pak,Mike Torres,Plumber,ola.pak@example.com,77
+2026-11-10,Send Assessment,Indeed,Pat Qi
+2026-11-10,Send Assessment,Indeed,Ray Ru,Mike Torres,Plumber,ray.ru@example.com,,surplus
+2026-11-24,New candidate,Indeed,Sue Tan,Mike Torres,Plumber,sue.tan@example.com,
+2026-11-23,New candidate,Indeed,Tom Udo,Mike Torres,Plumber,tom.udo@example.com,
+2026-11-29,Assessment Completed,Indeed,Uma Vo,Dana Wu,Office Assistant,uma.vo@example.com,90
+2026-11-28,Assessment Completed,Indeed,Val Wu,Dana Wu,Office Assistant,val.wu@example.com,90
+2026-11-10,Interview Requested,Indeed,"=HYPERLINK(""x"")",Dana Wu,Office Assistant,evil@example.com,

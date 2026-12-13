@@ -1,0 +1,1523 @@
+/*
+ * Stuck Candidates — core logic.
+ *
+ * Pure functions only: no DOM, no network, no storage. The browser page
+ * (index.html + src/app.js) and the automated tests (tests/*.test.js) both use
+ * this file, so what is tested is exactly what runs.
+ *
+ * Loaded as a classic <script> (not an ES module) so index.html works when
+ * opened straight from disk with a double-click.
+ */
+(function (root, factory) {
+  var api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.StuckCore = api;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var DAY_MS = 24 * 60 * 60 * 1000;
+
+  // ---------------------------------------------------------------------------
+  // Rules (defaults; the page lets the office manager change thresholds)
+  // ---------------------------------------------------------------------------
+
+  // rank = position in the hiring pipeline, used to spot records that move
+  // backwards in time (e.g. "Offer Sent" on 24 Nov, then "New candidate" on 30 Nov).
+  var DEFAULT_RULES = {
+    statuses: {
+      'new candidate': {
+        label: 'New candidate', rank: 0, thresholdDays: 7,
+        reason: 'New application not yet reviewed',
+        action: 'Review the application and decide the next step.',
+        short: 'Review the application'
+      },
+      'send assessment': {
+        label: 'Send Assessment', rank: 1, thresholdDays: 7,
+        reason: 'Assessment not completed yet',
+        action: 'Check the assessment invitation was sent and follow up with the candidate.',
+        short: 'Check it was sent; chase it'
+      },
+      'assessment completed': {
+        label: 'Assessment Completed', rank: 2, thresholdDays: 2,
+        reason: 'Finished the assessment, no next step recorded',
+        action: 'Review the assessment results and call the candidate.',
+        short: 'Review results and call'
+      },
+      'interview requested': {
+        label: 'Interview Requested', rank: 3, thresholdDays: 3,
+        reason: 'Invited to interview but not booked',
+        action: 'Check whether an interview was booked; if not, send a reminder.',
+        short: 'Get the interview booked'
+      },
+      'interview scheduled': {
+        label: 'Interview Scheduled', rank: 4, thresholdDays: 7,
+        reason: 'Interview scheduled, no outcome recorded',
+        // The export has no interview date, so the interview may still be ahead.
+        action: 'Check the interview date; if it has passed, record the outcome.',
+        short: 'Check date; record outcome'
+      },
+      'offer sent': {
+        label: 'Offer Sent', rank: 5, thresholdDays: 7,
+        reason: 'Offer sent, no decision recorded',
+        action: "Follow up on the candidate's decision.",
+        short: 'Chase the offer decision'
+      }
+    },
+    // Statuses that end the process: never "stuck", never in a manager's list.
+    // The office manager can add more in Settings.
+    closedStatuses: {
+      'rejected': { label: 'Rejected', rank: 100 },
+      'hired': { label: 'Hired', rank: 100 },
+      'withdrawn': { label: 'Withdrawn', rank: 100 }
+    }
+  };
+
+  function cloneRules(rules) {
+    return JSON.parse(JSON.stringify(rules || DEFAULT_RULES));
+  }
+
+  // ---------------------------------------------------------------------------
+  // Text helpers
+  // ---------------------------------------------------------------------------
+
+  function clean(value) {
+    if (value === undefined || value === null) return '';
+    return String(value).replace(/[ \s]+/g, ' ').trim();
+  }
+
+  function keyOf(value) {
+    return clean(value).toLowerCase();
+  }
+
+  // ---------------------------------------------------------------------------
+  // CSV parsing (RFC 4180: quoted fields, "" escapes, CRLF/LF/CR line endings)
+  // ---------------------------------------------------------------------------
+
+  function detectDelimiter(text) {
+    var firstLine = text.split(/\r\n|\n|\r/, 1)[0] || '';
+    var counts = { ',': 0, ';': 0, '\t': 0 };
+    var inQuotes = false;
+    for (var i = 0; i < firstLine.length; i++) {
+      var ch = firstLine[i];
+      if (ch === '"') inQuotes = !inQuotes;
+      else if (!inQuotes && counts.hasOwnProperty(ch)) counts[ch]++;
+    }
+    var best = ',';
+    if (counts[';'] > counts[best]) best = ';';
+    if (counts['\t'] > counts[best]) best = '\t';
+    return best;
+  }
+
+  /**
+   * Returns { rows: string[][], lines, endLines, physicalLines, delimiter, unterminatedQuote }.
+   * Each row is an array of raw cell strings. lines[i] / endLines[i] are the first
+   * and last physical line (1-based) of row i, so a row that swallowed several
+   * lines (a stray quote mark) can be detected and reported.
+   *
+   * Quoting is RFC 4180, made forgiving for hand-typed data:
+   *   - a quote only opens a quoted value at the very start of a value; a quote in
+   *     the middle (Pipe 5" Guy) is ordinary text;
+   *   - inside a quoted value, a quote that is not followed by a delimiter or the
+   *     end of the line is kept as text instead of ending the value.
+   */
+  function parseCsv(text) {
+    if (text.charCodeAt(0) === 0xfeff) text = text.slice(1); // strip BOM
+    var delimiter = detectDelimiter(text);
+    var rows = [];
+    var lines = [];
+    var endLines = [];
+    var row = [];
+    var field = '';
+    var fieldStarted = false;   // any character (even a space) read for this value yet?
+    var inQuotes = false;
+    var line = 1;
+    var rowStartLine = 1;
+    var i = 0;
+    var n = text.length;
+    // Physical lines with content (a final line break doesn't start a new line).
+    var physicalLines = n ? text.split(/\r\n|\n|\r/).length - (/(\r\n|\n|\r)$/.test(text) ? 1 : 0) : 0;
+
+    function endRow() {
+      row.push(field); field = ''; fieldStarted = false;
+      // A quoted value left open at the end of the file can't run past its last line.
+      rows.push(row); lines.push(rowStartLine); endLines.push(Math.min(line, Math.max(physicalLines, rowStartLine)));
+      row = [];
+    }
+
+    while (i < n) {
+      var ch = text[i];
+      if (inQuotes) {
+        if (ch === '"') {
+          var next = text[i + 1];
+          if (next === '"') { field += '"'; i += 2; continue; }
+          if (next === undefined || next === delimiter || next === '\r' || next === '\n') { inQuotes = false; i++; continue; }
+          field += '"'; i++; continue;   // stray quote inside a quoted value: keep as text
+        }
+        if (ch === '\n' || (ch === '\r' && text[i + 1] !== '\n')) line++;
+        field += ch; i++; continue;
+      }
+      if (ch === '"' && !fieldStarted) { inQuotes = true; fieldStarted = true; i++; continue; }
+      if (ch === delimiter) { row.push(field); field = ''; fieldStarted = false; i++; continue; }
+      if (ch === '\r' || ch === '\n') {
+        endRow();
+        if (ch === '\r' && text[i + 1] === '\n') i++;
+        i++; line++; rowStartLine = line;
+        continue;
+      }
+      field += ch; fieldStarted = true; i++;
+    }
+    if (field !== '' || row.length > 0 || fieldStarted) endRow();
+    return { rows: rows, lines: lines, endLines: endLines, physicalLines: physicalLines, delimiter: delimiter, unterminatedQuote: inQuotes };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Column mapping (by header name, never by position)
+  // ---------------------------------------------------------------------------
+
+  var COLUMNS = {
+    name: { label: 'Candidate Name', required: true,
+      aliases: ['candidatename', 'name', 'candidate', 'applicantname', 'applicant', 'fullname', 'candidatefullname', 'applicantfullname'],
+      contains: ['candidatename', 'applicantname'] },
+    email: { label: 'Email', required: false,
+      aliases: ['email', 'emailaddress', 'candidateemail', 'applicantemail', 'mail'] },
+    job: { label: 'Job Title', required: false,
+      aliases: ['jobtitle', 'job', 'position', 'role', 'jobname', 'positiontitle'] },
+    manager: { label: 'Hiring Manager', required: false,
+      aliases: ['hiringmanager', 'manager', 'recruiter', 'owner', 'hiringmanagername', 'managername', 'recruitername', 'hiringlead', 'assignedto', 'assignee'],
+      // e.g. "Hiring Manager (Name)", "Assigned Hiring Manager"; never a manager *email* column.
+      contains: ['manager'], notContains: ['email', 'mail'] },
+    status: { label: 'Status', required: true,
+      aliases: ['status', 'currentstatus', 'stage', 'applicationstatus'] },
+    statusDate: { label: 'Status Date', required: true,
+      aliases: ['statusdate', 'statusupdated', 'statuschangedate', 'laststatuschange', 'dateofstatus', 'statuschanged'],
+      contains: ['statusdate', 'statuschange'] },
+    score: { label: 'Assessment Score', required: false,
+      aliases: ['assessmentscore', 'score', 'assessmentresult'] }
+  };
+
+  function headerKey(h) {
+    return clean(h).toLowerCase().replace(/[^a-z0-9]/g, '');
+  }
+
+  function mapColumns(headerRow) {
+    var map = {};
+    var used = {};
+    var duplicates = [];
+    var field;
+    var normalized = headerRow.map(headerKey);
+
+    for (field in COLUMNS) {
+      var aliases = COLUMNS[field].aliases;
+      for (var a = 0; a < aliases.length && map[field] === undefined; a++) {
+        for (var c = 0; c < normalized.length; c++) {
+          if (normalized[c] === aliases[a] && !used[c]) {
+            map[field] = c; used[c] = true;
+            break;
+          }
+        }
+      }
+      // No exact match: accept a heading that contains a telling word ("Hiring Manager Name").
+      if (map[field] === undefined && COLUMNS[field].contains) {
+        for (var f = 0; f < normalized.length && map[field] === undefined; f++) {
+          if (used[f]) continue;
+          var hk = normalized[f];
+          var hit = COLUMNS[field].contains.some(function (w) { return hk.indexOf(w) !== -1; });
+          var blocked = (COLUMNS[field].notContains || []).some(function (w) { return hk.indexOf(w) !== -1; });
+          if (hit && !blocked) { map[field] = f; used[f] = true; }
+        }
+      }
+      // Same heading twice (e.g. two "Email" columns): use the first, report it.
+      if (map[field] !== undefined) {
+        for (var d = 0; d < normalized.length; d++) {
+          if (d !== map[field] && !used[d] && normalized[d] === normalized[map[field]]) {
+            duplicates.push(clean(headerRow[d]));
+            used[d] = true;
+          }
+        }
+      }
+    }
+
+    var missingRequired = [];
+    var missingOptional = [];
+    for (field in COLUMNS) {
+      if (map[field] === undefined) {
+        (COLUMNS[field].required ? missingRequired : missingOptional).push(COLUMNS[field].label);
+      }
+    }
+    var ignored = [];
+    headerRow.forEach(function (h, idx) {
+      if (!used[idx]) ignored.push(clean(h) || '(blank heading in column ' + (idx + 1) + ')');
+    });
+
+    // found: which heading in the file was used for each field, in the tool's column order.
+    var found = [];
+    for (field in COLUMNS) {
+      if (map[field] !== undefined) found.push({ field: field, label: COLUMNS[field].label, heading: clean(headerRow[map[field]]), position: map[field] + 1 });
+    }
+
+    return { map: map, found: found, missingRequired: missingRequired, missingOptional: missingOptional,
+      ignored: ignored, duplicateHeadings: duplicates };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Dates
+  // ---------------------------------------------------------------------------
+
+  var MONTHS = {
+    jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4,
+    may: 5, jun: 6, june: 6, jul: 7, july: 7, aug: 8, august: 8,
+    sep: 9, sept: 9, september: 9, oct: 10, october: 10, nov: 11, november: 11,
+    dec: 12, december: 12
+  };
+
+  /** A year as written: two digits mean 20xx ("26" -> 2026); "0026" stays 26 and is rejected. */
+  function yearOf(text) {
+    var y = +text;
+    return text.length === 2 ? 2000 + y : y;
+  }
+
+  function makeDate(y, m, d) {
+    if (y < 1900 || y > 2200 || m < 1 || m > 12 || d < 1 || d > 31) return null;
+    var dt = new Date(Date.UTC(y, m - 1, d));
+    // Rejects impossible dates such as 31 Feb.
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+    return dt;
+  }
+
+  /**
+   * Works out how a whole file writes slash dates, from the dates that can only
+   * be read one way: 25/11/2026 is day-first, 11/25/2026 is month-first.
+   *   'mdy'   month-first (default; the sample has 11/30/2026)
+   *   'dmy'   only day-first evidence in the file
+   *   'mixed' both kinds appear: dates that could be either are not guessed
+   */
+  // How many valid dates that can only be day-first are needed before a whole
+  // file is read day-first. A real DD/MM export has plenty (any day above 12);
+  // one or two are more likely typos in a month-first file.
+  var DMY_MIN_EVIDENCE = 3;
+
+  function slashConvention(cells) {
+    var dmy = 0, mdy = 0;
+    cells.forEach(function (raw) {
+      // Dates with a time ("25/11/2026 14:00") count too (QA N4).
+      var m = /^\s*(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2}|\d{4})(?:[T ]\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?\s*(?:am|pm|z|[+-]\d{2}:?\d{2})?)?\s*$/i.exec(raw || '');
+      if (!m) return;
+      var a = +m[1], b = +m[2], y = yearOf(m[3]);
+      // Only real dates count as evidence (31/02/2026 is invalid either way).
+      if (a > 12 && b <= 12 && makeDate(y, b, a)) dmy++;
+      else if (b > 12 && a <= 12 && makeDate(y, a, b)) mdy++;
+    });
+    // The majority decides (QA N4/N5). Day-first needs at least DMY_MIN_EVIDENCE dates
+    // that only work day-first (1 or 2 are typos in a month-first file, decision 18);
+    // a tie, or no clue at all, stays month-first, the export's normal format.
+    // "-suspect": the file also has dates written the other way, so dates that could be
+    // read either way are not guessed: the office picks (QA N11).
+    var convention;
+    var dayFirst = dmy >= DMY_MIN_EVIDENCE && dmy > mdy;
+    if (dayFirst) convention = mdy ? 'dmy-suspect' : 'dmy';
+    else convention = dmy ? 'mdy-suspect' : 'mdy';
+    return { convention: convention, dmyEvidence: dmy, mdyEvidence: mdy };
+  }
+
+  /**
+   * Parses one date cell. Returns { date: Date|null, format, problem, ambiguous }.
+   * Dates are UTC midnight so day arithmetic never shifts with time zones.
+   * convention says how this file writes slash dates (see slashConvention);
+   * default 'mdy' (MM/DD/YYYY).
+   */
+  function parseDate(raw, convention) {
+    convention = convention || 'mdy';
+    var s = clean(raw).replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!s) return { date: null, format: null, problem: 'missing' };
+    var m;
+    var dt;
+
+    // Drop a trailing time, e.g. "2026-11-10 14:05" or "2026-11-10T14:05:00Z".
+    s = s.replace(/[T ]\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?\s*(am|pm|z|[+-]\d{2}:?\d{2})?$/i, '');
+
+    if ((m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(s))) {
+      dt = makeDate(+m[1], +m[2], +m[3]);
+      return dt ? { date: dt, format: 'YYYY-MM-DD' } : { date: null, format: null, problem: 'invalid' };
+    }
+    if ((m = /^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2}|\d{4})$/.exec(s))) {
+      var a = +m[1], b = +m[2], y = yearOf(m[3]);
+      var asMdy = makeDate(y, a, b);
+      var asDmy = makeDate(y, b, a);
+      var eitherWay = asMdy && asDmy && a !== b;   // e.g. 05/11/2026
+      var suspect = convention === 'mdy-suspect' || convention === 'dmy-suspect';
+      var dayFirstFile = convention === 'dmy' || convention === 'dmy-suspect';
+      // readings: the possible dates, most likely first, for the office to pick from.
+      if (eitherWay && suspect) {
+        return { date: null, format: null, problem: 'ambiguous', readings: dayFirstFile ? [isoDate(asDmy), isoDate(asMdy)] : [isoDate(asMdy), isoDate(asDmy)] };
+      }
+      if (dayFirstFile) {
+        if (asDmy) return { date: asDmy, format: 'DD/MM/YYYY', ambiguous: eitherWay ? 'dmy' : null };
+        // e.g. 11/23/2026 in a day-first file: only works month-first. Don't guess.
+        return asMdy ? { date: null, format: null, problem: 'month-first', readings: [isoDate(asMdy)] } : { date: null, format: null, problem: 'invalid' };
+      }
+      if (asMdy) return { date: asMdy, format: 'MM/DD/YYYY' };
+      // e.g. 25/11/2026 in a month-first file: impossible month-first; probably day-first. Don't guess.
+      return asDmy ? { date: null, format: null, problem: 'day-first', readings: [isoDate(asDmy)] } : { date: null, format: null, problem: 'invalid' };
+    }
+    // Optional leading weekday: "Thu 12 Nov 2026", "Thursday, November 12, 2026".
+    s = s.replace(/^(mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)[a-z]*\.?\s+/i, '');
+    // 12 Nov 2026 / 12-Nov-2026 / 12 November 26
+    if ((m = /^(\d{1,2})(?:st|nd|rd|th)?[\s\-.]([a-z]+)\.?[\s\-.](\d{2}|\d{4})$/i.exec(s))) {
+      var mon = MONTHS[m[2].toLowerCase()];
+      dt = mon && makeDate(yearOf(m[3]), mon, +m[1]);
+      return dt ? { date: dt, format: 'D Mon YYYY' } : { date: null, format: null, problem: 'invalid' };
+    }
+    // Nov 12 2026 / November 12th 2026
+    if ((m = /^([a-z]+)\.?[\s\-.](\d{1,2})(?:st|nd|rd|th)?[\s\-.](\d{2}|\d{4})$/i.exec(s))) {
+      var mon2 = MONTHS[m[1].toLowerCase()];
+      dt = mon2 && makeDate(yearOf(m[3]), mon2, +m[2]);
+      return dt ? { date: dt, format: 'Mon D YYYY' } : { date: null, format: null, problem: 'invalid' };
+    }
+    return { date: null, format: null, problem: 'unrecognised' };
+  }
+
+  function formatDate(dt) {
+    if (!dt) return '';
+    var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return dt.getUTCDate() + ' ' + months[dt.getUTCMonth()] + ' ' + dt.getUTCFullYear();
+  }
+
+  function isoDate(dt) {
+    return dt ? dt.toISOString().slice(0, 10) : '';
+  }
+
+  /** Accepts a Date, "YYYY-MM-DD", or nothing (= today in local time). */
+  function toReportDate(value) {
+    if (value instanceof Date) {
+      return new Date(Date.UTC(value.getFullYear(), value.getMonth(), value.getDate()));
+    }
+    if (typeof value === 'string' && value) {
+      var p = parseDate(value);
+      if (p.date) return p.date;
+      throw new Error('Report date "' + value + '" is not a valid date.');
+    }
+    var now = new Date();
+    return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+  }
+
+  function daysBetween(from, to) {
+    return Math.round((to.getTime() - from.getTime()) / DAY_MS);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Main analysis
+  // ---------------------------------------------------------------------------
+
+  var DATE_PROBLEM_TEXT = {
+    'missing': 'No status date, so days in status cannot be worked out',
+    'invalid': 'Status date is not a real date',
+    'unrecognised': 'Status date is in a format the tool does not recognise',
+    'day-first': 'Status date only works day-first (DD/MM/YYYY), but this file writes dates month-first',
+    'month-first': 'Status date only works month-first (MM/DD/YYYY), but this file writes dates day-first',
+    'ambiguous': 'Status date could be read either way round, and this file writes dates both ways'
+  };
+
+  // Values that mean "nothing here" in any column except the name.
+  var PLACEHOLDER_RE = /^(n\/?a|n\.a\.?|none|null|nil|tbd|tba|tbc|unknown|unassigned|not assigned|no manager|-+|—|–|\?+|\.)$/i;
+
+  // A status date this long before the report date is almost certainly wrong
+  // (a system default like 1/1/1970, or a typo in the year).
+  var OLD_DATE_DAYS = 365;
+
+  /** Key for comparing manager names: case, spaces and punctuation don't matter. */
+  function managerKey(name) {
+    return keyOf(name).replace(/[.,;:'"()]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  /** "Torres, Mike" ~ "Mike Torres" (same words), "M. Torres" ~ "Mike Torres" (initial + surname). */
+  function similarNames(a, b) {
+    var ta = a.split(' ').filter(Boolean), tb = b.split(' ').filter(Boolean);
+    if (ta.slice().sort().join(' ') === tb.slice().sort().join(' ')) return true;
+    if (ta.length < 2 || tb.length < 2) return false;
+    var lastA = ta[ta.length - 1], lastB = tb[tb.length - 1];
+    if (lastA !== lastB) return false;
+    return ta[0][0] === tb[0][0] && (ta[0].length === 1 || tb[0].length === 1);
+  }
+
+  function looksBinary(text) {
+    if (text.slice(0, 2) === 'PK') return 'This looks like an Excel (.xlsx) file. In Excel, use File > Save As > CSV, then upload the CSV.';
+    var sample = text.slice(0, 2000);
+    var bad = 0;
+    for (var i = 0; i < sample.length; i++) {
+      var c = sample.charCodeAt(i);
+      if (c === 0 || c === 0xfffd) bad++;
+    }
+    if (sample.length && bad / sample.length > 0.05) return 'This file does not look like a CSV text file. Please upload the CSV export from Discovered.';
+    return null;
+  }
+
+  /**
+   * analyze(csvText, options) -> result object (see README "How it works").
+   *
+   * options:
+   *   reportDate   Date | 'YYYY-MM-DD' | undefined (today)
+   *   rules        thresholds/statuses (defaults to DEFAULT_RULES)
+   *   assignments  { [applicationKey]: managerName }  manual picks for one application
+   *   jobDefaults  { [jobTitleLowercase]: managerName } "Electrician -> Sam" style defaults
+   *   removedLines { [lineNumber]: true } rows the office manager deleted for this
+   *                report (the file is not changed). They are left out of every
+   *                list but still counted and shown as "removed by you".
+   *   rowChoices   { [applicationKey]: lineNumber } which of several disagreeing rows
+   *                for the same application to use (picked by the office manager).
+   *   overrides    { [applicationKey]: { status?, date?, score? } } values the office
+   *                manager typed in for missing fields. Used instead of the file's
+   *                value; the file itself is never changed.
+   *
+   * Never throws for bad input files: problems come back in result.fatal / result.issues.
+   */
+  function analyze(csvText, options) {
+    options = options || {};
+    var rules = options.rules || DEFAULT_RULES;
+    var assignments = options.assignments || {};
+    var rowChoices = options.rowChoices || {};
+    var removedLines = options.removedLines || {};
+    var jobDefaults = options.jobDefaults || {};
+    var overrides = options.overrides || {};
+    var reportDate = toReportDate(options.reportDate);
+
+    var result = {
+      reportDate: reportDate,
+      fatal: null,
+      fileNotes: [],        // about the file as a whole
+      columns: null,
+      counts: {
+        dataRows: 0, blankRows: 0, duplicateRowsMerged: 0, removedRows: 0, applications: 0,
+        stuck: 0, onTrack: 0, closed: 0, review: 0, unassigned: 0
+      },
+      applications: [],     // every application, whatever its outcome
+      managers: [],         // [{ name, key, stuck: [app], review: [app] }]
+      unassigned: [],       // apps (stuck or review) with no manager from any source
+      review: [],           // apps needing a human decision before they can be judged
+      multiJobCandidates: [],
+      multiRow: [],         // people with more than one row: [{ name, email, rowCount, apps: [app], rows: [row], removed: [rec] }]
+      removed: [],          // rows deleted by the office manager for this report
+      latestStatusDate: null,
+      // Facts about how the file was read, for the upload log.
+      stats: { delimiter: null, physicalRows: 0, dateFormats: {}, dateProblems: {} }
+    };
+
+    if (typeof csvText !== 'string') csvText = csvText == null ? '' : String(csvText);
+
+    if (!csvText.replace(/^﻿/, '').trim()) {
+      result.fatal = 'The file is empty. Export last week\'s applicants from Discovered again and upload that file.';
+      return result;
+    }
+    var binary = looksBinary(csvText);
+    if (binary) { result.fatal = binary; return result; }
+
+    var parsed = parseCsv(csvText);
+    result.stats.delimiter = parsed.delimiter;
+    result.stats.physicalRows = parsed.rows.length;
+    if (parsed.unterminatedQuote) {
+      result.fileNotes.push('The file ends inside a quoted value, so the last row may be cut short. Check the export finished downloading.');
+    }
+    if (parsed.delimiter !== ',') {
+      result.fileNotes.push('Columns are separated by ' + (parsed.delimiter === ';' ? 'semicolons' : 'tabs') + ' instead of commas; read accordingly.');
+    }
+
+    // First non-blank row is the header.
+    var rows = parsed.rows;
+    var h = 0;
+    while (h < rows.length && rows[h].every(function (c) { return !clean(c); })) h++;
+    if (h >= rows.length) {
+      result.fatal = 'The file has no content. Export the applicants again and upload that file.';
+      return result;
+    }
+    var header = rows[h];
+    var cols = mapColumns(header);
+    result.columns = cols;
+
+    if (cols.missingRequired.length) {
+      result.fatal = 'The file is missing these columns: ' + cols.missingRequired.join(', ') +
+        '. The tool needs them to work out who is stuck. Columns found: ' +
+        header.map(clean).filter(Boolean).join(', ') + '.';
+      return result;
+    }
+    if (cols.missingOptional.length) {
+      result.fileNotes.push('Columns not found (the tool carries on without them): ' + cols.missingOptional.join(', ') + '.');
+    }
+    if (cols.ignored.length) {
+      result.fileNotes.push('Columns ignored because the tool does not use them: ' + cols.ignored.join(', ') + '.');
+    }
+    if (cols.duplicateHeadings.length) {
+      result.fileNotes.push('These column headings appear more than once; the first one was used: ' + cols.duplicateHeadings.join(', ') + '.');
+    }
+
+    // ---- 1. Turn each data row into a record --------------------------------
+    var records = [];
+    var map = cols.map;
+    var placeholderCounts = {};
+    function cell(row, field) {
+      var v = map[field] === undefined ? '' : clean(row[map[field]]);
+      // "N/A", "TBD", "-" ... mean "nothing here". The name is left alone: a real
+      // name is never worth risking, and a nameless row is flagged anyway.
+      if (v && field !== 'name' && PLACEHOLDER_RE.test(v)) {
+        placeholderCounts[COLUMNS[field].label] = (placeholderCounts[COLUMNS[field].label] || 0) + 1;
+        return '';
+      }
+      return v;
+    }
+
+    // How this file writes slash dates, decided once for the whole file.
+    var dateCells = rows.slice(h + 1).map(function (row) { return map.statusDate === undefined ? '' : clean(row[map.statusDate]); });
+    var conv = slashConvention(dateCells);
+    result.stats.dateConvention = conv.convention;
+    if (conv.convention === 'dmy') {
+      result.fileNotes.push('Dates in this file are written day-first (for example 25/11/2026), so dates such as 05/11/2026 are read as 5 Nov 2026. Candidates whose date could be read either way are marked.');
+    } else if (conv.convention === 'dmy-suspect') {
+      result.fileNotes.push('Dates are read day-first (DD/MM/YYYY), as most of this file writes them, but ' + plural(conv.mdyEvidence, 'date only makes', 'dates only make') +
+        ' sense month-first. Those, and dates that could be read either way (such as 05/11/2026), are not guessed: they are listed under "Needs your attention" for you to pick the right date.');
+    } else if (conv.convention === 'mdy-suspect') {
+      result.fileNotes.push('Dates are read month-first (MM/DD/YYYY), but ' + plural(conv.dmyEvidence, 'date only makes', 'dates only make') +
+        ' sense day-first. Those, and dates that could be read either way (such as 05/11/2026), are not guessed: they are listed under "Needs your attention" for you to pick the right date.');
+    }
+
+    var expected = header.length;
+    var requiredIdx = ['name', 'status', 'statusDate'].map(function (f) { return map[f]; });
+    var counts = result.counts;
+    counts.mergedLines = 0;    // lines swallowed into another row by a stray quote mark (a problem)
+    counts.wrappedLines = 0;   // extra lines inside a properly quoted value, e.g. a note typed over two lines (normal)
+
+    // A row spanning several lines is a normal quoted value with line breaks in it
+    // (a Notes column, Excel Alt+Enter) when: its quote was closed, it has no more
+    // values than there are columns, no required value (name, status, date) holds a
+    // line break, and no line inside the value looks like a row of its own.
+    var lastRowIdx = rows.length - 1;
+    function wrappedNormally(row, r) {
+      if (parsed.unterminatedQuote && r === lastRowIdx) return false;
+      if (row.length > expected) return false;
+      var looksLikeRow = Math.max(2, expected - 2);   // a swallowed row has about one delimiter per column
+      return row.every(function (c, ci) {
+        if (!/[\r\n]/.test(c)) return true;
+        if (requiredIdx.indexOf(ci) !== -1) return false;
+        return c.split(/\r\n|\n|\r/).every(function (seg) { return seg.split(parsed.delimiter).length - 1 < looksLikeRow; });
+      });
+    }
+
+    // Some exports end every data row with an extra delimiter that the heading row
+    // doesn't have. When nearly every row has the same number of extra values and
+    // they are all empty, they are dropped. A row with even more values (an unquoted
+    // comma in a name) is still caught below.
+    var trailingExtra = 0;
+    (function () {
+      var lens = {}, nonBlank = 0;
+      for (var q = h + 1; q < rows.length; q++) {
+        if (rows[q].every(function (c) { return !clean(c); })) continue;
+        nonBlank++;
+        lens[rows[q].length] = (lens[rows[q].length] || 0) + 1;
+      }
+      var common = Object.keys(lens).sort(function (a, b) { return lens[b] - lens[a]; })[0];
+      var extra = common ? +common - expected : 0;
+      if (extra <= 0 || nonBlank < 2) return;
+      var emptyTail = 0;
+      for (var q2 = h + 1; q2 < rows.length; q2++) {
+        var rw = rows[q2];
+        // Rows with even more values (an unquoted comma) still end with the empty extra value.
+        if (rw.length >= +common && rw.slice(rw.length - extra).every(function (c) { return !clean(c); })) emptyTail++;
+      }
+      if (emptyTail >= 0.8 * nonBlank) trailingExtra = extra;
+    })();
+    if (trailingExtra) {
+      result.fileNotes.push('Every row ends with ' + (trailingExtra === 1 ? 'an extra empty value' : trailingExtra + ' extra empty values') +
+        ' that the column headings don\'t have (a common export quirk); ignored.');
+    }
+
+    for (var r = h + 1; r < rows.length; r++) {
+      var row = rows[r];
+      if (row.every(function (c) { return !clean(c); })) { counts.blankRows++; continue; }
+      if (trailingExtra && row.length > expected && row.slice(row.length - trailingExtra).every(function (c) { return !clean(c); })) {
+        row = row.slice(0, row.length - trailingExtra);
+      }
+      counts.dataRows++;
+      var rec = {
+        line: parsed.lines[r],
+        name: cell(row, 'name'),
+        email: cell(row, 'email').toLowerCase(),
+        job: cell(row, 'job'),
+        manager: cell(row, 'manager'),
+        statusRaw: cell(row, 'status'),
+        dateRaw: cell(row, 'statusDate'),
+        scoreRaw: cell(row, 'score'),
+        notes: [],
+        problems: []      // reasons this row cannot be trusted as read
+      };
+      // A row that spans several lines swallowed the lines after it (stray quote mark).
+      var endLine = parsed.endLines[r];
+      if (endLine > rec.line && wrappedNormally(row, r)) {
+        counts.wrappedLines += endLine - rec.line;
+        endLine = rec.line;   // a normal row: judged like any other
+      }
+      if (endLine > rec.line) {
+        counts.mergedLines += endLine - rec.line;
+        rec.problems.push('Lines ' + rec.line + ' to ' + endLine + ' of the file were read as one row because of a quote mark ("), so candidates on those lines may be hidden inside it. Check these lines in the file');
+        // Show only the first value as the name; the rest is other rows run together.
+        rec.rawName = rec.name;
+        rec.name = clean(rec.name.split(/[\r\n]/)[0].split(parsed.delimiter)[0]);
+      }
+      if (endLine > rec.line) {
+        // Already explained above; its value count is meaningless.
+      } else if (row.length > expected) {
+        rec.problems.push('Row has ' + row.length + ' values but the file has ' + expected + ' columns (more values than columns), so its columns may be shifted. This is usually an unquoted comma, e.g. in a name');
+      } else if (row.length < expected) {
+        var missingRequired = requiredIdx.some(function (idx) { return idx !== undefined && idx >= row.length; });
+        if (missingRequired) {
+          rec.problems.push('Row has ' + plural(row.length, 'value') + ' but the file has ' + expected + ' columns (fewer values than columns), so required values are missing or shifted');
+        } else {
+          rec.notes.push('Row has fewer values than there are columns; missing values treated as blank');
+        }
+      }
+      rec.malformed = rec.problems.length > 0;
+      var d = parseDate(rec.dateRaw, conv.convention);
+      rec.date = d.date;
+      rec.dateProblem = d.problem || null;
+      rec.dateFormat = d.format;
+      rec.dateAmbiguous = d.ambiguous || null;   // 'dmy' | null: an either-way date read day-first in a day-first file
+      rec.dateReadings = d.readings || null;      // possible dates (ISO) when the date was not guessed
+      if (d.format) result.stats.dateFormats[d.format] = (result.stats.dateFormats[d.format] || 0) + 1;
+      else result.stats.dateProblems[d.problem] = (result.stats.dateProblems[d.problem] || 0) + 1;
+      rec.statusKey = keyOf(rec.statusRaw);
+      if (removedLines[rec.line]) { rec.removed = true; counts.removedRows++; result.removed.push(rec); continue; }
+      records.push(rec);
+      if (!rec.malformed && rec.date && (!result.latestStatusDate || rec.date > result.latestStatusDate) && rec.date <= reportDate) {
+        result.latestStatusDate = rec.date;
+      }
+    }
+    counts.linesAfterHeader = Math.max(0, parsed.physicalLines - parsed.endLines[h]);
+    result.stats.placeholders = placeholderCounts;
+    var placeholderTotal = Object.keys(placeholderCounts).reduce(function (n, k) { return n + placeholderCounts[k]; }, 0);
+    if (placeholderTotal) {
+      result.fileNotes.push(plural(placeholderTotal, 'value') + ' such as "N/A", "TBD" or "-" were treated as blank (' +
+        Object.keys(placeholderCounts).map(function (k) { return placeholderCounts[k] + ' in ' + k; }).join(', ') + ').');
+    }
+    if (counts.mergedLines) {
+      result.fileNotes.push('Warning: ' + plural(counts.mergedLines, 'line') + ' of the file were swallowed into other rows by a stray quote mark ("). Those rows are listed under "Needs your attention"; fix the quote in the export and upload it again.');
+    }
+    var malformedCount = records.filter(function (x) { return x.malformed; }).length;
+    if (malformedCount) {
+      result.fileNotes.push(plural(malformedCount, 'row') + ' could not be read reliably (wrong number of values, or lines run together). Their hiring manager is not trusted and they are listed under "Needs your attention".');
+    }
+
+    if (records.length === 0 && result.removed.length) {
+      result.fatal = 'Every candidate row has been removed. Undo some of the removed rows to see the lists.';
+      return result;
+    }
+    if (records.length === 0) {
+      result.fatal = 'The file has column headings but no candidate rows. Check that the export covered the right dates.';
+      return result;
+    }
+
+    // ---- 2. Group rows that are the same application ----------------------
+    // Same email + job + name. Different names sharing an email and job (a family
+    // address, a placeholder) are different people: kept apart and flagged.
+    // Rows that could not be read reliably are never merged with anything.
+    var groups = {};
+    var groupOrder = [];
+    var singles = [];
+    var namesByEmailJob = {};
+    records.forEach(function (rec) {
+      if (rec.malformed) { singles.push([rec]); return; }
+      if (!rec.email || !rec.job) {
+        rec.notes.push(!rec.email && !rec.job ? 'No email or job title, so it could not be checked for duplicates'
+          : !rec.email ? 'No email, so it could not be checked for duplicates'
+            : 'No job title, so it could not be checked for duplicates');
+        singles.push([rec]);
+        return;
+      }
+      var ej = rec.email + '|' + keyOf(rec.job);
+      var k = ej + '|' + keyOf(rec.name);
+      if (!groups[k]) { groups[k] = []; groupOrder.push(k); }
+      groups[k].push(rec);
+      (namesByEmailJob[ej] = namesByEmailJob[ej] || {})[keyOf(rec.name)] = rec.name;
+    });
+    records.forEach(function (rec) {
+      if (rec.malformed || !rec.email || !rec.job) return;
+      var names = namesByEmailJob[rec.email + '|' + keyOf(rec.job)];
+      var others = Object.keys(names).filter(function (n) { return n !== keyOf(rec.name); }).map(function (n) { return names[n] || '(no name)'; });
+      if (others.length) rec.sharedWith = 'Shares the email ' + rec.email + ' and job with ' + others.join(', ') + '; kept as separate people. Check they really are different candidates';
+    });
+
+    var applicationGroups = groupOrder.map(function (k) { return groups[k]; }).concat(singles);
+
+    // ---- 3. Resolve each group to one application --------------------------
+    applicationGroups.forEach(function (group) {
+      var app = resolveGroup(group, rules, result, rowChoices);
+      result.applications.push(app);
+    });
+    result.counts.applications = result.applications.length;
+
+    // ---- 4. Judge each application -----------------------------------------
+    // Spelling variants of one manager ("mike torres" / "Mike Torres") are one
+    // person; show the most common spelling.
+    var spellings = {};
+    result.applications.forEach(function (app) {
+      // A row whose columns may be shifted can't be trusted to name a manager.
+      if (app.malformed) { app.rawManager = app.manager; app.manager = ''; }
+      if (!app.manager) return;
+      var mk = managerKey(app.manager);
+      spellings[mk] = spellings[mk] || {};
+      spellings[mk][app.manager] = (spellings[mk][app.manager] || 0) + 1;
+    });
+    var canonical = {};
+    Object.keys(spellings).forEach(function (mk) {
+      var variants = Object.keys(spellings[mk]).sort(function (a, b) { return spellings[mk][b] - spellings[mk][a]; });
+      canonical[mk] = variants[0];
+      if (variants.length > 1) {
+        result.fileNotes.push('Hiring manager written in different ways, treated as one person: ' + variants.join(' / ') + '.');
+      }
+    });
+    // Names that look like the same person but aren't identical ("M. Torres" /
+    // "Mike Torres", "Torres, Mike" / "Mike Torres"): warn, don't merge.
+    var mkeys = Object.keys(canonical);
+    for (var x = 0; x < mkeys.length; x++) {
+      for (var y2 = x + 1; y2 < mkeys.length; y2++) {
+        if (similarNames(mkeys[x], mkeys[y2])) {
+          result.fileNotes.push('These hiring managers might be the same person: ' + canonical[mkeys[x]] + ' / ' + canonical[mkeys[y2]] +
+            '. They are treated as different people; if they are the same, fix the name in Discovered.');
+        }
+      }
+    }
+    result.applications.forEach(function (app) {
+      if (app.manager) app.manager = canonical[managerKey(app.manager)];
+      applyOverride(app, overrides[app.key], rules);
+      judge(app, rules, reportDate);
+      assignManager(app, assignments, jobDefaults);
+    });
+
+    // Rows with no email can't be safely merged, but a second row with the same
+    // name and job is very likely the same person: warn instead of merging.
+    var noEmail = {};
+    result.applications.forEach(function (app) {
+      if (app.email || !app.name) return;
+      var k = keyOf(app.name) + '|' + keyOf(app.job);
+      (noEmail[k] = noEmail[k] || []).push(app);
+    });
+    Object.keys(noEmail).forEach(function (k) {
+      var apps = noEmail[k];
+      if (apps.length < 2) return;
+      apps.forEach(function (app) {
+        var others = apps.filter(function (o) { return o !== app; }).map(function (o) { return o.lines.join(', '); });
+        app.warnings.push('Possibly the same person as line ' + others.join(', ') + ' (same name and job, no email to confirm)');
+      });
+    });
+
+    // ---- 5. Same person, several jobs ---------------------------------------
+    // Same person = same email AND same name (a shared email isn't one person).
+    var byPerson = {};
+    result.applications.forEach(function (app) {
+      if (!app.email || !app.job || app.malformed) return;
+      var pk = app.email + '|' + keyOf(app.name);
+      (byPerson[pk] = byPerson[pk] || []).push(app);
+    });
+    Object.keys(byPerson).forEach(function (pk) {
+      var apps = byPerson[pk];
+      if (apps.length < 2) return;
+      result.multiJobCandidates.push({ email: apps[0].email, name: apps[0].name, jobs: apps.map(function (a) { return a.job; }) });
+      apps.forEach(function (app) {
+        app.otherJobs = apps.filter(function (o) { return o !== app; }).map(function (o) { return o.job; });
+        app.otherApps = apps.filter(function (o) { return o !== app; });
+      });
+    });
+
+    // People with more than one row in the file, whatever the reason (several jobs,
+    // identical rows merged, an older row replaced, rows that disagree), so the
+    // office manager can see everything about one person in one place.
+    var people = {};
+    var peopleOrder = [];
+    result.applications.forEach(function (app) {
+      var pk = app.email && !app.malformed ? app.email + '|' + keyOf(app.name) : 'noemail|' + keyOf(app.name) + '|' + app.key;
+      if (!people[pk]) { people[pk] = { name: app.name, email: app.email, apps: [], rowCount: 0 }; peopleOrder.push(pk); }
+      people[pk].apps.push(app);
+      people[pk].rowCount += app.lines.length;
+    });
+    result.removed.forEach(function (rec) {
+      var pk = rec.email && !rec.malformed ? rec.email + '|' + keyOf(rec.name) : 'removed|' + rec.line;
+      if (!people[pk]) { people[pk] = { name: rec.name, email: rec.email, apps: [], rowCount: 0 }; peopleOrder.push(pk); }
+      (people[pk].removed = people[pk].removed || []).push(rec);
+      people[pk].rowCount++;
+    });
+    peopleOrder.forEach(function (k) { people[k].key = k; people[k].removed = people[k].removed || []; });
+    result.multiRow = peopleOrder.map(function (k) { return people[k]; })
+      .filter(function (p) { return p.rowCount > 1; })
+      .sort(function (a, b) { return (a.name || '').localeCompare(b.name || ''); });
+    result.multiRow.forEach(function (p) {
+      p.apps.sort(function (a, b) { return a.lines[0] - b.lines[0]; });
+      p.apps.forEach(function (app) { app.rowHandling = rowHandling(app); });
+      p.rows = personRows(p);
+    });
+
+    // ---- 6. Build per-manager lists ----------------------------------------
+    var managers = {};
+    var managerOrder = [];
+    var finishedBy = {};
+    result.applications.forEach(function (app) {
+      var c = result.counts;
+      if (app.outcome === 'stuck') c.stuck++;
+      else if (app.outcome === 'on-track') c.onTrack++;
+      else if (app.outcome === 'closed') c.closed++;
+      else if (app.outcome === 'review') { c.review++; result.review.push(app); }
+
+      if (app.outcome === 'closed') {
+        if (app.assignedManager) {
+          var fk = managerKey(app.assignedManager);
+          (finishedBy[fk] = finishedBy[fk] || { name: app.assignedManager, key: fk, finished: [] }).finished.push(app);
+        }
+        return;
+      }
+      // No manager from any source: listed in "No managers assigned" (stuck, to check
+      // or on track), so nobody is only counted and never shown.
+      if (!app.assignedManager) {
+        c.unassigned++;
+        result.unassigned.push(app);
+        return;
+      }
+      // On track: listed in the manager's email for information.
+      var bucket = app.outcome === 'stuck' ? 'stuck' : app.outcome === 'review' ? 'review' : 'onTrack';
+      managerFor(app.assignedManager)[bucket].push(app);
+    });
+    function managerFor(name) {
+      var mk = managerKey(name);
+      if (!managers[mk]) {
+        managers[mk] = { name: name, key: mk, stuck: [], review: [], onTrack: [] };
+        managerOrder.push(mk);
+      }
+      return managers[mk];
+    }
+    // Every manager with an open candidate (stuck, to check or on track) gets an email,
+    // even with nobody stuck. A manager whose candidates are all finished gets none:
+    // there is nothing to tell them this week (the "No manager email" step says so too).
+    result.managers = managerOrder.sort().map(function (k) {
+      var m = managers[k];
+      // Most overdue first (days past the status's limit), then longest waiting, then name.
+      m.stuck.sort(function (a, b) {
+        return b.overdueDays - a.overdueDays || b.daysInStatus - a.daysInStatus || (a.name || '').localeCompare(b.name || '');
+      });
+      // On track: least time left before they would count as overdue first.
+      m.onTrack.sort(function (a, b) {
+        return a.daysLeft - b.daysLeft || b.daysInStatus - a.daysInStatus || (a.name || '').localeCompare(b.name || '');
+      });
+      return m;
+    });
+    // ...but they are still shown to the office manager: "no email needed this week".
+    result.finishedManagers = Object.keys(finishedBy).filter(function (k) { return !managers[k]; }).sort().map(function (k) {
+      finishedBy[k].finished.sort(sortForDisplay);
+      return finishedBy[k];
+    });
+    result.unassigned.sort(sortForDisplay);
+    result.review.sort(sortForDisplay);
+
+    return result;
+  }
+
+  function sortForDisplay(a, b) {
+    return (a.job || '').localeCompare(b.job || '') || (a.name || '').localeCompare(b.name || '');
+  }
+
+  function statusInfo(statusKey, rules) {
+    if (rules.statuses[statusKey]) return { kind: 'active', rule: rules.statuses[statusKey] };
+    if (rules.closedStatuses[statusKey]) return { kind: 'closed', rule: rules.closedStatuses[statusKey] };
+    return null;
+  }
+
+  function rankOf(statusKey, rules) {
+    var s = statusInfo(statusKey, rules);
+    return s ? s.rule.rank : null;
+  }
+
+  /** Collapses one group of rows (same email + job) into one application. */
+  /**
+   * Identifies an application across runs: email + job + name. Rows with no email
+   * or job are identified by their line AND name, so a saved choice can never land
+   * on a different person who happens to be on that line next week.
+   */
+  function appKey(rec, line) {
+    if (rec.email && rec.job && !rec.malformed) return rec.email + '|' + keyOf(rec.job) + '|' + keyOf(rec.name);
+    return 'line:' + line + '|' + keyOf(rec.name);
+  }
+
+  function resolveGroup(group, rules, result, rowChoices) {
+    // Exact duplicates (same values once spaces/case are ignored) collapse silently
+    // except for a note.
+    var distinct = [];
+    var sigs = {};
+    group.forEach(function (rec) {
+      var sig = [keyOf(rec.name), rec.email, keyOf(rec.job), keyOf(rec.manager), rec.statusKey,
+        rec.date ? isoDate(rec.date) : 'raw:' + keyOf(rec.dateRaw), keyOf(rec.scoreRaw)].join('\u0001');
+      if (sigs[sig]) {
+        sigs[sig].duplicateLines.push(rec.line);
+        result.counts.duplicateRowsMerged++;
+      } else {
+        rec.duplicateLines = [];
+        sigs[sig] = rec;
+        distinct.push(rec);
+      }
+    });
+
+    var allLines = group.map(function (r) { return r.line; }).sort(function (a, b) { return a - b; });
+    var app = {
+      key: null,
+      lines: allLines,
+      records: distinct,
+      allRecords: group.slice().sort(function (a, b) { return a.line - b.line; }),
+      notes: [],
+      reviewReasons: []
+    };
+
+    distinct.forEach(function (rec) {
+      if (rec.duplicateLines.length) {
+        app.notes.push('Exact duplicate rows merged (lines ' + [rec.line].concat(rec.duplicateLines).join(', ') + ')');
+      }
+    });
+
+    var current = distinct[0];
+    if (distinct.length > 1) {
+      var sameStatusDateManager = distinct.every(function (r) {
+        // A blank manager on one row is a gap, not a disagreement.
+        var sameManager = !r.manager || !current.manager || managerKey(r.manager) === managerKey(current.manager);
+        return r.statusKey === current.statusKey && sameManager &&
+          (r.date && current.date ? r.date.getTime() === current.date.getTime() : keyOf(r.dateRaw) === keyOf(current.dateRaw));
+      });
+      var allDated = distinct.every(function (r) { return r.date; });
+      var dates = distinct.map(function (r) { return r.date ? r.date.getTime() : null; });
+      var uniqueDates = dates.filter(function (t, i) { return dates.indexOf(t) === i; });
+
+      if (sameStatusDateManager) {
+        // Differ only in name spelling or score: one application, note it.
+        app.notes.push('Rows for the same application differ only in name or score (lines ' + allLines.join(', ') + '); first row used');
+      } else if (!allDated || uniqueDates.length !== distinct.length) {
+        current = distinct.slice().sort(function (a, b) { return (b.date || 0) - (a.date || 0); })[0];
+        app.reviewReasons.push('Conflicting rows for the same application (lines ' + allLines.join(', ') +
+          ': ' + describeRows(distinct) + ') and the dates do not show which is current');
+      } else {
+        var byDate = distinct.slice().sort(function (a, b) { return a.date - b.date; });
+        current = byDate[byDate.length - 1];
+        var latestRank = rankOf(current.statusKey, rules);
+        var wentBackwards = byDate.slice(0, -1).some(function (r) {
+          var rk = rankOf(r.statusKey, rules);
+          return rk !== null && latestRank !== null && rk > latestRank;
+        });
+        var managerChanged = byDate.some(function (r) { return r.manager && current.manager && managerKey(r.manager) !== managerKey(current.manager); });
+        if (wentBackwards) {
+          app.reviewReasons.push('Status went backwards (' + describeRows(byDate) +
+            '). Could be a re-application or a data-entry mistake; check which is right (lines ' + allLines.join(', ') + ')');
+        } else if (managerChanged) {
+          app.reviewReasons.push('Rows for the same application name different hiring managers (' + describeRows(byDate) + ', lines ' + allLines.join(', ') + ')');
+        } else {
+          app.notes.push('Earlier status rows for this application were replaced by the latest one (' + describeRows(byDate) + ')');
+        }
+      }
+    }
+
+    // Rows that disagree: offer them as choices, and use the one the office
+    // manager picked (rowChoices: { applicationKey: line number }), if any.
+    app.conflict = false;
+    if (app.reviewReasons.length && distinct.length > 1) {
+      app.conflictRows = distinct.slice()
+        .sort(function (a, b) { return (a.date ? a.date.getTime() : Infinity) - (b.date ? b.date.getTime() : Infinity) || a.line - b.line; })
+        .map(function (r) {
+          return { line: r.line, lines: [r.line].concat(r.duplicateLines), statusRaw: r.statusRaw, dateRaw: r.dateRaw,
+            dateText: r.date ? formatDate(r.date) : (r.dateRaw || 'no date'), manager: r.manager, scoreRaw: r.scoreRaw };
+        });
+      var groupKey = appKey(distinct[0], allLines[0]);
+      var chosenLine = groupKey && rowChoices ? rowChoices[groupKey] : null;
+      var chosen = chosenLine ? distinct.filter(function (r) { return r.line === Number(chosenLine); })[0] : null;
+      if (chosen) {
+        current = chosen;
+        app.reviewReasons = [];
+        app.resolvedConflict = { line: chosen.line, statusRaw: chosen.statusRaw,
+          dateText: chosen.date ? formatDate(chosen.date) : (chosen.dateRaw || 'no date'), rowCount: distinct.length };
+      } else {
+        app.conflict = true;
+      }
+    }
+
+    app.name = current.name || firstNonBlank(distinct, 'name');
+    app.email = current.email;
+    app.job = current.job || firstNonBlank(distinct, 'job');
+    app.manager = current.manager || firstNonBlank(distinct, 'manager');
+    app.statusRaw = current.statusRaw;
+    app.statusKey = current.statusKey;
+    app.date = current.date;
+    app.dateRaw = current.dateRaw;
+    app.dateProblem = current.dateProblem;
+    app.scoreRaw = current.scoreRaw || firstNonBlank(distinct, 'scoreRaw');
+    app.line = current.line;
+    app.key = appKey(current, allLines[0]);
+    // Carry row-level flags to the application.
+    app.malformed = distinct.some(function (r) { return r.malformed; });
+    app.problems = [];
+    distinct.forEach(function (r) { (r.problems || []).forEach(function (p) { if (app.problems.indexOf(p) === -1) app.problems.push(p); }); });
+    app.problems.forEach(function (p) { if (app.notes.indexOf(p) === -1) app.notes.push(p); });
+    app.dateAmbiguous = current.dateAmbiguous || null;
+    app.dateReadings = current.dateReadings || null;
+    app.sharedWith = current.sharedWith || null;
+    distinct.forEach(function (rec) {
+      rec.notes.forEach(function (n) { if (app.notes.indexOf(n) === -1) app.notes.push(n); });
+    });
+    return app;
+  }
+
+  function firstNonBlank(records, field) {
+    for (var i = 0; i < records.length; i++) if (records[i][field]) return records[i][field];
+    return '';
+  }
+
+  function describeRows(records) {
+    return records.map(function (r) {
+      return (r.statusRaw || '(no status)') + ' on ' + (r.date ? formatDate(r.date) : (r.dateRaw || 'no date'));
+    }).join(', then ');
+  }
+
+  /** Decides outcome: 'stuck' | 'on-track' | 'closed' | 'review'. */
+  function judge(app, rules, reportDate) {
+    var info = statusInfo(app.statusKey, rules);
+    app.statusLabel = info ? info.rule.label : app.statusRaw;
+    app.daysInStatus = null;
+    app.warnings = [];
+
+    if (!app.name) app.warnings.push('No candidate name');
+    if (app.sharedWith) app.warnings.push(app.sharedWith);
+
+    // A row that couldn't be read reliably is never judged on what it seems to say.
+    (app.problems || []).forEach(function (p) {
+      if (app.reviewReasons.indexOf(p) === -1) app.reviewReasons.push(p);
+    });
+
+    // Assessment score vs status sanity checks (flag, don't change the verdict).
+    var score = app.scoreRaw;
+    if (score && !/^-?\d+(\.\d+)?%?$/.test(score)) {
+      app.warnings.push('Assessment score "' + score + '" is not a number');
+    } else if (score && (app.statusKey === 'new candidate' || app.statusKey === 'send assessment')) {
+      app.warnings.push('Has an assessment score (' + score + ') but status is "' + app.statusLabel +
+        '"; the status may be out of date (assessment may already be done)');
+    } else if (!score && app.statusKey === 'assessment completed') {
+      var why = app.scoreNote ? ': ' + app.scoreNote : '';
+      if (app.scoreFlag === 'retake') app.warnings.push('Retake suggested by the office' + why);
+      else if (app.scoreFlag === 'notfound') app.warnings.push('Score not found in Discovered' + why);
+      else app.warnings.push('Status is "Assessment Completed" but there is no assessment score');
+    }
+
+    if (!app.statusKey) app.reviewReasons.push('No status');
+    else if (!info) app.reviewReasons.push('Unknown status "' + app.statusRaw + '". If it means the process is over, add it under Settings → Finished statuses; otherwise fix it in the export');
+
+    if (info && info.kind === 'closed' && !app.reviewReasons.length) {
+      app.outcome = 'closed';
+      return;
+    }
+
+    if (app.date) {
+      var days = daysBetween(app.date, reportDate);
+      if (days < 0) {
+        app.reviewReasons.push('Status date ' + formatDate(app.date) + ' is after the report date');
+      } else if (days > OLD_DATE_DAYS && !app.dateConfirmed) {
+        // e.g. 1/1/1970 (a system default) would otherwise read as 20,000+ days overdue.
+        app.reviewReasons.push('Status date ' + formatDate(app.date) + ' is more than a year before the report date, so it is probably wrong. Check it in Discovered');
+      } else {
+        app.daysInStatus = days;
+        if (app.dateAmbiguous === 'dmy') {
+          app.warnings.push('Date read day-first (' + formatDate(app.date) + ') because this file writes dates day-first');
+        }
+      }
+    } else if (app.dateProblem) {
+      var txt = DATE_PROBLEM_TEXT[app.dateProblem];
+      if (app.dateReadings && app.dateReadings.length) {
+        txt += ': "' + app.dateRaw + '" ' + (app.dateReadings.length > 1 ? 'could be ' + app.dateReadings.map(function (x) { return formatDate(parseDate(x).date); }).join(' or ')
+          : 'would be ' + formatDate(parseDate(app.dateReadings[0]).date));
+        app.reviewReasons.push(txt);
+      } else {
+        app.reviewReasons.push(app.dateRaw ? txt + ' ("' + app.dateRaw + '")' : txt);
+      }
+    }
+
+    if (app.reviewReasons.length) { app.outcome = 'review'; return; }
+
+    // A retake is a next step now, whatever the number of days.
+    if (app.scoreFlag === 'retake' && app.statusKey === 'assessment completed' && !app.scoreRaw) {
+      app.outcome = 'stuck';
+      app.reason = 'Assessment needs to be retaken';
+      app.action = 'Arrange for the candidate to retake the assessment.';
+      app.shortAction = 'Arrange a retake';
+      app.thresholdDays = info.rule.thresholdDays;
+      app.overdueDays = Math.max(0, app.daysInStatus - info.rule.thresholdDays);
+    } else if (app.daysInStatus > info.rule.thresholdDays) {
+      app.outcome = 'stuck';
+      app.reason = info.rule.reason;
+      app.action = info.rule.action;
+      app.thresholdDays = info.rule.thresholdDays;
+      app.overdueDays = app.daysInStatus - info.rule.thresholdDays;
+      app.shortAction = info.rule.short || info.rule.action;
+    } else {
+      app.outcome = 'on-track';
+      app.thresholdDays = info.rule.thresholdDays;
+      // Days until they would count as overdue (0 = last day before it).
+      app.daysLeft = info.rule.thresholdDays - app.daysInStatus;
+    }
+  }
+
+  /**
+   * Uses values typed in by the office manager in place of missing ones.
+   * app.original keeps what the file said; app.corrected lists what changed.
+   */
+  function applyOverride(app, o, rules) {
+    app.original = { statusRaw: app.statusRaw, dateRaw: app.dateRaw, scoreRaw: app.scoreRaw };
+    app.corrected = [];
+    if (!o) return;
+    if (o.status) {
+      var k = keyOf(o.status);
+      var known = rules.statuses[k] || rules.closedStatuses[k];
+      app.statusRaw = known ? known.label : clean(o.status);
+      app.statusKey = k;
+      app.corrected.push('status');
+    }
+    if (o.date) {
+      var p = parseDate(o.date);
+      if (p.date) {
+        app.date = p.date;
+        app.dateRaw = isoDate(p.date);
+        app.dateProblem = null;
+        app.dateAmbiguous = null;
+        app.dateReadings = null;
+        app.corrected.push('status date');
+      }
+    } else if (o.dateOk) {
+      // A date more than a year old that the office checked in Discovered and says is right.
+      app.dateConfirmed = true;
+      app.corrected.push('old date confirmed');
+    }
+    if (o.score !== undefined && o.score !== null && clean(o.score) !== '') {
+      app.scoreRaw = clean(o.score);
+      app.corrected.push('assessment score');
+    } else if ((o.scoreFlag === 'retake' || o.scoreFlag === 'notfound') && !app.scoreRaw) {
+      // The office looked for the score: none in Discovered, or the assessment should be retaken.
+      app.scoreFlag = o.scoreFlag;
+      app.scoreNote = clean(o.scoreNote || '');
+      app.corrected.push(o.scoreFlag === 'retake' ? 'retake needed' : 'score not found');
+    }
+  }
+
+  function assignManager(app, assignments, jobDefaults) {
+    if (app.manager) {
+      app.assignedManager = app.manager;
+      app.managerSource = 'file';
+    } else if (assignments[app.key]) {
+      app.assignedManager = assignments[app.key];
+      app.managerSource = 'assigned';
+    } else if (app.job && jobDefaults[keyOf(app.job)]) {
+      app.assignedManager = jobDefaults[keyOf(app.job)];
+      app.managerSource = 'job-default';
+    } else {
+      app.assignedManager = '';
+      app.managerSource = null;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Email drafts
+  // ---------------------------------------------------------------------------
+
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
+
+  /** "Mike Torres" -> "Mike"; "Torres, Mike" -> "Mike". */
+  function firstName(full) {
+    var s = clean(full);
+    if (s.indexOf(',') !== -1) s = clean(s.split(',').slice(1).join(' '));
+    return s.split(' ')[0] || 'there';
+  }
+
+  /** Short, plain reason a record is being checked, for the email. */
+  function checkReason(app) {
+    var reasons = app.reviewReasons || [];
+    var r = reasons.join(' ');
+    if (app.conflict || /backwards|Conflicting rows|different hiring managers/.test(r)) return 'conflicting records';
+    if (app.malformed) return 'row could not be read';
+    if (reasons.some(function (x) { return x === 'No status' || /^Unknown status/.test(x); })) return 'status missing or unknown';
+    if (/after the report date|more than a year/.test(r)) return 'date looks wrong';
+    if (app.dateReadings && app.dateReadings.length) return 'date being confirmed';
+    if (/date/i.test(r)) return 'date missing or unreadable';
+    return 'needs a check';
+  }
+
+  function escHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  /** Short notes for the email (the page shows the full wording). */
+  function emailNotes(app) {
+    var notes = (app.warnings || []).map(function (w) {
+      var m = /assessment score \(([^)]+)\)/.exec(w);
+      if (m) return 'Score ' + m[1] + ' on file: status may be out of date';
+      if (/no assessment score/.test(w)) return 'No score on file';
+      if (/Possibly the same person/.test(w)) return 'Possible duplicate entry';
+      return w;
+    });
+    if (app.resolvedConflict) notes.unshift(plural(app.resolvedConflict.rowCount, 'record') + ' found; using ' + app.resolvedConflict.statusRaw + ' (' + app.resolvedConflict.dateText + ')');
+    otherJobNotes(app).forEach(function (n) { notes.push(n); });
+    return notes;
+  }
+
+  /**
+   * "Also applied for Office Assistant (Dana Wu · Assessment Completed, 5 days)": the
+   * other jobs, with who manages them and where they stand, so managers can coordinate.
+   */
+  function otherJobNotes(app) {
+    return (app.otherApps || []).map(function (o) {
+      // A record still being checked (rows disagree, no date...) has no reliable status to quote.
+      var status = o.outcome === 'review' ? 'record being checked' : (o.statusLabel || o.statusRaw || 'no status');
+      var days = o.outcome !== 'review' && o.daysInStatus !== null && o.daysInStatus !== undefined ? ', ' + plural(o.daysInStatus, 'day') : '';
+      return 'Also applied for ' + (o.job || 'another job') + ' (' + (o.assignedManager || 'no hiring manager yet') + ' · ' + status + days + ')';
+    });
+  }
+
+  /** What the tool did with the rows of one application (for the multiple-rows section). */
+  /**
+   * Every file line for one person, in file order, with a plain note on what it is
+   * and whether it looks like a mistake (possible: true), for the review screen.
+   * row: { line, job, statusRaw, dateText, manager, scoreRaw, appKey, removed, possible, note,
+   *        suggestDelete (an exact copy, or a row not picked under "Rows that disagree"),
+   *        chosen (the row the office manager picked under "Rows that disagree") }
+   */
+  function personRows(person) {
+    var rows = [];
+    var jobs = {};
+    person.apps.forEach(function (app) { jobs[keyOf(app.job)] = true; });
+    var manyJobs = Object.keys(jobs).length > 1;
+    function base(rec) {
+      return { line: rec.line, job: rec.job, statusRaw: rec.statusRaw,
+        dateText: rec.date ? formatDate(rec.date) : (rec.dateRaw || 'no date'),
+        manager: rec.manager, scoreRaw: rec.scoreRaw, kind: '', removed: false, possible: false, suggestDelete: false, chosen: false, note: '' };
+    }
+    person.apps.forEach(function (app) {
+      var recs = app.allRecords || app.records;
+      recs.forEach(function (rec) {
+        var row = base(rec);
+        row.appKey = app.key;
+        var copyOf = null;
+        (app.records || []).forEach(function (d) { if ((d.duplicateLines || []).indexOf(rec.line) !== -1) copyOf = d.line; });
+        var others = recs.filter(function (o) { return o.line !== rec.line; }).map(function (o) { return o.line; });
+        // kind: what the row is; note: one short sentence, blank when there is nothing to say.
+        if (copyOf !== null) {
+          row.kind = 'copy'; row.possible = true; row.suggestDelete = true;
+          row.note = 'Exact copy of line ' + copyOf;
+        } else if (app.conflict) {
+          row.kind = 'conflict'; row.possible = true;
+          row.note = 'Clashes with line ' + others.join(', ') + '. Delete the wrong one, or pick the correct one under "Clashing details"';
+        } else if (app.resolvedConflict && rec.line === app.resolvedConflict.line) {
+          row.kind = 'chosen'; row.chosen = true;
+          row.note = 'You picked this one under "Clashing details"';
+        } else if (app.resolvedConflict) {
+          row.kind = 'not-chosen'; row.possible = true; row.suggestDelete = true;
+          row.note = 'Not picked under "Clashing details" (you picked line ' + app.resolvedConflict.line + ', ' + (app.resolvedConflict.statusRaw || 'no status') + ')';
+        } else if (others.length && rec.line === app.line) {
+          var copies = (app.records || []).filter(function (d) { return d.line === rec.line; }).map(function (d) { return d.duplicateLines; })[0] || [];
+          row.kind = 'used';
+          row.note = copies.length === others.length
+            ? 'Used (line ' + copies.join(', ') + (copies.length === 1 ? ' is a copy' : ' are copies') + ')'
+            : 'Latest row for this job, so it is used';
+        } else if (others.length) {
+          row.kind = 'older'; row.possible = true;
+          row.note = 'Older than line ' + app.line + ', which is used';
+        } else {
+          row.kind = manyJobs ? 'separate' : 'only';
+          row.note = '';
+        }
+        if (rec.sharedWith) { row.possible = true; row.note = (row.note ? row.note + '. ' : '') + rec.sharedWith; }
+        rows.push(row);
+      });
+    });
+    (person.removed || []).forEach(function (rec) {
+      var row = base(rec);
+      row.removed = true;
+      row.kind = 'removed';
+      row.note = 'Removed by you for this report';
+      rows.push(row);
+    });
+    return rows.sort(function (a, b) { return a.line - b.line; });
+  }
+
+  function rowHandling(app) {
+    var n = app.lines.length;
+    if (app.conflict) return { kind: 'conflict', text: n + ' rows for this job have clashing details; not judged until you pick the correct one' };
+    if (app.resolvedConflict) return { kind: 'resolved', text: n + ' rows had clashing details; you picked line ' + app.resolvedConflict.line + ' (' + app.resolvedConflict.statusRaw + ', ' + app.resolvedConflict.dateText + ')' };
+    var dup = app.notes.filter(function (x) { return /Exact duplicate rows merged/.test(x); })[0];
+    var replaced = app.notes.filter(function (x) { return /replaced by the latest/.test(x); })[0];
+    var sameish = app.notes.filter(function (x) { return /differ only in name or score/.test(x); })[0];
+    if (replaced) return { kind: 'replaced', text: n + ' rows; the latest one is used (' + replaced.replace(/^.*?\(/, '').replace(/\)$/, '') + ')' };
+    if (dup) return { kind: 'merged', text: n + ' identical rows merged into 1 (lines ' + app.lines.join(', ') + ')' };
+    if (sameish) return { kind: 'merged', text: n + ' near-identical rows merged into 1 (lines ' + app.lines.join(', ') + ')' };
+    if (n > 1) return { kind: 'merged', text: n + ' rows merged into 1 (lines ' + app.lines.join(', ') + ')' };
+    return { kind: 'separate', text: 'Separate application (line ' + app.lines[0] + ')' };
+  }
+
+  function shortAction(app) { return app.shortAction || app.action; }
+
+  /**
+   * Email for one manager, most overdue candidate first.
+   * Returns { to, subject, body, html }:
+   *   html  a compact table, for pasting into Gmail/Outlook (keeps its layout);
+   *   body  the same content as short plain-text lines, for mailto: links and .txt files.
+   */
+  /**
+   * The content of one manager's email as plain data, for the picture of the table,
+   * the PDF and the ready-to-send email file (src/export.js). Same words as buildEmail.
+   */
+  function emailModel(manager, reportDate, opts) {
+    var em = buildEmail(manager, reportDate, opts);
+    var typed = false;
+    function statusDate(app) {
+      if (!app.date) return '—';
+      var t = (app.corrected || []).indexOf('status date') !== -1;
+      if (t) typed = true;
+      return formatDate(app.date) + (t ? '*' : '');
+    }
+    var stuck = manager.stuck.map(function (app, i) {
+      return { n: i + 1, name: app.name || '(no name)', email: app.email || '', job: app.job || '—', status: app.statusLabel || app.statusRaw || '—',
+        statusDate: statusDate(app), wait: plural(app.daysInStatus, 'day'), overdue: app.overdueDays ? plural(app.overdueDays, 'day') : '—',
+        next: shortAction(app), notes: emailNotes(app) };
+    });
+    var onTrack = (manager.onTrack || []).map(function (app) {
+      return { name: app.name || '(no name)', job: app.job || '—', status: app.statusLabel || app.statusRaw || '—', statusDate: statusDate(app),
+        wait: plural(app.daysInStatus, 'day'), left: app.daysLeft === 0 ? 'last day' : plural(app.daysLeft, 'day') + ' left' };
+    });
+    var lines = em.body.split('\n');
+    return {
+      to: em.to, subject: em.subject, managerName: manager.name, asOf: formatDate(reportDate),
+      hi: lines[0], intro: lines[2], stuck: stuck, onTrack: onTrack,
+      typedNote: typed ? '* Status date added by the office; it is not in Discovered.' : '',
+      reviewLine: (lines.filter(function (l) { return /^Also checking /.test(l); })[0] || ''),
+      signature: (opts && opts.signature) || '', body: em.body, html: em.html
+    };
+  }
+
+  function buildEmail(manager, reportDate, opts) {
+    opts = opts || {};
+    var stuck = manager.stuck;
+    var onTrack = manager.onTrack || [];
+    var asOf = formatDate(reportDate);
+    var subject = stuck.length
+      ? 'Follow-up needed: ' + plural(stuck.length, 'candidate') + ' (as of ' + asOf + ')'
+      : 'No follow-ups needed' + (onTrack.length ? ': ' + plural(onTrack.length, 'candidate') + ' on track' : '') + ' (as of ' + asOf + ')';
+    var hi = 'Hi ' + firstName(manager.name) + ',';
+    var onTrackBit = onTrack.length
+      ? ' ' + plural(onTrack.length, 'other candidate') + (onTrack.length === 1 ? ' is' : ' are') + ' on track (listed below, no action needed yet).'
+      : '';
+    var intro = stuck.length
+      ? plural(stuck.length, 'candidate') + (stuck.length === 1 ? ' needs' : ' need') + ' a next step, most overdue first (as of ' + asOf + '). If a status is out of date, just let me know.' + onTrackBit
+      : 'Good news: none of your candidates are stuck as of ' + asOf + '.' + (onTrack.length ? ' ' + plural(onTrack.length, 'candidate') + (onTrack.length === 1 ? ' is' : ' are') + ' on track (listed below).' : '');
+    function timeLeft(app) { return app.daysLeft === 0 ? 'last day' : plural(app.daysLeft, 'day') + ' left'; }
+    // Status date as used for the count; "*" when the office typed it in (not in the export).
+    var typedDates = 0;
+    function statusDate(app) {
+      if (!app.date) return '—';
+      var typed = (app.corrected || []).indexOf('status date') !== -1;
+      if (typed) typedDates++;
+      return formatDate(app.date) + (typed ? '*' : '');
+    }
+    var TYPED_NOTE = '* Status date added by the office; it is not in Discovered.';
+    var reviewLine = manager.review && manager.review.length
+      ? 'Also checking ' + plural(manager.review.length, 'record') + ' before they can be judged: ' +
+        manager.review.map(function (a) {
+          return (a.name || '(no name)') + (a.job ? ' (' + a.job + ')' : '') + ': ' + checkReason(a);
+        }).join('; ') + '.'
+      : '';
+    var sign = opts.signature || '';
+
+    // ---- plain text: one line per candidate ----
+    var lines = [hi, '', intro];
+    if (stuck.length) {
+      lines.push('');
+      stuck.forEach(function (app, i) {
+        lines.push((i + 1) + '. ' + (app.name || '(no name)') + ' (' + (app.job || 'no job title') + ') | ' +
+          app.statusLabel + ' since ' + statusDate(app) + ', ' + app.daysInStatus + 'd' + (app.overdueDays ? ', ' + app.overdueDays + 'd overdue' : '') + ' | ' + shortAction(app));
+        var notes = emailNotes(app);
+        if (notes.length) lines.push('   Note: ' + notes.join('; '));
+      });
+    }
+    if (onTrack.length) {
+      lines.push('');
+      lines.push('On track (no action needed yet):');
+      onTrack.forEach(function (app) {
+        lines.push('- ' + (app.name || '(no name)') + ' (' + (app.job || 'no job title') + ') | ' +
+          app.statusLabel + ' since ' + statusDate(app) + ', ' + app.daysInStatus + 'd, ' + timeLeft(app));
+      });
+    }
+    if (typedDates) { lines.push(''); lines.push(TYPED_NOTE); }
+    typedDates = 0;   // counted again for the HTML below
+    if (reviewLine) { lines.push(''); lines.push(reviewLine); }
+    lines.push('');
+    lines.push('Thanks,');
+    if (sign) lines.push(sign);
+
+    // ---- HTML: a compact table (inline styles; email apps ignore <style>) ----
+    var font = 'font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1d2430;';
+    var th = 'style="text-align:left;padding:6px 10px;background:#f1f3f6;border-bottom:1px solid #d5dae2;font-size:12px;color:#5b6577;white-space:nowrap;"';
+    var td = 'padding:6px 10px;border-bottom:1px solid #e6e9ee;vertical-align:top;';
+    var h = '<div style="' + font + '">';
+    h += '<p style="margin:0 0 10px;">' + escHtml(hi) + '</p>';
+    h += '<p style="margin:0 0 12px;">' + escHtml(intro) + '</p>';
+    if (stuck.length) {
+      h += '<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;' + font + '">' +
+        '<tr><th ' + th + '>#</th><th ' + th + '>Candidate</th><th ' + th + '>Job</th><th ' + th + '>Status</th>' +
+        '<th ' + th + '>Status date</th><th ' + th + '>Total wait time</th><th ' + th + '>Overdue by</th><th ' + th + '>Next step</th></tr>';
+      stuck.forEach(function (app, i) {
+        var notes = emailNotes(app);
+        h += '<tr>' +
+          '<td style="' + td + 'color:#5b6577;">' + (i + 1) + '</td>' +
+          '<td style="' + td + '"><b>' + escHtml(app.name || '(no name)') + '</b>' +
+            (app.email ? '<br><a href="mailto:' + escHtml(app.email) + '" style="color:#2457c5;font-size:12px;">' + escHtml(app.email) + '</a>' : '') +
+            (notes.length ? '<br><span style="color:#9a5b00;font-size:12px;">' + escHtml(notes.join('; ')) + '</span>' : '') + '</td>' +
+          '<td style="' + td + '">' + escHtml(app.job || '—') + '</td>' +
+          '<td style="' + td + '">' + escHtml(app.statusLabel) + '</td>' +
+          '<td style="' + td + 'white-space:nowrap;">' + escHtml(statusDate(app)) + '</td>' +
+          '<td style="' + td + 'white-space:nowrap;">' + plural(app.daysInStatus, 'day') + '</td>' +
+          '<td style="' + td + 'white-space:nowrap;color:#a4262c;font-weight:bold;">' + (app.overdueDays ? plural(app.overdueDays, 'day') : '—') + '</td>' +
+          '<td style="' + td + '">' + escHtml(shortAction(app)) + '</td>' +
+          '</tr>';
+      });
+      h += '</table>';
+    }
+    if (onTrack.length) {
+      h += '<p style="margin:16px 0 6px;font-weight:bold;">On track <span style="font-weight:normal;color:#5b6577;font-size:13px;">(no action needed yet; least time left first)</span></p>' +
+        '<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;' + font + '">' +
+        '<tr><th ' + th + '>Candidate</th><th ' + th + '>Job</th><th ' + th + '>Status</th><th ' + th + '>Status date</th><th ' + th + '>Total wait time</th><th ' + th + '>Time left</th></tr>';
+      onTrack.forEach(function (app) {
+        h += '<tr>' +
+          '<td style="' + td + '">' + escHtml(app.name || '(no name)') + '</td>' +
+          '<td style="' + td + '">' + escHtml(app.job || '—') + '</td>' +
+          '<td style="' + td + '">' + escHtml(app.statusLabel) + '</td>' +
+          '<td style="' + td + 'white-space:nowrap;">' + escHtml(statusDate(app)) + '</td>' +
+          '<td style="' + td + 'white-space:nowrap;">' + plural(app.daysInStatus, 'day') + '</td>' +
+          '<td style="' + td + 'white-space:nowrap;color:#1d7a46;">' + escHtml(timeLeft(app)) + '</td>' +
+          '</tr>';
+      });
+      h += '</table>';
+    }
+    if (typedDates) h += '<p style="margin:8px 0 0;color:#5b6577;font-size:12px;">' + escHtml(TYPED_NOTE) + '</p>';
+    if (reviewLine) h += '<p style="margin:12px 0 0;color:#5b6577;font-size:13px;">' + escHtml(reviewLine) + '</p>';
+    h += '<p style="margin:14px 0 0;">Thanks,' + (sign ? '<br>' + escHtml(sign) : '') + '</p></div>';
+
+    return { to: opts.to || '', subject: subject, body: lines.join('\n') + '\n', html: h };
+  }
+
+  return {
+    DEFAULT_RULES: DEFAULT_RULES,
+    COLUMNS: COLUMNS,
+    cloneRules: cloneRules,
+    parseCsv: parseCsv,
+    mapColumns: mapColumns,
+    parseDate: parseDate,
+    formatDate: formatDate,
+    isoDate: isoDate,
+    toReportDate: toReportDate,
+    analyze: analyze,
+    buildEmail: buildEmail,
+    emailModel: emailModel,
+    otherJobNotes: otherJobNotes,
+    keyOf: keyOf
+  };
+});

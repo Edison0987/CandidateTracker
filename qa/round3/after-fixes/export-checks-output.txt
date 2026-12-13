@@ -1,0 +1,87 @@
+PASS  X-01   [PDF] Sample, both managers: valid structure (xref offsets, stream lengths, page count)
+        expected: no structural errors
+        actual:   Dana Wu: pages=2 errs=[]; Mike Torres: pages=1 errs=[]
+PASS  X-02   [PDF] Sample: every stuck and on-track candidate of the manager is in their PDF, header and "Page N of M" on every page
+        expected: all present
+        actual:   all present (Dana Wu, Mike Torres)
+PASS  X-03   [PDF] Sample: PDF numbers match the page (status date, total wait, overdue) for every stuck candidate
+        expected: every value present
+        actual:   every value present
+PASS  X-04   [PDF] Privacy: a manager's PDF names none of the other managers' candidates (except the same person's other-job note)
+        expected: no other manager's candidates
+        actual:   none found
+PASS  X-05   [PDF] Names with accents in WinAnsi (é, ë, ñ, Ö) print correctly
+        expected: José Peña, Zoë Östberg
+        actual:   Follow-up list: Mike Torres As of 12 Dec 2026 · 2 need a next step Need a next step (most overdue first) # Candidate Job Status Status date Total wait time Overdue by Next step 1 José Peña jp@x.com Plumber Offer Sent 10 Nov 2026 32 days 25 days Chase the offer decision 2 Zoë Östberg zo@x.com Plumber
+PASS  X-06   [PDF] Central-European names that WinAnsi CAN encode (Š, Ž, Œ: codes 138, 142, 140) print correctly
+        expected: "Šárka Žák" and "Œlle Test" (both in WinAnsiEncoding)
+        actual:   PDF text: ["Šárka Žák","Œlle Test"]
+INFO  X-07   [PDF] Names outside WinAnsi (Polish Ł, Chinese, emoji): what the PDF prints, and whether the picture/page says so
+        expected: Known limit (CHANGELOG §21): "?" in the PDF. Expected the user to be told when a PDF loses characters.
+        actual:   PDF prints: ["Lukasz Wójcik","??","Ana ? Kim"]
+PASS  X-08   [PDF] Brackets, backslash, ampersand, angle brackets and quotes in names and jobs survive
+        expected: all literal
+        actual:   Follow-up list: Mike Torres As of 12 Dec 2026 · 1 need a next step Need a next step (most overdue first) # Candidate Job Status Status date Total wait time Overdue by Next step 1 Pat (Patty) O'Neil \\ <b>&co p@x.com R&D <Lab> "Lead" Offer Sent 10 Nov 2026 32 d errs=[]
+PASS  X-09   [PDF] A very long unbroken name / job wraps inside its column (no text past the column edge)
+        expected: name split over lines inside the column
+        actual:   candidate-column text: "CandidateBartholomew-Maximilian-Fitzgerald-Worthington-Smythe-the-Thirdb@x.com" lines=1
+PASS  X-10   [PDF] A row taller than a page (person with many other applications) is not cut off at the page bottom
+        expected: all text above the bottom margin (y >= 36)
+        actual:   none (pages=30)
+INFO  X-10b  [PDF] Smallest number of other-job notes that pushes one row off the page
+        expected: never
+        actual:   from 36 applications by the same person under one manager
+PASS  X-11   [PDF] Manager with no candidates left (only finished ones): PDF says so, valid
+        expected: -
+        actual:   Mike Torres not in managers list (no email)
+PASS  X-12   [Picture] Exactly 40 stuck: 40 rows, no "Showing…" line
+        expected: 40 rows, no "Showing" line
+        actual:   40 rows; paras=["As of 12 Dec 2026 · 40 need a next step"]
+PASS  X-13   [Picture] 41 stuck: 40 rows, the 40 MOST overdue, plus "Showing the 40 most overdue of 41"
+        expected: 40 rows, least overdue (Cand 001) left out, "Showing" line
+        actual:   40 rows; first=Cand 041; paras=["As of 12 Dec 2026 · 41 need a next step","Showing the 40 most overdue of 41. The full list is in the attached PDF."]
+PASS  X-14   [Picture] 0 stuck, 3 on track: on-track table only, no empty stuck table
+        expected: 1 table (on track, 3 rows)
+        actual:   1 tables; subject=No follow-ups needed: 3 candidates on track (as of 12 Dec 2026)
+PASS  X-15   [Picture] 45 on track: capped at 40 with "Showing 40 of 45 on track"
+        expected: 40 rows + line
+        actual:   40 rows; ["As of 12 Dec 2026 · 0 need a next step · 45 on track","Showing 40 of 45 on track. The full list is in the attached PDF."]
+PASS  X-16   [Picture] The PDF (no cap) holds all 41 when the picture shows 40
+        expected: all 41
+        actual:   all 41
+PASS  X-20   [EML] Structure: mixed[alternative[text/plain, related[text/html, image/png]], application/pdf]; all boundaries closed
+        expected: that shape
+        actual:   multipart/mixed[multipart/alternative[text/plain, multipart/related[text/html, image/png]], application/pdf] closed=true
+PASS  X-21   [EML] Parts decode: PDF and PNG byte-identical, HTML refers to the picture by its Content-ID, text part is UTF-8 with every stuck name
+        expected: all true
+        actual:   pdfSame=true pngSame=true cid=followup-table htmlRefersCid=true plainHasNames=true
+PASS  X-22   [EML] Line endings and lengths: CRLF only, no line over 998 characters (RFC 5322)
+        expected: 0 bare LF, longest <= 998
+        actual:   bare LF=0 longest=85 size=5.4 MB
+PASS  X-23   [EML] Top-level headers present: To, Subject, X-Unsent, MIME-Version (and noting Date/From)
+        expected: To/Subject/X-Unsent/MIME-Version
+        actual:   {"to":"dana@example.com","subject":"Follow-up needed: 17 candidates (as of 12 Dec 2026)","xUnsent":"1","date":"(none)","from":"(none)"}
+FAIL  X-24   [EML] Manager name containing a double quote (nickname, e.g. Michael "Mike" Torres) keeps the PDF attachment header valid
+        expected: filename parameter = Follow-up list - Michael "Mike" Torres - 2026-12-12.pdf
+        actual:   Content-Disposition: attachment; filename="Follow-up list - Michael "Mike" Torres - 2026-12-12.pdf" → a mail reader takes filename="Follow-up list - Michael "
+FAIL  X-25   [EML] Non-ASCII manager name: attachment file name is encoded for mail headers (RFC 2231/2047), not raw 8-bit
+        expected: no raw non-ASCII in headers
+        actual:   raw UTF-8 in: Content-Type: application/pdf; name="Follow-up list - José Peña - 2026-12-12.pdf" | Content-Disposition: attachment; filename="Follow-up list - José Peña - 2026-12-12.pdf" (6255 bytes)
+PASS  X-26   [EML] Addresses with "+" and an apostrophe go into To unchanged
+        expected: o'neil+hr@example.com
+        actual:   o'neil+hr@example.com
+INFO  X-27   [EML] No address saved: the file still opens as a draft with an empty To
+        expected: "To: " empty
+        actual:   "To: \r\nSubject: Follow-up neede"
+PASS  X-30   [Email] §17 plain-text line format "Interview Requested since 11 Nov 2026, 31d, 28d overdue" on the sample
+        expected: every numbered line in that format
+        actual:   24 lines; bad=[]; e.g. 1. Kai Lopez (Office Assistant) | Interview Scheduled since 10 Nov 2026, 32d, 25d overdue | Check date; record outcome
+PASS  X-31   [Email] §17 typed-in date gets "*" and the footnote in text, model, picture doc and PDF
+        expected: star + footnote everywhere
+        actual:   body star=true pdf star=true pdf footnote=true (Lena outcome stuck)
+PASS  X-40   [Large] 12,000-row file: PDF for every manager: time, pages, structure, every stuck row (by unique email) and every on-track row present
+        expected: valid, complete
+        actual:   Dana Wu: stuck=4175 onTrack=0 pages=276 228ms size=3.4MB errs=0 missingStuck=0 onTrackRows=0 || Mike Torres: stuck=3807 onTrack=0 pages=252 145ms size=3.1MB errs=0 missingStuck=0 onTrackRows=0
+
+Build: core.js 22ff63473eb7 export.js 3b7f171f46ab  run 2026-12-12T17:31:09.777Z
+TOTAL 28 {"PASS":23,"INFO":3,"FAIL":2}

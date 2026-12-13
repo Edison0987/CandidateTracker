@@ -1,0 +1,10 @@
+{
+  "name": "stuck-candidates",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Finds stuck candidates in a weekly applicant export and drafts one follow-up email per hiring manager.",
+  "scripts": {
+    "test": "node --test tests/core.test.js tests/qa-regressions.test.js tests/export.test.js tests/qa-round3-fixes.test.js tests/attention.test.js",
+    "make-large-file": "node tests/make-large-file.js"
+  }
+}

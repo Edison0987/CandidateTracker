@@ -1,0 +1,661 @@
+# Changelog
+
+All changes to the Stuck Candidates tool, in the order they were made. These are rebuilt from the raw agent session log submitted with this work (the folder had no version control, so the session log is the record). Times are local (UTC+8).
+
+Each entry says what I asked for, what changed, and how it was checked. Where a change altered a rule, the matching row in [decisions.md](decisions.md) is linked. Screenshots are in [evidence/](evidence/).
+
+| Stage | When | Tests passing |
+|---|---|---|
+| 0. Definitions written before building | 11 Dec, 23:51 | n/a |
+| 1. Scoping with the agent | 12 Dec, 00:01–00:09 | n/a |
+| 2. First working version | 12 Dec, 00:09–00:18 | 22 |
+| 3. Navigation and settings | 12 Dec, 00:22–00:36 | 22 |
+| 4. Upload log | 12 Dec, 13:14 | 23 |
+| 5. Fix missing details window | 12 Dec, 13:35–14:06 | 25 |
+| 6. Shorter emails | 12 Dec, 14:19 | 26 |
+| 7. Rows that disagree | 12 Dec, 14:29–15:25 | 27 |
+| 8. On-track list in emails | 12 Dec, 15:33 | 28 |
+| 9. Fixes from the independent QA review | 12 Dec, 16:40–17:36 | 48 |
+| 10. Multiple applications or rows | 12 Dec, after 17:36 | 50 |
+| 11. Review or delete rows in the fix window | 12 Dec, 19:00–19:15 | 52 |
+| 12. Suggested deletions | 12 Dec, after 19:15 | 52 |
+| 13. Manager email check | 12 Dec, evening | 52 |
+| 14. Easier-to-read Multiple rows screen | 12 Dec, evening | 52 |
+| 15. Plain step names | 12 Dec, evening | 52 |
+| 16. Faster, plainer upload log | 12 Dec, evening | 52 |
+| 17. Status date in the emails | 12 Dec, evening | 53 |
+| 18. Clearer summary of changes | 12 Dec, evening | 53 |
+| 19. Score not found / retake needed | 12 Dec, evening | 54 |
+| 20. "Open in email app" did nothing | 12 Dec, evening | 54 |
+| 21. Table as a picture, plus a PDF | 12 Dec, night | 58 |
+| 22. "Send with…" Gmail / Outlook / Apple Mail | 12 Dec, night | 58 |
+| 23. Sending the emails inside the fix window | 13 Dec | 58 |
+| 24. Result boxes on the summary | 13 Dec | 64 |
+| 25. Fixes from QA round 3 (written by the QA agent) | 13 Dec, 01:24–01:27 (before §24; recorded after it) | 64 |
+| 26. Review of the QA agent's fixes | 13 Dec, late morning | 64 |
+| 27. Needs your attention step, date rule, renames, finished managers, Gmail guide | 13 Dec, late morning | 72 |
+
+---
+
+## 0. Definitions written before building
+
+- [rules.md](rules.md) (what "stuck" means) and [done.md](done.md) (what "done" means) were written before any code. They are left unchanged as that record. Everything decided later is in [decisions.md](decisions.md).
+
+## 1. Scoping with the agent
+
+I asked the agent to read the brief, my rules and the sample CSV, and to tell me its plan and questions **before writing any code**.
+
+It found, and I confirmed:
+- Three date formats, and rows with no date.
+- Every Electrician row has no hiring manager, which means one role nobody was assigned to, not random gaps.
+- One exact duplicate (Hana Lee, HVAC).
+- Two candidates (Rosa Lopez, Tara Reyes) whose later row is an *earlier* stage. My original "latest date wins" rule would have silently reset Tara from Offer Sent to New candidate.
+- Assessment scores that don't match the status.
+
+My answers became decisions 1–8 in [decisions.md](decisions.md):
+- The report date defaults to today and is shown large.
+- Rows whose status went backwards go to manual review, not "latest wins". **This changes rules.md** (decision 2).
+- Score/status mismatches are flagged.
+- The user can add managers and their email addresses.
+- A job → manager choice can be remembered for future weeks.
+
+## 2. First working version
+
+- A single `index.html` that runs from disk with no install, with all rules in [src/core.js](src/core.js) so the tests can run them directly.
+- It handles messy columns, dates, duplicates and conflicts, groups stuck candidates by manager, and makes copyable email drafts plus .txt/.csv downloads.
+- Unassigned candidates get their own section with a manager picker. Choices never change the export file.
+- A line on the page accounts for every row ("47 rows → 44 applications…").
+- Tests: sample, messy file, empty, header-only, missing column, semicolon-separated, the 7-vs-8-day boundary, and a generated 12,000-row file (about 0.2 s).
+- **Bugs caught before handing over:**
+  - `31/02/2026` was labelled "day-first" instead of invalid.
+  - A lowercase spelling of a manager's name showed as a separate person (now decision 10).
+  - Two identical rows with no email were shown twice with no warning (now decision 8).
+  - The tags said "13 stucks".
+- Evidence: `sample.png`, `assign.png`, `messy.png`, `empty.png`, `missing.png`, `large.png`.
+
+## 3. Navigation and settings
+
+Four requests I made after using the page myself:
+
+1. **Sidebar menu.** All sections are on the left, with count badges and a link to each manager's email. It follows the scroll, and on a phone it collapses to **☰ Menu**. (`sidebar.png`, `sidebar-mobile.png`)
+2. **Hide the menu.** The page remembers the choice. (`sidebar-hidden.png`)
+3. **Show/hide button in a consistent place.** The "show menu" button had appeared on the right while the menu lives on the left, which was confusing. It now sits top-left in both states, and a duplicate hide link was removed.
+4. **Settings off the main page.** Settings only opens from the menu. The report stays loaded, and changes apply straight away. (`settings.png`)
+
+## 4. Upload log
+
+**Asked for:** processing was too fast to follow, so I wanted a window explaining what happens to the file.
+
+- A step-by-step log: columns matched, dates read by format, duplicates merged, conflicts, multi-job applicants, mismatches, rules applied, emails drafted, and "every row accounted for".
+- Warnings are marked **!** in amber. A file that can't be used stops at the problem in red with a plain reason.
+- It can be skipped, reopened from the menu, or turned off.
+- **Found while building it:**
+  - The sample has **5** rows with no date, not 6 as the agent first said. decisions.md was corrected and a test now checks the count.
+  - Earlier log lines replayed their animation every time a line was added. Fixed.
+  - Styling from another window leaked into this one. Fixed.
+- Evidence: `upload-log-running.png`, `upload-log-finished.png`, `upload-log-error.png`
+
+## 5. Fix missing details window
+
+**Asked for:** let the office manager fill in missing statuses, dates, scores and hiring managers **before** any manager lists are created. ([decision 13](decisions.md))
+
+- **First version:** one candidate per screen.
+  - The agent changed my suggested order to status → date → score → manager, because a filled-in date can make a candidate newly stuck and so newly need a manager. I accepted this.
+- **My feedback:** "not user friendly, too many clicks." **Rebuilt** as one table per kind of detail, with an input on every row. Leave a row blank to skip it. Managers are grouped by job with **Set all to**.
+  - On the sample this went from about 13 screens to 3, with the same results.
+- Bad input (a date after the report date, a score over 100) turns the row red, and nothing is saved until it is fixed.
+- Typed values apply to this report only, are marked on the candidate, and can be undone. The export file is never changed.
+- **My report:** "I don't see where I can assign hiring managers."
+  - **Cause:** a saved Electrician rule from my own testing was filling them in, so that screen was skipped and the rule couldn't be seen.
+  - **Fix:** the managers screen now always appears when the file has blank managers. Rows filled by a saved rule are marked "from your saved rule" and can be changed. (`fix-manager-rule.png`)
+- **Settings menu simplified:** three Settings links became one **⚙ Settings** link.
+  - Also fixed: links to managers' emails stayed in the menu while the lists were held back, and did nothing when clicked.
+- Evidence: `fix-date.png`, `fix-status.png`, `fix-manager.png`, `fix-summary.png`, `fix-gate.png`
+
+## 6. Shorter emails
+
+**Asked for:** the emails were too long. Make them a compact table with the most overdue candidate on top.
+
+- One row per candidate: candidate, job, status, days waiting, **overdue by**, and a short next step.
+- Sorted by **days past that status's limit**, not raw days waiting. For example, 16 days against a 3-day limit ranks above 19 days against a 7-day limit. The page list and the CSV use the same order.
+- **Copy email** keeps the table when pasted. **Open in email app** can only carry plain text, so it opens a one-line-per-candidate version.
+- New tests cover the ordering, the table, and names with special characters.
+- **Not verified:** pasting into a real Gmail or Outlook window.
+- Evidence: `email-preview.png`
+
+## 7. Rows that disagree
+
+**Asked for:** let the office manager resolve the "Needs a human check" cases caused by conflicting rows, inside the fix window. ([decision 14](decisions.md), which updates decision 2)
+
+- The agent pointed out that these are **not** people applying to several jobs, which was already handled correctly. They are two rows for the **same** job that disagree.
+- A new first screen shows each conflicting candidate's rows as options, plus "Skip for now". It covers status going backwards, two statuses on the same date, and two different managers.
+- The choice applies to this report only, so it is asked again on the next upload. Nothing is ever resolved automatically.
+- The manager's email notes "2 records found; using Interview Scheduled (17 Nov 2026)". Choices can be undone, which puts the candidate back in review.
+- Evidence: `fix-conflict.png`
+
+## 8. On-track list in emails
+
+**Asked for:** emails didn't show candidates who are on track.
+
+- Each email now has a smaller **On track** table below the stuck one, sorted by least time left ("1 day left", "last day"), so managers see who is about to slip.
+- If nobody is stuck, the email says so and still lists the on-track candidates.
+- **Known limit:** on-track candidates with no hiring manager are in no email. On the sample that is 4 Electrician candidates until a manager is assigned.
+- Checked by hand against the sample (report date 1 Dec 2026).
+- Evidence: `email-preview.png` (updated), [evidence/test-output.txt](evidence/test-output.txt) (28 of 28 pass)
+
+## 9. Fixes from the independent QA review
+
+**Background:** an independent QA agent ran 82 probes against the core logic: 63 passed and 19 failed ([qa/TEST-PLAN.md](qa/TEST-PLAN.md)). I asked the development agent to check each finding **before fixing anything**. It reproduced every claim with its own inputs. It agreed with the QA severities, and noted that the unquoted-comma case was worse than reported: there was no warning at all. It also found two problems QA had missed: the fix window would list over 1,000 rows on a 12,000-row file, and Windows-1252 files lost their accents.
+
+**My decisions:** fix everything. Hired and Withdrawn count as finished by default. No cap on the fix window, because a "show more" button could be missed.
+
+What changed ([decisions 15–21](decisions.md)):
+- **Stray quote marks** (critical): a quote inside a value is now plain text. A quote that never closes is caught: the "accounted for" line now checks the file's real lines, counts any swallowed lines, and sends that row to review.
+- **People sharing an email** (critical): rows are only merged when the email, job **and name** match. People on a family email or `n/a` are kept apart and flagged.
+- **Saved picks:** a manager picked for a candidate with no email is no longer saved against a row number. Saved picks unused for 30 days are forgotten.
+- **Placeholders:** `N/A`, `TBD`, `-`, `none` and `Unassigned` are treated as blank, so there are no more "Hi N/A," emails.
+- **Day-first files:** the date style is decided for the whole file. A real UK export is read day-first, and dates that could go either way are marked. One or two day-first dates in a US file are treated as typos and flagged.
+- **Damaged rows** (e.g. an unquoted comma in `Smith, Joe`): sent to review, and the shifted "manager" is ignored, so there is no fake "Plumber" manager.
+- **Implausible dates** (e.g. `1/1/1970`) go to review instead of showing 20,788 days overdue. A year written `0026` is no longer read as 2026.
+- **Finished statuses:** Rejected, Hired and Withdrawn by default. More can be added in Settings.
+- **On-track candidates with no manager** are now listed in "No hiring manager" and in the fix window, not just counted.
+- **Headings:** "Hiring Manager Name" and "Assigned To" are recognised as the manager column. Manager names that differ only by punctuation count as one person. Look-alikes ("M. Torres", "Torres, Mike") trigger a warning.
+- **Wording:**
+  - The email says why a record is being checked (e.g. "conflicting records"), not always "missing details".
+  - "Send Assessment" no longer claims the assessment was sent.
+  - "Interview Scheduled" no longer assumes the interview has happened.
+  - A manager with nobody stuck gets the subject "No follow-ups needed". "Torres, Mike" is greeted "Hi Mike,".
+- **Windows-1252 files** (saved by Excel) are read correctly.
+- **The fix window on big files:** every row is still listed. A **Find a candidate** box and **Fill blank rows** (for dates and statuses) were added.
+
+**Caught during the fixes:** the agent's first "date style per file" rule flipped a whole file to day-first after a single typo, and counted impossible dates like `31/02` as evidence. Both were fixed before handover. A test failure also showed that the email called a missing *date* a missing *status*. Fixed.
+
+**How it was checked:**
+- 48 automated tests pass: the 28 existing tests, plus [tests/qa-regressions.test.js](tests/qa-regressions.test.js) with one test per QA finding.
+- The QA agent's own probes now pass 81 of 82 ([evidence/qa-probes-after-fixes.txt](evidence/qa-probes-after-fixes.txt)). The remaining one, CS-09, expects Hired and Withdrawn to go to review, which conflicts with my decision that they count as finished. **The probe is out of date, not the tool.**
+- In headless Chrome:
+  - the QA test files (`tests/fixtures/stray-quote.csv`, `day-first.csv`, `windows-1252.csv`, `qa-mix.csv`)
+  - Settings → finished statuses
+  - saved picks for row-number candidates staying unsaved
+  - all earlier sessions rerun
+- On the 12,000-row file, measured in real time: the page is ready in about 0.5 s, each fix-window screen opens and saves in under 1 s, and a full session takes about 4 s ([evidence/large-file-timings.txt](evidence/large-file-timings.txt)).
+- **Still not verified:** pasting into Gmail or Outlook, other browsers, a clean-machine setup, and the QA agent's own UI test plan.
+- Evidence: `qa-stray-quote.png`, `qa-fix-tools.png`, `qa-finished-statuses.png`
+
+## 10. Multiple applications or rows
+
+**Asked for:** a section where applicants with several applications or rows are dealt with in one place. I gave the agent screenshots of the people in the sample with more than one row, and it asked clarifying questions first.
+
+**My answers:**
+- Overview plus actions.
+- Emails should name the other job, its manager and its status.
+- The section lives on the report page.
+- Exact duplicates are shown, marked as merged. ([decision 22](decisions.md))
+
+What changed:
+- A new **Multiple applications or rows** section, with a menu link and count. On the sample it lists the same 7 people as my screenshot: Eli Kim, Hana Lee, Ivan Santos, Lena Lee, Pia Lee, Rosa Lopez and Tara Reyes.
+- Each person shows every application: job, status, days waiting, outcome, manager, and **what the tool did with the rows**. The options are separate application, identical rows merged, latest row used, rows disagree, or row chosen by me.
+- Where rows disagree, **Choose the right row** opens the fix window at that screen. Once chosen, the row shows the result with an **undo** link.
+- Candidates with no manager have an "assign" link to the No hiring manager section.
+- The emails now say, for example, "Also applied for Office Assistant (Dana Wu · Assessment Completed, 5 days)".
+
+**Caught during the change:** the first version quoted an unconfirmed status for an application whose rows still disagree (Rosa's Plumber rows). It now says "record being checked" in the email. On the page it shows both claimed statuses ("Interview Scheduled / New candidate") until a row is chosen.
+
+**Checked:**
+- 50 automated tests pass, including new ones for the grouping and the email note.
+- In headless Chrome: the section and its menu count, Choose the right row → pick a row → the section updates → undo, and the notes in the emails.
+- Evidence: `multi-rows.png`
+
+## 11. Review or delete rows in the fix window
+
+**Asked for:** right after "Rows that disagree" in the Fix missing details window, a step showing the Multiple applications or rows section, where I can review each applicant, spot errors and delete a row. The agent asked clarifying questions first.
+
+**My answers:**
+- A delete lasts for this report only.
+- Each row gets Keep or Delete, nothing more.
+- All applicants with multiple applications are listed, because the point is to catch possible errors with the applications.
+- Deleted rows are shown as "removed by you". ([decision 23](decisions.md))
+
+What changed:
+- A new step 2, **Multiple rows**, in the fix window. It lists each person with every line of the file: job, status, date, manager and score, plus a note such as "Exact copy of line 5", "Same job as line 48 but the rows disagree" or "Separate application for a different job".
+- Likely mistakes are tagged **possible error**. On the sample that is 5 rows across Hana Lee, Rosa Lopez and Tara Reyes, and **Only show possible errors** narrows the list to them.
+- **Delete** strikes the row through. On save, the row is left out of the lists but still counted: the line check reads "… 2 rows removed by you for this report", and the row appears as "removed by you" with an **undo** in the section and under "Details you filled in".
+- A **Review or delete rows** button on the report section opens the step directly.
+
+**Checked:**
+- 52 tests pass, including new ones for the row notes and for deleting. Deleting Tara Reyes's "New candidate" row resolves her disagreement, and deleting Hana Lee's copy changes nothing but the counts.
+- In Chrome:
+  - The step comes second.
+  - 7 people, 16 rows, 5 possible errors.
+  - Deleting lines 47 and 24 takes Tara out of "Needs a human check".
+  - Back keeps the deletes.
+  - Undo brings Tara back.
+- QA probes are unchanged at 81 of 82.
+- Evidence: `multi-rows-review-step.png`
+
+**Caught during the change:** after a delete, the line check still said "3 rows combined with another row", because it counted the deleted rows as combined. It now subtracts them, so the numbers add up.
+
+## 12. Suggested deletions
+
+**Asked for:** I had already picked Interview Scheduled (line 6) for Rosa Lopez under "Rows that disagree", but the Multiple rows step still marked both of her Plumber rows "possible error". It should tell me that the New candidate row (line 48) is the error and suggest deleting it. The agent asked clarifying questions first.
+
+**My answers:**
+- Suggest the delete, plus a "Delete all suggested" button.
+- Exact copies are suggested for deletion too.
+- The row I picked gets a "your choice" tag, not an error. ([decision 23](decisions.md))
+
+What changed:
+- The row I picked shows a green **your choice** tag: "The row you chose under 'Rows that disagree'; this one is used."
+- The row I didn't pick shows **suggested: delete**: "Likely error: you chose line 6 (Interview Scheduled) under 'Rows that disagree' instead." Exact copies, like Hana Lee's line 47, are suggested the same way.
+- Rows still on Keep get a red-tinted Delete option. **Delete all suggested (N)** sets them all to Delete in one click, and nothing is removed until Save.
+- Rows that disagree with no pick yet (Tara Reyes) stay "possible error", because the tool can't know which one is wrong.
+
+**Checked:**
+- 52 tests pass. The multiple-rows test now covers the pick → "your choice" / "suggested: delete" case.
+- In Chrome: picked line 6 → the step shows 2 suggested → **Delete all suggested** sets lines 47 and 48 to Delete and leaves Tara's rows alone → after Save, "2 rows removed by you".
+- Evidence: `multi-rows-review-step.png` (updated)
+
+**Found afterwards (by me):** the "Ready to create the lists" summary showed 7 lines reading "?: row". The Multiple rows step saved each person it had listed as a "filled in" item, but the summary only knows how to name applications. Reviewed people are no longer recorded. The summary now has a **Removed from this report** list (e.g. "Hana Lee (HVAC Technician): line 47 removed") and skips anything it can't name. Checked in Chrome on the full window: no "?" lines, 2 removed rows listed, 52 tests pass.
+
+## 13. Manager email check
+
+**Asked for:** a screen in the fix window that checks every manager in the CSV file, shows whether their email address has been captured, and lets me add it if not.
+
+What changed:
+- A new last screen, **7. Manager emails** ([decision 24](decisions.md)). It comes after Hiring managers, so managers I assign there are included.
+- Each manager row shows how many open (and stuck) candidates they have this week, a **saved** / **not saved** tag, and an email box. A saved address can be changed here too.
+- **Only show missing addresses** narrows the list. Managers without an address are listed first.
+- An address without "@" and a dot turns red and is not saved.
+- The step chip says "(1 missing)" until every manager with candidates has an address. The summary names anyone still missing; that never blocks the lists.
+
+**Checked in Chrome** (no new automated test; this is a screen, and the address storage was already in place):
+- The sample's 2 managers, Dana Wu and Mike Torres, both start as not saved.
+- "not-an-email" is refused.
+- A valid address is saved and remembered, and shows as "saved" after going Back.
+- The chip and summary still name Mike Torres.
+- 52 tests still pass.
+- Evidence: `manager-emails-step.png`
+
+**Fixed while building:** the search box on this screen said "Find a candidate"; it now says "Find a manager".
+
+## 14. Easier-to-read Multiple rows screen
+
+**Asked for:** keep the step order as it is (I weighed the agent's suggestion and an alternative of my own, and decided against both), but make the Multiple rows screen easier to read; the descriptions looked messy.
+
+What changed:
+- **A real table.** Each file line is one row, with Line, Job, Status, Status date, Manager and Score in aligned columns, instead of a run-on "· · ·" sentence.
+- **One heading row per person:** name, email, "3 rows, 2 jobs", and a tag: **looks fine**, **N to check** or **N suggested for deletion**. People with something to look at are listed first.
+- **Short notes, only when needed:** "Exact copy of line 5", "You chose this row in step 1", "Not chosen in step 1 (you chose line 6, Interview Scheduled)" and "Disagrees with line 25. Delete the wrong one, or pick in step 1". Rows for different jobs have no note.
+- **Simpler wording:** "possible error" is now **check**. The intro is a few counts plus one sentence: "Rows for different jobs are normal. Only delete a row that is a mistake."
+- **Keep / Delete** is a two-part switch. Delete turns solid red, and the row is struck through.
+- The counter says "7 people", not "7 candidates".
+
+**Checked:**
+- 52 tests pass. The row notes now carry a `kind` (copy, conflict, chosen, not-chosen, used, older, separate, removed), and the tests check those instead of the wording.
+- In Chrome, deleting, Delete all suggested, the filter, Back, undo and the summary all still work.
+- Evidence: `multi-rows-review-step.png` (updated)
+
+## 15. Plain step names
+
+**Asked for:** names that anyone can understand; "Rows that disagree" read like something only a data person would say. The agent suggested names, and I chose my own ([decision 25](decisions.md)):
+
+| # | Before | Now |
+|---|---|---|
+| 1 | Rows that disagree | Clashing details |
+| 2 | Multiple rows | Multiple applications for the same candidate (button: "Multiple applications") |
+| 3 | Status | Missing status |
+| 4 | Status dates | Missing status dates |
+| 5 | Scores | Missing scores |
+| 6 | Hiring managers | No managers assigned |
+| 7 | Manager emails | No manager email |
+
+The same words are carried through everywhere:
+- the report section heading;
+- the "Pick the correct details" button and the "clashing details" tag;
+- the notes in step 2, e.g. "Not picked under 'Clashing details' (you picked line 6, Interview Scheduled)";
+- the step 1 instructions ("listed twice for the same job with different details… pick the correct details");
+- the README.
+
+**Checked:** 52 tests pass. The screenshot shows the new names on the step buttons. Evidence: `step-names.png`
+
+## 16. Faster, plainer upload log
+
+**Asked for:** the upload log felt too long (the agent measured about 8 seconds: 18 lines at 0.45 s each). Make it 3 seconds at most, use short, plain wording, and rename **See results** to **Review Data**.
+
+What changed:
+- **3 seconds at most.** The log works to one finish time, 2.5 seconds after the file is chosen, and that includes reading the file. If the page is busy (a big file), the remaining lines speed up to catch up. A line is never shown slower than 0.3 s.
+- **Fewer, plainer lines.** On the sample there are 12 instead of 18, for example:
+  - "Opened your file: 47 candidate rows found"
+  - "Removed 1 duplicate (Hana Lee)"
+  - "2 candidates have clashing details"
+  - "12 scores do not match the status"
+  - "10 candidates have no manager"
+  - "Drafted 2 emails (nothing is sent yet)"
+  - "Done. Every row is accounted for"
+- **Lines that only described the tool's working are gone:** separators, column matching, date formats, and "work took 27 ms". Long name lists are gone too; the details are on the page.
+- **The button now reads Review Data.**
+
+**Measured in real time in Chrome**, from choosing the file to the last line:
+
+| File | Lines | Time |
+|---|---|---|
+| sample | 12 | ≈ 2.5 s |
+| messy test file | 14 | ≈ 2.5 s |
+| 12,000-row file | 10 | ≈ 2.1–2.5 s |
+
+**Caught while measuring:** the first version took 3.2 s on the 12,000-row file. Building the large page held up the timer, which was fixed by timing every line against the finish time.
+
+52 tests pass. Evidence: `upload-log.png`
+
+## 17. Status date in the emails
+
+**Asked for:** while checking the system's accuracy against the email, I wanted to see each candidate's status date in the table (from the CSV, or the date we entered), and "Waiting" renamed **Total wait time**. The agent asked clarifying questions first.
+
+**My answers** ([decision 26](decisions.md)):
+- Total wait time stays as days in the current status.
+- Typed-in dates are shown with a small mark.
+- Dates are written like "12 Nov 2026".
+- The column goes right after Status.
+
+What changed:
+- Both email tables (stuck and on track) now have a **Status date** column and a **Total wait time** column.
+- A date I typed in under "Missing status dates" shows as "20 Nov 2026*", with the footnote "* Status date added by the office; it is not in Discovered." Dates from the file have no mark, and if none were typed in there is no footnote.
+- The plain-text version (used by "Open in email app") reads, e.g., "Interview Requested since 11 Nov 2026, 31d, 28d overdue".
+
+**Checked:**
+- 53 tests pass. A new test covers the typed-in date and the footnote; the email test checks the new columns and that "Waiting" is gone.
+- QA probes are unchanged.
+- I checked the rendered email by hand: 11 Nov to 12 Dec is 31 days, and Lena Lee's typed date of 20 Nov gives 22 days.
+- Evidence: `email-status-date.png`
+
+**Follow-up (my request):** in the Multiple applications step, a row with no hiring manager said "none". It now says **No manager assigned yet**. If I have assigned a manager in the tool (or a saved rule has), it shows that name with "(assigned by you)" instead. Checked in Chrome: Eli Kim's Electrician row (line 45) showed "No manager assigned yet", then "Dana Wu (assigned by you)" after I assigned her.
+
+## 18. Clearer summary of changes
+
+**Asked for:** the "Ready to create the lists" summary was a long bullet list ("Lena Lee (HVAC Technician): status date"), hard to take in. I asked for a table that shows the changes quickly.
+
+What changed:
+- **Counts at the top:** "13 details filled in", "2 rows removed", "6 still missing", and "All manager emails saved" (or how many managers have no address).
+- **One table**, with Candidate, Job and What changed columns, grouped under each step's name. Each row shows the new value:
+  - "Status date → 25 Nov 2026"
+  - "Score → 80"
+  - "Hiring manager → Dana Wu"
+  - "Used line 6 (Interview Scheduled, 17 Nov 2026)"
+- **Rows removed** have their own red group: "Removed line 47 (Send Assessment)".
+- **Skipped items** go in an amber "Skipped: still missing" group, e.g. "Status date still missing" or "Still no hiring manager".
+- **The step buttons on this screen show "(N missing)"** for anything skipped. Before, they showed ✓, which contradicted the new count.
+
+**Checked in Chrome:**
+- A full run: picked a row, deleted 2 suggested rows, filled in a date, a score and a manager for 10 candidates, and added the emails.
+- Another run with everything skipped.
+- The counts, groups and step buttons agree (1 + 4 + 1 = 6 missing).
+- 53 tests pass.
+- Evidence: `fix-summary-table.png`
+
+## 19. Score not found / retake needed
+
+**Asked for:** in Missing scores, a way to record that the score couldn't be found, or that a retake is suggested because something went wrong with the assessment. The agent asked clarifying questions first.
+
+**My answers** ([decision 27](decisions.md)):
+- A retake makes the candidate stuck now, with the next step "Arrange a retake".
+- Score not found is judged as usual, with a note in the email.
+- Either choice can have an optional short reason.
+- These choices last for this report only.
+
+What changed:
+- Each row in Missing scores now has an **"or…"** menu next to the score box, with **Score not found** and **Retake needed**.
+  - Choosing one greys out the score box and shows a **Reason (optional)** field.
+- In the manager's email:
+  - **Retake needed:** the next step reads "Arrange a retake", with the note "Retake suggested by the office: test crashed". If the normal 2-day limit hasn't passed yet, Overdue by shows "—" instead of "0 days".
+  - **Score not found:** the note reads "Score not found in Discovered".
+- The summary and "Details you filled in" show the choice and reason, and the "Details you filled in" entry has an undo.
+- The toast says "Saved 2 score entries".
+
+**Checked:**
+- 54 tests pass. A new test covers both choices and the email text, and checks that a typed score wins over a choice.
+- In Chrome: picked Retake needed (reason "test crashed") for Rosa Lopez and Score not found for Pia Lee. Both appeared in the summary and in "Details you filled in". Rosa's row in Mike's email read "Arrange a retake" with the note.
+- Evidence: `missing-scores-retake.png`
+
+## 20. "Open in email app" did nothing
+
+**Reported by me:** clicking **Open in email app** did nothing.
+
+**Cause (found by the agent):** the button put the whole email into an email ("mailto:") link. Windows silently ignores links longer than about 2,000 characters. On the sample, Dana Wu's link was 4,000 characters and Mike Torres's 2,291, so neither opened, and no error was shown. The warning it showed for long emails also pointed to a button that doesn't exist ("Copy email text").
+
+**Fix:**
+- The button now copies the full email, with its table, the same way **Copy email** does.
+- It then opens a new message with only the address and subject filled in. The link is now about 120 characters.
+- A message says: "Email copied. In the new message, click in the body and press Ctrl+V. (If no email app opens, paste it into Gmail or Outlook on the web.)" Longer messages now stay on screen longer.
+- The button is renamed from "Open in email app (plain text)" to **Open in email app**, because the pasted email keeps its table.
+
+**Checked:** in headless Chrome, with no JavaScript errors; the new link lengths were measured. **Not checked:** your own email app opening, which needs a real click on your computer.
+
+## 21. Table as a picture, plus a PDF
+
+**Asked for:** instead of text, send the table as a picture, so it is seamless and easy for the user. The agent asked clarifying questions first.
+
+**My answers** ([decision 28](decisions.md)):
+- The email app varies.
+- The goal is both fewer steps and the same look everywhere.
+- Picture and PDF.
+- I want one click that gives a composed message with the picture and the PDF.
+- The picture replaces the text table.
+- The PDF holds the same content as the email.
+- Keep a "Copy as text" fallback.
+
+The agent explained that a page running from disk can't attach files in Gmail or web Outlook, which needs a server signed in to the account. I chose a ready email file plus a web fallback.
+
+What changed (new file `src/export.js`, no libraries):
+- **Open ready email** downloads a draft email file. Opened in Outlook desktop, it is a new message with To, Subject, the greeting, the table picture in the body and the PDF attached.
+- **Copy email** is for Gmail and web email: it copies the greeting, the picture and the sign-off. **Download PDF** gives the attachment.
+- **Copy as text** keeps the old text-table email. "Open in email app" and "Download .txt" are gone; the new buttons replace them.
+- The **picture** is drawn in the browser. It shows up to the 40 most overdue candidates, and says when there are more.
+- The **PDF** is landscape and lists every candidate. Its header repeats on each page, and each page has a "Page N of M" number. The 12,000-row file gives a 276-page PDF in about 0.1 s.
+- The email preview on each card now shows the picture version.
+
+**Checked:**
+- 58 tests pass. Four new ones (`tests/export.test.js`) cover:
+  - PDF structure: every internal reference is correct, every name is present, the header repeats on each page;
+  - accents and brackets;
+  - the 40-row limit on the picture;
+  - the email file: To, Subject, X-Unsent, the picture linked in the body, and the attached PDF decoding back to the same bytes.
+- In Chrome:
+  - the buttons produced the PDF (16 KB) and the email file, with no errors;
+  - the PDF opens in Chrome's viewer;
+  - the picture renders, with the encoding checked.
+- Evidence: `email-image-version.png`, `followup-pdf.png`, `followup-list-dana-wu.pdf`
+
+**Not checked here:**
+- opening the email file in Outlook, Thunderbird or Apple Mail;
+- pasting the picture version into Gmail.
+
+**Caught during the change:** the picture first came out at about 780 KB for 17 rows. At 1.5x resolution it is about 530 KB and still sharp.
+
+## 22. "Send with…" Gmail / Outlook / Apple Mail
+
+**Asked for:** "Open ready email" worked for me, but I didn't like that it downloads a file I then have to open. I want one click, and the user picks Gmail, Outlook or Apple Mail. The agent first set out what a page run from disk can and can't do in each app, then asked clarifying questions.
+
+**My answers** ([decision 29](decisions.md)):
+- One paste is fine for web email.
+- The menu shows all four apps.
+- Remember the choice, with a "change" link.
+- Show a one-time tip for opening downloads automatically.
+
+What changed:
+- The main button is **Send email…**. It opens a menu: **Gmail**, **Outlook on the web**, **Outlook (desktop app)**, **Apple Mail**, with "Remember my choice" ticked.
+- Once a choice is remembered, the button reads **Send with Gmail** (and so on) and goes straight there. **change** brings the menu back.
+- **Gmail / Outlook on the web:** opens the compose window with To and Subject filled in, copies the email (greeting and table picture) for one Ctrl+V, and downloads the PDF to drag in.
+- **Outlook desktop / Apple Mail:** downloads the ready email (picture in the body, PDF attached). The first time, a tip explains Chrome's "Always open files of this type", so the message opens straight away after that.
+
+**Checked in Chrome** (the new tab and downloads were captured, not really opened):
+- The first click opens the menu.
+- Gmail opens the compose link with `to=dana@example.com` and the subject, and the PDF is downloaded.
+- After that, the button says "Send with Gmail" and skips the menu.
+- "change" opens the menu.
+- Outlook desktop downloads the email file and shows the tip once.
+- Outlook on the web with "Remember" unticked leaves the remembered choice alone.
+- No errors; 58 tests pass.
+- Evidence: `send-with-menu.png`
+
+**Not checked here:**
+- that Gmail and Outlook really open signed in to the right account;
+- that the pasted picture survives in each app.
+
+## 23. Sending the emails inside the fix window
+
+**Asked for:** add the email sending to the Fix missing details window, so the user is guided from start to finish. The agent asked clarifying questions first.
+
+**My answers** ([decision 30](decisions.md)):
+- It comes after the summary.
+- One manager at a time.
+- Clicking Send marks the email as sent automatically, with undo.
+- Managers with nobody stuck still get an email (their on-track list).
+
+What changed:
+- A new last step, **8. Send emails**. The summary's button is now **Next: send the emails →**. It creates the lists on the page and opens the first manager. "Skip everything left" also leads here.
+- Each screen shows the manager, To, the subject, a preview of the picture email and the **Send with…** button (the same menu as on the page).
+- After Send, the screen shows **Sent ✓** (app and time) with **undo**, plus a one-line reminder of what to do in the email app.
+- **Next manager →** and **← Back** move between managers. A row of names at the top jumps to anyone; sent names turn green.
+- No saved address: **Add it in step 7** goes back to that screen. Saving there returns through the summary to the same manager.
+- **All done** screen: a table of who was sent and who wasn't, with **Open** to go back to any of them. **Close** shows "N of M emails sent".
+- On the page: **Send them one by one** above the emails opens the step at the first unsent manager. Each email card shows "Sent ✓ … undo", and the menu ticks sent managers.
+- Messages now appear on top of the open window, not hidden behind it.
+
+**Checked in Chrome** (the new tab and downloads were captured, not really opened):
+- Skip-all leads to manager 1 of 2, and the lists appear on the page.
+- Send with Gmail marks Dana sent: the chip reads "8. Send emails (1 of 2 sent)" and the name chip gets a ✓.
+- Next, Back, and undo work.
+- The All done table shows 1 of 2 sent; Open jumps back to that manager.
+- Back from manager 1 returns to the summary, and Next returns to sending.
+- Close leads to the toast "1 of 2 emails sent…". The card and the menu show the mark, and undo on the card clears it.
+- "Add it in step 7": saving an address returns to the same manager with the address filled in.
+- No errors; 58 tests pass.
+- Evidence: `send-emails-step.png`
+
+## 24. Result boxes on the summary
+
+**Asked for:** show the page's summary boxes (the "dashboard") on the fix window's summary.
+
+What changed:
+- The summary now opens with **This week's results, with your changes**: the same seven boxes as the top of the page and the line-count check. They are recalculated with everything filled in or removed so far, so they show what the lists will contain.
+- Below that, under **What you changed**, are the pills and the table of changes, as before. The table is a little shorter so the boxes and the button fit on screen.
+- Fixed in passing: after **Skip everything left**, the summary said "Nothing needed changing" even though details were still missing. It now says how many are still missing and where those candidates go.
+
+**Checked in Chrome:**
+- With 13 details filled in and 2 rows removed, the boxes show 35 stuck, 5 to check and 0 with no hiring manager, matching the page behind.
+- With skip-all, the boxes and the new message appear.
+- No errors; 64 tests pass (58 plus 6 added in a separate session for the QA round 3 fixes).
+- Evidence: `fix-summary-dashboard.png`
+
+## 25. Fixes from QA round 3 (written by the QA agent)
+
+> **Who wrote this code:** the independent **QA agent**, not the development agent. **It has not yet been reviewed by the development agent or by an independent reviewer.** These changes were made at 01:24–01:27, a few minutes *before* §24. They are recorded here because §24 was written up first.
+
+**Asked for:** QA round 3 ([qa/round3/ROUND3-REPORT.md](qa/round3/ROUND3-REPORT.md)) found that three High problems from round 2 were still there, plus two new Medium ones. I asked the QA agent to fix those five: "go ahead and fix N1 N2 N3 R3-1 R3-2".
+
+**Choices QA made that I still need to confirm:**
+- **R3-1:** managers whose candidates are all finished get no email, rather than keeping the email and changing step 7's wording. ([decision 34](decisions.md))
+- **R3-2:** letters the PDF can't print lose their accent rather than becoming "?". ([decision 35](decisions.md))
+- The detection limits in N1 (four conditions) and N2 (80% of rows, at least 2) are also QA's. ([decisions 31–32](decisions.md))
+
+What changed:
+- **N1, line breaks inside quoted values** ([decision 31](decisions.md)). A Notes cell typed over two lines is now a normal row. Before, that candidate went to "Needs a human check" and their manager was ignored.
+  - It is still treated as a stray quote if the quote never closes, the row has too many values, a name, status or status date contains a line break, or a line inside the value looks like a whole row.
+  - The line check counts these as "wrapped" lines, for example "1 extra line inside quoted values, such as a note typed over two lines (read as part of their row)".
+- **N2, an extra empty value at the end of every row** ([decision 32](decisions.md)). Before, such a file sent every candidate to review, so no emails were drafted.
+  - When nearly every row ends with the same empty extra value(s) the headings don't have, they are ignored, and the page notes: "Every row ends with an extra empty value that the column headings don't have (a common export quirk); ignored."
+  - A row with even more values (an unquoted comma in a name) still goes to review.
+- **N3, the upload log's last line** ([decision 33](decisions.md)). Before, it always ended "Done. Every row is accounted for". Now:
+  - red "Done, but the line count does not add up" if the line check fails;
+  - amber "Done, but N lines were run together by a stray quote mark" if lines were swallowed;
+  - "Done. Every row is accounted for" only when that's true.
+- **R3-1, managers with only finished candidates** ([decision 34](decisions.md)). They no longer appear in "Emails to send" or step 8 with an empty "No follow-ups needed" email. This now matches step 7, which says "only finished candidates (no email this week)". Managers with on-track or to-check candidates still get an email.
+- **R3-2, names in the PDF** ([decision 35](decisions.md)).
+  - Š, Ž, Œ, š, ž, œ and Ÿ now print exactly. Before, they printed "?".
+  - Other accented letters lose the accent (Łukasz → Lukasz, ő → o, ș → s). Chinese and emoji still print "?".
+  - When letters were changed, the PDF shows an amber line saying so, and the page's Download PDF, Send with… and ready-email messages name up to 3 affected names.
+  - The picture in the email always showed names correctly and is unchanged.
+
+**Checked:**
+- **Tests:** 64 pass. `npm test` now runs 4 files, including the new [tests/qa-round3-fixes.test.js](tests/qa-round3-fixes.test.js). It has 6 tests: one per fix except N3, plus guards that real stray quotes and unquoted commas are still caught. QA reports that the only change to an existing test is one expected count (`wrappedLines: 0`) in `tests/core.test.js`.
+- **N3 has no automated test.** QA checked it in the browser (check A-N3).
+- **QA's browser checks:** N1, N2, N3 and R3-1 pass ([qa/round3/after-fixes/](qa/round3/after-fixes/)). A 2,000-run count check found no violations.
+- **Re-run after §24 changed the page:** QA re-ran everything on the current build. All five fixes still work, and no earlier result changed ([qa/round3/after-dashboard/SUMMARY.md](qa/round3/after-dashboard/SUMMARY.md)).
+- **Checked again by the documentation agent** (13 Dec, about 10:00), by running the code on small test files:
+  - N1, N2 and R3-1 behave as described above, and the guards still catch a line break in a name, an unclosed quote and an unquoted comma.
+  - The PDF output matched R3-2 for Š, Ž, Œ, Ÿ, Ł, ő, ș, Chinese and an emoji.
+  - N3 was checked by reading the code.
+- **Still not done:** a review of this code by the development agent or an independent reviewer.
+- **Still open from QA round 3:** R3-3 to R3-11, all Low, and the round 2 items N4 to N13. See the QA report.
+
+## 26. Review of the QA agent's fixes (§25)
+
+**Asked for:** review the five fixes the QA agent wrote into the code (N1, N2, N3, R3-1, R3-2) before submission.
+
+**How:** I read every edit the QA agent made, taken from its session log (13 Dec, 01:24–01:27), and the code as it stands now. Then I re-ran all of QA's checks: the probes, the round 2 probes, the attack script and the acceptance runner.
+
+**Verdict: all five are sound.** No changes to their logic.
+- **N1 (line breaks inside quoted values):** the four conditions are reasonable, and each errs towards "stray quote", so a doubtful row goes to review rather than being trusted. A note line holding many commas is read as a swallowed row; that is a safe mistake.
+- **N2 (extra empty value at the end of rows):** the extra value is dropped only when most rows share it and it is empty. A row with an unquoted comma is still caught. One small wording point: the note says "Every row ends…" even when only most rows do. This is cosmetic and left as is.
+- **N3 (upload log's last line):** correct. Its message pointed to "Needs a human check", which is renamed now (§27).
+- **R3-1 (managers with only finished candidates):** correct. You then asked for these managers to stay visible, so I changed how they are shown (§27, decision 34).
+- **R3-2 (letters in the PDF):** correct, including emoji (one "?" each) and the note naming affected names. Letter widths for accented letters are estimated, so a long accented name can sit slightly wider than measured. Low impact.
+
+Decisions 31–35 now say "reviewed by the development agent". You confirmed 35.
+
+## 27. "Needs your attention" step, date rule, renames, finished managers, Gmail guide
+
+**Asked for (your answers, 13 Dec):**
+- Show managers with only finished candidates.
+- Decision 35 is fine.
+- A reason for 18b; skip 18c.
+- Drop the Assessment Completed wording for now.
+- Put "Needs a human check" in the fix window with a next step.
+- Let the window fix future and old dates, but not unknown statuses.
+- Rename the sidebar items.
+- N7: the current behaviour is correct.
+- N11: the office manager sees the check-the-date cases.
+- N4/N5: do the suggested fix.
+- Give Gmail an on-screen guide.
+
+The agent asked clarifying questions in two rounds first.
+
+What changed:
+- **Date rule (decision 36, QA N4/N5/N11):**
+  - The majority decides whether slash dates are day-first; dates with a time count.
+  - A UK file with one US-style typo now works (N5), and UK dates with times are read correctly (N4).
+  - When a file has dates written both ways, the odd ones out and every date that could be read either way are not guessed. They go to "Needs your attention" with the possible readings, and stay out of the managers' emails until you pick one. The manager's email says "date being confirmed".
+- **Step 8, "Needs your attention" (decision 37):** everyone still unjudged that steps 1–7 don't cover, with what's wrong and a next step for you.
+  - Future and old dates get a date box. Old ones also get "Date is correct", after which they're judged normally.
+  - Either-way dates get one-click readings, plus "Use the file's usual reading for all".
+  - Unknown statuses and damaged rows get a next step only.
+  - The report page's section shows the same next step.
+  - Damaged rows are no longer offered in steps 3 and 4, where typing a value couldn't help.
+  - Send emails is now step 9.
+- **Renames (decision 38):** "Needs a human check" → **Needs your attention**; "No hiring manager" → **No managers assigned**. This covers the menu, the headings, the summary boxes and the notes.
+- **Managers with only finished candidates (decision 34):**
+  - Still no email, but a grey "no email needed" card lists their candidates under "Emails to send", and they're in the menu, marked "–".
+  - In the Send emails step they appear in the row of names, marked "–", with their list and no Send button. The "All done" table says "No email needed".
+- **Gmail / Outlook on the web guide (decision 39):**
+  - The compose window opens on the left of the screen, and the four steps show on the right with small pictures.
+  - The PDF is now attached with the paperclip from Downloads (its name is shown), so everything happens in the Gmail window.
+  - "Copy the email again", "Show Gmail again" and "Don't show these steps again" are included.
+- **Recorded:** decision 40 (N7 stays as it is) and the dropped Assessment Completed wording. The 18b reason is in [docs/DECISION-LOG.md](docs/DECISION-LOG.md), with 18c marked skipped.
+
+**Checked:**
+- **Tests:** 72 pass. The new [tests/attention.test.js](tests/attention.test.js) has 8 tests: N4, N5, tie and typo rules, N11 kept out of the email, picking a date, "date is correct", finished-only managers, and the renamed notes.
+- **QA's scripts:**
+  - attack script: 34 of 42 pass, up from 32. D-01 and D-02 (N5, N4) now pass. D-04 still fails, as before: a US file with mostly first-week dates plus 3 UK dates flips to day-first.
+  - acceptance runner: 40 of 45 pass, up from 39 (E-06 now passes).
+  - probes: 81 of 82 (CS-09 is outdated by decision 19). Round 2 probes: 82 of 82.
+  - No test that passed before fails now.
+- **Chrome,** with the new test file [tests/fixtures/attention.csv](tests/fixtures/attention.csv):
+  - Step 8 lists 6 candidates.
+  - Picking readings, typing a date and "usual reading for all" fill the right boxes.
+  - Saving moves them into the lists, and a picked date over a year old is reported "still to check".
+  - Lisa Park shows as "no email needed" in step 9, on the page and in the menu.
+  - Send with Gmail opens a left-hand window named "stuckCompose" and shows the guide.
+  - No errors.
+- **Evidence:** `needs-attention-step.png`, `gmail-guide.png`, `finished-manager-card.png`
+
+**Not checked:** how the left-hand Gmail window and the guide line up on a real screen. Headless Chrome reports a small screen; please try it once.

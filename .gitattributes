@@ -1,0 +1,2 @@
+# Store every file byte for byte (test fixtures with CRLF/LF line endings, PDFs, logs).
+* -text

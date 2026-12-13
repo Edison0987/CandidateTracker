@@ -1,0 +1,3 @@
+N11 STILL PRESENT: the manager's email contains:
+     Note: Check the date: read month-first as 5 Nov 2026, but this file also has day-first dates, so it could be the other way round
+convention=mdy-suspect

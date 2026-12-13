@@ -1,0 +1,137 @@
+Chrome Chrome/158.0.8127.108  page file:///C:/Users/My PC/CandidateTracker/index.html
+
+=== A: Upload log: 3-second finish, wording, N3
+PASS A-sample Upload log finishes within 3 s: sample
+      expected: ≤ 3000 ms from choosing the file to the last line (owner, §16)
+      actual:   2514 / 2510 / 2502 ms over 3 runs; 12 lines; last line "✓Done. Every row is accounted for"
+PASS A-messy Upload log finishes within 3 s: messy
+      expected: ≤ 3000 ms from choosing the file to the last line (owner, §16)
+      actual:   2505 / 2504 / 2506 ms over 3 runs; 14 lines; last line "✓Done. Every row is accounted for"
+PASS A-large-12000 Upload log finishes within 3 s: large-12000
+      expected: ≤ 3000 ms from choosing the file to the last line (owner, §16)
+      actual:   2504 / 2510 / 2515 ms over 3 runs; 10 lines; last line "✓Done. Every row is accounted for"
+PASS A-sample, CPU 4x slower Upload log finishes within 3 s: sample, CPU 4x slower
+      expected: ≤ 3000 ms from choosing the file to the last line (owner, §16)
+      actual:   2518 / 2515 / 2514 ms over 3 runs; 12 lines; last line "✓Done. Every row is accounted for"
+FAIL A-large-12000, CPU 4x slower Upload log finishes within 3 s: large-12000, CPU 4x slower
+      expected: ≤ 3000 ms from choosing the file to the last line (owner, §16)
+      actual:   4190 / 4000 / 4011 ms over 3 runs; 10 lines; last line "✓Done. Every row is accounted for"
+FAIL A-N3 N3: stray-quote.csv: the log's last line does not claim every row is accounted for
+      expected: last line warns (or omits the all-clear) when lines were swallowed
+      actual:   log: ["ok: ✓Opened your file: 4 candidate rows found","warn: !Some rows are jumbled together (a stray quote mark)They need a check.","warn: !Some rows look damagedThey need a check.","warn: !1 candidate has no date or a date that can't be read","info: •Counting days up to Sat 12 Dec 2026","warn: !The newest date in the file is 22 days oldIf this is an old export, change the report date.","warn: !1 candidate has a missing or unknown status","ok: ✓3 stuck · 1 to check · 0 on track · 0 finished","warn: !1 candidate has no manager","ok: ✓Drafted 1 email (nothing is sent yet)No email address yet for Mike Torres.","ok: ✓Done. Every row is accounted for"] | page line check: "Every line of the file is accounted for: 6 lines → 4 candidate rows → 4 applications (2 lines swallowed into other rows by a stray quote mark (those rows need a check)). 3 stuck + 1 to check + 0 on track + 0 finished = 4."
+
+=== M: N1 and N2 on this build
+FAIL M-N1 N1: quoted line break in a Notes value is a normal row
+      expected: A B stuck under Mike Torres; no "swallowed" warning
+      actual:   stats: 2candidate rows read2applications1stuck1need a human check1no hiring manager0on track0finished (rejected, hired…) | review table: CandidateJobManagerStatusStatus dateWhat to checkA Bline 2Plumber—Offer Sent2026-11-10Lines 2 to 3 of the file were read as one row because of a quote mark ("), so candidates on those lines may be hid | notes: Columns ignored because the tool does not use them: Notes.Warning: 1 line of the file were swallowed into other rows by a stray quote mark ("). Those rows are listed under "Needs a human check"; fix t
+FAIL M-N2 N2: trailing comma on every row (header without) is read normally
+      expected: A B stuck; C D stuck; nothing in review
+      actual:   stats: 2candidate rows read2applications0stuck2need a human check2no hiring manager0on track0finished (rejected, hired…)
+
+=== B: Sample: owner sequence through all 8 steps, then send
+PASS B-01 Fix window opens on step 1 "Clashing details"
+      expected: open, "Clashing details"
+      actual:   true "Clashing details" rows=2; chips=["1. Clashing details (2)","2. Multiple applications (7 to review)","3. Missing status ✓","4. Missing status dates (5)","5. Missing scores (2)","6. No managers assigned (10)","7. No manager email (2 missing)","8. Send emails"]
+PASS B-02 Step 2 after picking line 6: line 6 "your choice", line 48 and the exact copy "suggested: delete", Tara's rows "check"
+      expected: as described in §12
+      actual:   picked=true; title="Multiple applications for the same candidate"; stats=["7 people with more than one row","16 rows","2 suggested for deletion","2 to check"]; tags=["5:Used (line 47 is a copy)","47:suggested: delete Exact copy of line 5","6:your choice You picked this one under \"Clashing details\"","48:suggested: delete Not picked under \"Clashing details\" (you p","24:check Clashes with line 25. Delete the wrong one, or pick th","25:check Clashes with line 24. Delete the wrong one, or pick th"]
+PASS B-03 Delete all suggested marks only the suggested rows; Save removes them
+      expected: 2 rows set to Delete; toast "2 rows removed from this report"
+      actual:   marked lines ["47","48"]; toasts "2 suggested rows set to Delete. Click Save to apply" / "2 rows removed from this report"
+PASS B-04 Step 7 refuses "not-an-email" and saves nothing
+      expected: stays, red row, nothing stored
+      actual:   title="No manager email" error="1 row needs fixing (marked in red), or clear them to skip." row="Not an email address" stored=[{"name":"Dana Wu","email":""},{"name":"Mike Torres","email":""}]
+PASS B-05 Summary: no "?: row" lines, counts and step chips agree, removed rows listed
+      expected: "N still missing" = sum of "(N missing)" chips (steps 1-6); removed lines 47/48 listed
+      actual:   screens: Missing status dates (5) → Missing scores (2) →   score choices: {"rows":2,"out":["Rosa L→retake","Pia L→notfound"],"disabled":true} → No managers assigned (10) →   assigned Dana Wu to 10 → No manager email (2) | stats=["14 details filled in","2 rows removed","5 still missing","All manager emails saved"] | chips=["1. Clashing details (1 missing)","2. Multiple applications ✓","3. Missing status ✓","4. Missing status dates (4 missing)","5. Missing scores ✓","6. No managers assigned ✓","7. No manager email ✓","8. Send emails"] | rows=["1. Clashing details (1)","Rosa LopezPlumberUsed line 6 (Interview Scheduled, 17 Nov 2026)","2. Multiple applications: rows removed (2)","Hana LeeHVAC TechnicianRemoved line 47 (Send Assessment)","Rosa LopezPlumberRemoved line 48 (New candidate)","4. Missing status dates (1)","Lena LeeHVAC TechnicianStatus date → 20 Nov 2026","5. Missing scores (2)","Rosa LopezHVAC TechnicianRetake needed (\"test crashed\")","Pia LeeElectricianScore not found","6. No managers assigned (10)","Rosa SmithElectricianHiring manager → Dana Wu","Hana SmithElectricianHiring manager → Dana Wu","Eli GarciaElectricianHiring manager → Dana Wu","Lena LeeElectricianHiring manager → Dana Wu","Ben KimElectricianHiring manager → Dana Wu","Pia LopezElectricianHiring manager → Dana Wu","Hana NguyenElectricianHiring manager → Dana Wu","Pia LeeElectricianHiring manager → Dana Wu","Ana SmithElectricianHiring manager → Dana Wu","Eli KimElectricianHiring manager → Dana Wu","Skipped: still missing (5)","Tara ReyesHVAC TechnicianClashing details not resolved","Carla NguyenHVAC TechnicianStatus date still missing","Pia LeeCustomer Service RepStatus date still missing","Eli KimElectricianStatus date still missing","Quinn SantosOffice AssistantStatus date still missing"]
+PASS B-06 Next: send the emails → manager 1 of 2 with To, subject and the picture preview
+      expected: "Send the emails: 1 of 2", To dana@example.com, picture
+      actual:   title="Send the emails: 1 of 2" head="Dana Wu 26 stuck 3 to checkTo: dana@example.comSubject: Follow-up needed: 26 candidates (as of 12 Dec 2026)" img={"src":"data:image/png;base64,","w":1500,"h":2814,"alt":"Follow-up list for Dana Wu: 26 need a next step, most overdue Kai Lopez (25 days)"}
+PASS B-07 First Send opens the menu; Outlook desktop downloads the .eml, shows the one-time tip, marks Sent ✓
+      expected: menu, .eml, tip, Sent ✓, chip "1 of 2 sent"
+      actual:   menu=true eml=Follow-up email - Dana Wu - 2026-12-12.eml tip=true "One-time tip: open it with one click Your email for Outlook (desktop app) has been downloaded. Open it from the download button at the top right of Chrome (or y" mark="Sent ✓ Outlook, 1:16 AM undo" chip="8. Send emails (1 of 2 sent)"
+PASS B-08 Undo clears the mark; the button now reads "Send with Outlook" and goes straight there; no second tip
+      expected: Not sent yet → "Send with Outlook" → .eml, no tip, toast
+      actual:   after undo "Send with OutlookchangeNot sent yet" label="Send with Outlook" eml=true tip=false toast="Email ready: it opens in Outlook (desktop app) with the table and the PDF attached. If it does not open by itself, click the download."
+PASS B-09 Manager 2, change → Gmail: PDF downloads, compose tab opens with to= and su=, the picture email is on the clipboard
+      expected: PDF; tab URL with encoded address and subject; clipboard HTML has greeting + data: PNG
+      actual:   title="Send the emails: 2 of 2" pdf=Follow-up list - Mike Torres - 2026-12-12.pdf tab=https://mail.google.com/mail/?view=cm&fs=1&to=o%27neil%2Bmike%40example.com&su=Follow-up%20needed%3A%209%20candidates%20(as%20of%2012%20Dec%202026) clipboard=<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1d2430;"><p style="margin:0 0 10px;">Hi Mike,</p><p style="margin:0 0 12px;">9 candidat (495435 chars) toast="Gmail is opening with the address and subject filled in. Click in the message and press Ctrl+V to paste the email, then drag in the PDF from your downloads."
+PASS B-10 "All done" table, Close toast, Sent ✓ on the email cards
+      expected: All done, 2 of 2, cards marked
+      actual:   title="All done" text="2 of 2 emails sentManagerToStuckEmailDana Wudana@example.com26Sent ✓ Outlook, 1:16 AMMike Torreso'neil+mike@example.com9Sent ✓ Gmail, 1:16 AMThe lists stay on t" toast="2 of 2 emails sent. The lists stay below under "Emails to send"." cards=["Dana Wu: Sent","Mike Torres: Sent"]
+
+=== D: Back from step 8 into step 6, reassign a manager, forward again
+PASS D-01 After reassigning in step 6: lists and previews update; sent marks kept although the list changed
+      expected: Mike's count goes up; preview rebuilt; (sent mark: noted)
+      actual:   back to "No managers assigned", reassigned Rosa Smithrosa.smith@example.com · line ; cards before ["Dana Wu 26 stuck 3 to check","Mike Torres 9 stuck 2 to check"] after ["Dana Wu 25 stuck 3 to check","Mike Torres 10 stuck 2 to check"]; chips ["Dana Wu ✓","Mike Torres ✓"]; Mike preview alt "Follow-up list for Mike Torres: 10 need a next step, most overdue Kai Brown (28 days)"; Mike actions "Send with GmailchangeSent ✓ Gmail, 1:16 AM undo"
+
+=== E: Sent marks reset on a new upload and on reload
+PASS E-01 Sent marks: gone after a new upload and after reload (choice of app is remembered)
+      expected: 2 → 0 → 0
+      actual:   before=2 after new upload=0 (button "Send with Gmail") after reload={"marks":0,"sendWith":"gmail","tip":"1"}
+INFO E-02 Settings → Reset and the remembered email app / one-time tip
+      expected: documented either way
+      actual:   after Reset: {"sendWith":"gmail","tip":"1"} (Reset restores thresholds and finished statuses only; the app choice is changed with "change"; the tip can never be shown again)
+PASS E-03 Corrupted remembered-app value is ignored safely
+      expected: "Send email…", no JS error
+      actual:   label="Send email…" errors=[]
+
+=== C: "Add it in step 7" returns to the same manager with the address
+PASS C-01 Add it in step 7 → save → summary → Next returns to Mike Torres with his address
+      expected: step 7, then the same manager (2 of 2) with To filled
+      actual:   from "Mike Torres 7 stuck 4 to check" (add link true) → "No manager email" → "Ready to create the lists" → "Send the emails: 2 of 2" head="Mike Torres 7 stuck 4 to checkTo: mike@example.comSubject: Follow-up needed: 7 candidates (as of 12 Dec 2026)"
+
+=== F: Manager whose candidates are all finished
+FAIL F-01 A manager with only finished candidates: step 7 says "no email this week" — is an email still offered in step 8?
+      expected: consistent: either no email for him, or step 7 does not say "no email this week"
+      actual:   send chips=["Dana Wu","Mike Torres"]; Mike screen: "Dana WuMike TorresMike Torres 0 stuckTo: No email address saved Add it in step 7Subject: No follow-ups needed (as of 12 Dec 2026)Nobody is stuck for Mike Torres. The email still goes out so they know their candidates are on track.Send email…Not sent yetHi Mike"; step 7 rows: ["Dana Wu1 open candidate (1 stuck) not saved","Mike Torresonly finished candidates (no email this week) not saved"]
+
+=== G: Delete every row of the file
+FAIL G-01 Deleting every row: the message says "Undo some of the removed rows" — can the user?
+      expected: an undo is reachable (page or fix window)
+      actual:   deleted 4 rows; fix window after save: open=true "Ready to create the lists"; page: "Every candidate row has been removed. Undo some of the removed rows to see the lists."; visible undo buttons=0; Fix missing details reopens=false
+
+=== H: "?: row" checks (the previous version showed "?: row")
+PASS H-b Pick Rosa's line 6, then delete both her Plumber rows: summary has no "?" lines and lists both removals
+      expected: no "?"; "Removed line 6", "Removed line 48"
+      actual:   stats=["0 details filled in","2 rows removed","18 still missing","2 managers without an email address"] text="0 details filled in2 rows removed18 still missing2 managers without an email addressCandidateJobWhat changed2. Multiple applications: rows removed (2)Rosa LopezPlumberRemoved line 6 (Interview Scheduled)Rosa LopezPlumberRemoved line 48 (New candidate)Skipped: still missing (18)Tara ReyesHVAC TechnicianClashing details not resolvedLena LeeHVAC TechnicianStatus date still missingCarla NguyenHVAC Tec"
+PASS H-c Delete line 47, Save, Back (47 still struck), keep 47 / delete 48: summary lists only line 48
+      expected: Back shows 47 deleted; summary: only 48
+      actual:   on Back: ["47"]; summary "0 details filled in1 row removed18 still missing2 managers without an email addressCandidateJobWhat changed2. Multiple applications: rows removed (1)Rosa LopezPlumberRemoved line 48 (New candidate)Skipped: still missing (18)Tara ReyesHVAC TechnicianClashing details not resolvedLena LeeHVAC Technicia"
+PASS H-d Deletes only (everything else skipped): no "?" lines; "0 details filled in"; removed rows listed
+      expected: no "?"
+      actual:   stats=["0 details filled in","1 row removed","19 still missing","2 managers without an email address"] chips=["1. Clashing details (2 missing)","2. Multiple applications ✓","3. Missing status ✓","4. Missing status dates (5 missing)","5. Missing scores (2 missing)","6. No managers assigned (10 missing)","7. No manager email (2 missing)","8. Send emails"] text="0 details filled in1 row removed19 still missing2 managers without an email addressCandidateJobWhat changed2. Multiple applications: rows removed (1)Hana LeeHVAC TechnicianRemoved line 47 (Send Assessment)Skipped: still missing (19)Rosa LopezPlumberClashing details not resolvedTara ReyesHVAC Technic"
+
+=== I: Step chips "(N missing)" against "N still missing" on messy and qa-mix
+PASS I-messy.csv messy.csv: summary "still missing" equals the step chips
+      expected: equal
+      actual:   screens Clashing details (1) → Multiple applications for the same candidate (3) → Missing status (1) → Missing status dates (3) → No managers assigned (3) → No manager email (2) | stats ["0 details filled in","8 still missing","2 managers without an email address"] | chips ["1. Clashing details (1 missing)","2. Multiple applications ✓","3. Missing status (1 missing)","4. Missing status dates (3 missing)","5. Missing scores ✓","6. No managers assigned (3 missing)","7. No manager email (2 missing)","8. Send emails"] | sidebar count "8"
+PASS I-qa-mix.csv qa-mix.csv: summary "still missing" equals the step chips
+      expected: equal
+      actual:   screens Missing status dates (1) → No managers assigned (3) → No manager email (1) | stats ["0 details filled in","4 still missing","1 manager without an email address"] | chips ["1. Clashing details ✓","2. Multiple applications ✓","3. Missing status ✓","4. Missing status dates (1 missing)","5. Missing scores ✓","6. No managers assigned (3 missing)","7. No manager email (1 missing)","8. Send emails"] | sidebar count "4"
+
+=== K: Gmail with the pop-up blocked
+FAIL K-01 Pop-up blocked: user is told; is the manager still marked Sent ✓?
+      expected: told; not marked as sent (nothing was opened)
+      actual:   toast="Your browser blocked the new tab. Allow pop-ups for this page, or open Gmail yourself and paste (Ctrl+V)." actions="Send with GmailchangeSent ✓ Gmail, 1:18 AM undo"
+
+=== J: 12,000 rows: PDF (276 pages), picture, .eml; time and freezing
+PASS J-01 12k: opening the send step (builds picture + full PDF for the preview)
+      expected: < 3 s, no long freeze
+      actual:   2015 ms; long tasks [1484] ms; picture {"w":1500,"h":3721,"kb":1224}
+PASS J-02 12k: Download PDF for Dana Wu (4,175 rows) — 3 runs
+      expected: < 3 s each, file complete
+      actual:   [{"clickMs":188,"untilFileMs":456,"file":"Follow-up list - Dana Wu - 2026-12-12.pdf","size":3575474},{"clickMs":164,"untilFileMs":433,"file":"Follow-up list - Dana Wu - 2026-12-12.pdf","size":3575474},{"clickMs":168,"untilFileMs":438,"file":"Follow-up list - Dana Wu - 2026-12-12.pdf","size":3575474}]; toast "PDF downloaded (276 pages)"; long tasks [187,187,163,163,168,168] ms
+PASS J-03 12k: Email preview / Copy email / ready email (.eml)
+      expected: each < 1.5 s (eml < 3 s)
+      actual:   preview 186 ms, copy 184 ms, eml click 312 ms → Follow-up email - Dana Wu - 2026-12-12.eml 7.0 MB; long tasks [185,185,185,183,183,183,312,656,312,656,312,656] ms; 87 MB used heap
+
+=== N: N9: 12,000 rows, time to show each fix-window screen (3 runs)
+FAIL N-01 N9: 12k rows: Save on each screen (= time to show the next one) under 1 s (decision 20)
+      expected: every step < 1000 ms
+      actual:   run 1: Multiple applications for the same candidate (230) → 1037 ms; Missing status dates (418) → 1031 ms; Missing scores (1008) → 970 ms; No managers assigned (1764) → 651 ms; No manager email (2) → 673 ms; Next: send the emails → 1512 ms || run 2: Multiple applications for the same candidate (230) → 1052 ms; Missing status dates (418) → 1028 ms; Missing scores (1008) → 1007 ms; No managers assigned (1764) → 988 ms; No manager email (2) → 1092 ms; Next: send the emails → 1451 ms || run 3: Multiple applications for the same candidate (230) → 1049 ms; Missing status dates (418) → 1029 ms; Missing scores (1008) → 1010 ms; No managers assigned (1764) → 972 ms; No manager email (2) → 1030 ms; Next: send the emails → 1727 ms
+PASS Z-01 No JavaScript errors during the run
+      expected: none
+      actual:   [] console: []
+
+TOTAL 36 {"PASS":27,"FAIL":8,"INFO":1}  run 2026-12-12T17:18:42.589Z

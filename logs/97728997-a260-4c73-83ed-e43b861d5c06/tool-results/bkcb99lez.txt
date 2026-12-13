@@ -1,0 +1,406 @@
+=================== brief.md
+Forward Deployed AI Engineer: Practical Exercise
+Discovered | Step 3 of our hiring process
+Thanks for doing the assessments. This exercise shows us how you actually work: how you scope a request, how you drive an AI coding agent, how you check your own work and what you do with feedback.
+The short version
+Build a working tool for a customer request (below), using your own AI coding agent (Claude Code, Codex or similar).
+Submit three things: the working result, a short write-up, and your raw, unedited agent session logs.
+Get one round of feedback from us, then submit a revised version. What you do with the feedback counts as much as the first version.
+Time: plan on 4 to 6 hours of your time. You have 5 calendar days for the first version and 3 days for the revision.
+The customer request
+One of our customers, a 60-person home services company, sends us this message:
+"Every Monday our office manager exports last week's applicants from Discovered to a spreadsheet, then spends two hours figuring out which candidates are stuck: who finished the assessment but nobody called, who was invited to interview but never booked, and who has been sitting in one status for more than a week. Then she emails each hiring manager their list. Can you make this go away?"
+What to build
+A small, robust tool that takes the customer's weekly export and produces each hiring manager's "stuck candidates" list, ready to send.
+Input: a CSV export. Use the sample file we send with this exercise. You may also create extra test files.
+Output: one list per hiring manager, showing each stuck candidate, why they are stuck, how many days they have been stuck, and the suggested next action. Output can be an email draft, an HTML page or a file: your choice, but say why.
+Rules: you decide what "stuck" means, starting from the customer's message. Write your definition down before you build.
+Any language and stack. It must run on our machine from your instructions in under 10 minutes.
+What "robust" means here
+Real exports are messy. Your tool should cope with, and tell the user about:
+Missing or blank fields (no hiring manager, no status date)
+Dates in more than one format
+Duplicate candidates and the same person applying to two jobs
+Columns in a different order, or an extra column the tool has never seen
+An empty file, and a very large file (10,000+ rows)
+What to submit
+The result: a link to a repository (or a zip) with the code and a README that says how to run it.
+Your definition of "done": the few sentences you wrote before building, and any questions you would have asked the customer.
+Evidence you checked your own work: test output, screenshots or a short screen recording showing it running against normal and messy input.
+Raw agent session logs: the full, unedited transcripts or exported logs from your AI agent sessions. Do not clean them up. We want to see how you direct the agent, how you split up the work, and what you do when it goes wrong.
+A short note (half a page): what you would build next if this were a real customer, and what part of this could be reused for our other 200 customers.
+How we will review it
+Problem framing: did you find the real problem and define "done" clearly?
+Agent fluency: do the logs show you directing the agent well, running work in parallel and catching its mistakes?
+Self-verification: did you test edge cases and show evidence, before anyone asked?
+Robustness: does it handle the messy cases above without crashing or silently dropping data?
+Plain-English communication: could the customer's office manager follow your README and note?
+Response to feedback: in the revision, did you take the feedback, push back where you disagreed, and get better?
+Reuse thinking: did you spot what would repeat across customers?
+Ground rules
+Use any AI tools you like. That is the point.
+Do the work yourself. Do not have another person do it for you.
+Do not use real personal data. The sample file is made up.
+Questions are welcome. Asking good questions counts in your favor. Reply to the email that sent you this exercise.
+You keep ownership of what you build. We use it only to evaluate your application.
+=================== rules.md
+# Business Rules and Assumptions
+
+## 1. Definition of a Stuck Candidate
+
+A candidate is considered stuck when their application remains in an active recruitment status beyond its designated follow-up threshold.
+
+| Status | Threshold | Suggested Next Action |
+|---|---|---|
+| New candidate | More than 7 calendar days | Review the application and determine the next step. |
+| Send Assessment | More than 7 calendar days | Verify that the assessment invitation was sent and follow up if necessary. |
+| Assessment Completed | More than 2 calendar days | Review assessment results, verify whether contact has occurred, and follow up if necessary. |
+| Interview Requested | More than 3 calendar days | Verify whether an interview has been booked and send a reminder if necessary. |
+| Interview Scheduled | More than 7 calendar days | Verify the scheduled interview date or outcome. |
+| Offer Sent | More than 7 calendar days | Follow up on the candidate's decision. |
+| Rejected | Not applicable | Exclude from active follow-up reports. |
+
+The shorter thresholds for assessment completion and interview requests are intended to reduce delays during important recruitment stages.
+
+Thresholds should be configurable to support different recruitment workflows.
+
+## 2. Reporting Date
+
+Days in status are calculated using calendar days between the Status Date and the selected reporting date.
+
+The reporting date defaults to the current date but can be changed by the user.
+
+Exactly seven days does not exceed the general seven-day threshold.
+
+## 3. Candidate and Application Identification
+
+Each application is provisionally identified using the combination of normalized email address and job title.
+
+A candidate applying for multiple positions must be evaluated separately for each position.
+
+Identical duplicate records are consolidated and reported.
+
+When records for the same application have different statuses and valid, distinct dates, the latest dated record is used as the provisional current record, and the conflict is reported.
+
+Conflicts that cannot be reliably resolved are flagged for manual review.
+
+Records without sufficient identifying information must not be automatically merged.
+
+## 4. Missing Hiring Managers
+
+Candidates without an assigned hiring manager are displayed in a separate unassigned section.
+
+The user can select an existing hiring manager or add a new hiring manager.
+
+Unassigned applications must remain visible until resolved.
+
+Manual assignments must not overwrite the original source data.
+
+## 5. Date Handling
+
+The tool supports multiple explicitly defined date formats, including:
+
+- MM/DD/YYYY
+- M/D/YYYY
+- YYYY-MM-DD
+- Written month formats
+
+Slash-formatted dates are interpreted using the month-first convention, based on evidence from the supplied sample.
+
+Missing, invalid, and future status dates are flagged for manual review. The tool must not invent an inactivity duration.
+
+## 6. CSV Handling
+
+Columns are identified by their header names rather than their position.
+
+Additional columns are safely ignored.
+
+Missing required columns result in a clear and actionable message.
+
+Empty files and header-only files are handled without crashing.
+
+Unknown statuses and malformed records are reported for review.
+
+No application may be silently discarded.
+
+## 7. Report Generation
+
+Generate one actionable report for each hiring manager.
+
+Reports include:
+
+- Candidate name
+- Job title
+- Current status
+- Days in current status
+- Reason for follow-up
+- Suggested next action
+
+Reports are available as copyable email drafts.
+
+Email sending remains a manual action to allow the office manager to verify the report before sending.
+
+## 8. Known Limitations
+
+The export does not contain communication history or interview appointment dates. Therefore, current statuses are indicators that follow-up may be required, not definitive proof that a candidate has not been contacted.
+
+The tool can only evaluate applications present in the uploaded export.
+
+The sample does not include a unique application ID, so application identification relies on a documented composite-key assumption.
+
+## 9. Customer Clarification
+
+I requested any available documentation or standard operating procedures for the customer's recruitment workflow to improve the accuracy and relevance of the recommended next actions.
+
+If documentation is unavailable, the tool will proceed using the documented assumptions above.=================== done.md
+# Definition of Done
+
+## Customer Problem
+
+The office manager currently spends approximately two hours every Monday manually reviewing applicant records, identifying candidates who need follow-up, and preparing individual reports for hiring managers.
+
+The goal is to eliminate most of this repetitive work while allowing the office manager to review and resolve data quality issues before sending the reports.
+
+## Definition of Done
+
+The solution is complete when the office manager can upload a weekly CSV export, review candidates requiring follow-up, resolve missing hiring manager assignments, and generate ready-to-send reports for each hiring manager.
+
+Each report must include the candidate's name, position, reason for being flagged, number of days in their current status where calculable, and recommended next action.
+
+The tool must handle missing fields, multiple date formats, duplicate records, multiple job applications, reordered columns, additional columns, empty files, and files containing more than 10,000 records.
+
+Data quality issues must be clearly communicated rather than silently ignored.
+
+All candidate data must be processed locally in the browser without requiring an external API, database, or account.
+
+The application must be runnable in under ten minutes using the repository's README instructions.
+
+The solution must be verified through automated tests and independent manual testing before submission.
+
+## Expected Customer Outcome
+
+The office manager should be able to replace the repetitive spreadsheet review process with a simple upload, review, and report-generation workflow.
+
+Actual time savings will need to be validated with the customer.=================== decisions.md
+# Decisions made after looking at the data
+
+`rules.md` and `done.md` were written before building and are left unchanged as that record. This file lists what was decided or changed once the sample export had been examined, and why.
+
+## What the sample showed
+
+- Three date formats (`2026-11-10`, `12 Nov 2026`, `11/12/2026`) and five rows with no date. `11/30/2026` confirms slash dates are month-first.
+- **Every** Electrician row has no hiring manager, and no other job is missing one. That points to one unassigned role, not random gaps.
+- One exact duplicate (Hana Lee, HVAC).
+- Two applications with conflicting rows where the later-dated row is an **earlier** pipeline stage:
+  - Rosa Lopez (Plumber): Interview Scheduled on 17 Nov, then New candidate on 28 Nov.
+  - Tara Reyes (HVAC): Offer Sent on 24 Nov, then New candidate on 30 Nov.
+- Assessment scores on "Send Assessment" rows (e.g. Nia Brown, 72), and "Assessment Completed" rows with no score.
+- The latest status date is 30 Nov, so reporting as of today flags almost everyone.
+
+## Decisions
+
+| # | Topic | Decision | Change from rules.md? |
+|---|---|---|---|
+| 1 | Report date | Defaults to today and is shown large at the top. A warning appears if the newest date in the file is more than 7 days before the report date. | Adds the warning |
+| 2 | Conflicts that move backwards | Sent to "Needs a human check" with **no** stuck verdict. Rules.md said "latest dated record wins". On this sample that would silently reset two candidates (one with an offer out) to New candidate. A later row that is a later step still wins, with a note. | **Yes** |
+| 3 | Same date, different status | Also manual review, since the dates can't say which is current. | Clarifies "cannot be reliably resolved" |
+| 4 | Score/status mismatch | Flagged as a note on the candidate (shown in the email too). The stuck verdict is not changed. | New |
+| 5 | Manager emails | Not in the export. The user can type an address per manager and add new managers. Both are remembered in the browser. | New |
+| 6 | Missing managers | The user can assign one candidate, or all candidates for a job, with "remember for future [job] candidates". Remembered rules only fill blanks; they never override the file. | Extends section 4 |
+| 7 | Thresholds | The 2-day and 3-day thresholds are our assumption; the customer only said "more than a week". They are kept as defaults, editable on the page, and listed as a question for the customer. | Makes "configurable" concrete |
+| 8 | No email | Rows without an email (or job title) are never merged, as rules.md says. If two such rows share a name and job, both get a "possibly the same person" warning. | New |
+| 9 | Day-first dates | A slash date that is impossible month-first but valid day-first (e.g. `25/11/2026`) is flagged, not guessed. | Clarifies section 5 |
+| 10 | Spelling variants of a manager | "mike torres" and "Mike Torres" are treated as one manager, using the most common spelling, and the page says so. | New |
+| 11 | Review items in emails | Candidates needing a check are not in a manager's main list. The email has one line saying they are being checked, so the manager isn't surprised. | New |
+| 13 | Filling in missing details | After upload, a step-by-step window asks for missing statuses, missing or unreadable dates, missing assessment scores and missing hiring managers, before the manager lists are created. Each kind of detail is one screen listing every affected candidate as a table with an input per row (blank = skip), to keep clicks down; managers are grouped by job with a "set all" choice. The order is status → date → score → manager, because a filled-in status or date can make a candidate newly stuck and so newly need a manager. Typed values are used for this report only, never written to the file, marked on the candidate, and can be undone. A typed date cannot be after the report date. | Extends sections 4 and 5: manual review can now be resolved in the tool |
+| 14 | Rows that disagree | The fix window's first screen lists every application whose rows disagree (status went backwards, two statuses on one date, two managers). The office manager picks one row per candidate or skips. The choice applies to this report only (asked again next upload), and the manager's email notes "N records found; using <status> (<date>)". Skipped ones stay in "Needs a human check". | Changes decision 2: these can now be resolved in the tool, still never automatically |
+| 12 | Output format | An HTML page with copyable email drafts (plus .txt and .csv downloads). The office manager must make decisions (assign managers, read flags) before sending, which a static file can't support. Runs from disk with no install, so it meets the "under 10 minutes" requirement. | Confirms done.md |
+
+## Questions for the customer
+
+1. Are 2 days (assessment completed) and 3 days (interview requested) the right limits, or should everything use one week?
+2. Who is the hiring manager for Electrician roles?
+3. Do Rosa Lopez and Tara Reyes really have two applications each, or was a status entered by mistake?
+4. Can the export include a unique application ID and the date of the last contact or booked interview? Either would make "stuck" much more accurate.
+5. Are there statuses we haven't seen (e.g. Hired, Withdrawn, On Hold)? Unknown statuses currently go to manual review.
+6. Do hiring managers' email addresses live anywhere we could import them from?
+=================== README.md
+# Stuck Candidates
+
+Upload the weekly applicant export from Discovered. The tool shows which candidates are stuck and writes one ready-to-send email per hiring manager.
+
+It runs entirely on your computer, in your web browser. Nothing is uploaded anywhere, and there is nothing to install.
+
+---
+
+## For the office manager: weekly use
+
+**Setup (once):** put this folder somewhere you can find it, for example your Documents folder.
+
+**Every Monday:**
+
+1. Export last week's applicants from Discovered as a CSV file.
+2. Open this folder and **double-click `index.html`**. It opens in your web browser (Chrome, Edge, Firefox and Safari all work).
+3. **Drag the CSV file onto the page**, or click **Choose file…**. An **upload log** window opens and shows, step by step, what the tool is doing with your file: columns found, dates read, duplicates merged, problems spotted, emails drafted. Warnings are marked **!** in amber. Click **See results** when you have read it. You can open it again any time from **Upload log** in the menu, or untick "Show this log every time" to skip it.
+4. **Fill in missing details.** If any candidates are missing information, a **Fix missing details** window opens next. It has one screen per kind of missing detail, and each screen lists **all** the candidates in that group as a table with a box on every row:
+   - **Rows that disagree:** some candidates have two rows for the same job that disagree (for example "Offer Sent" on 24 Nov, then "New candidate" on 30 Nov, or two statuses on the same day). Each row is shown as an option; pick the one that is right, or leave it on "Skip for now". The hiring manager's email then notes "2 records found; using …" under that candidate.
+   - **Missing status:** choose a status on each row.
+   - **Missing or unreadable status date:** pick a date on each row.
+   - **Assessment Completed but no score:** type a score on each row.
+   - **No hiring manager:** rows are grouped by job. Use **Set all to** to give every candidate for that job the same manager in one go (or **+ Add a new manager…**), change any single row if needed, and add the managers' email addresses underneath. Leave "remember for future [job] candidates" ticked and next week's export is assigned automatically. Candidates already given a manager by one of your saved rules are still listed here, pre-filled and marked "from your saved rule", so you can check or change them. (Saved rules are listed, and can be removed, under **⚙ Settings** → "Remembered job → manager".)
+
+   Fill in what you know and **leave a row blank to skip it**, then click **Save and continue**. **← Back** returns to the previous screen with your entries kept. If something is wrong (for example a date after the report date) the row turns red and nothing is saved until you fix or clear it. The managers' lists are only created when you click **Create the lists** at the end (or **Skip and create the lists anyway**). **Finish later** closes the window, and you can carry on from **Fix missing details** in the menu. What you type is used for this report only: the export file is never changed, every candidate you filled in is marked, and you can **undo** any correction under "Details you filled in".
+5. **Check the report date** in the blue bar. Days are counted up to this date, and it starts as today. If you're working from an older export, change it to the day you exported.
+6. Work down the page, or jump around using the **menu on the left** (on a phone or narrow window, tap **☰ Menu**). To get more room, click **Hide menu** at the top left; click **☰ Show menu** (same place) to bring it back. The page remembers your choice. It shows how many candidates are in each part and has a link to each manager's email:
+   - **Candidates with no hiring manager:** choose who should get them. Pick **+ Add a new manager…** if the person isn't in the list. Leave "remember" ticked and next week those candidates are assigned automatically.
+   - **Needs a human check:** the tool couldn't safely decide about these candidates, for example because the date is missing or the record went backwards. Fix them in Discovered. They don't go into the emails' main lists.
+   - **Emails to send:** type each manager's email address the first time (it is remembered). Each email is a short table with one row per candidate, **most overdue first** ("overdue" = days past that status's limit), with how long they have waited and the next step. Below it, a smaller **On track** table lists that manager's candidates who are moving normally, with how many days are left before each would count as overdue (least time left first), so nothing comes as a surprise next week. Click **Copy email** and paste into a new email in Gmail or Outlook; the table keeps its layout. **Open in email app** also works, but email links can only carry plain text, so it opens a one-line-per-candidate version instead of the table.
+
+Nothing is ever sent automatically.
+
+### What counts as "stuck"
+
+A candidate is stuck when they have been in the same status for **more than**:
+
+| Status | Stuck after more than | Suggested next step |
+|---|---|---|
+| Assessment Completed | 2 days | Review results and call the candidate |
+| Interview Requested | 3 days | Check an interview was booked; remind if not |
+| New candidate | 7 days | Review the application |
+| Send Assessment | 7 days | Check the invite was sent; follow up |
+| Interview Scheduled | 7 days | Confirm the interview happened; record the outcome |
+| Offer Sent | 7 days | Follow up on the candidate's decision |
+| Rejected | never | (finished, not followed up) |
+
+You can change these numbers in **Settings**: click **⚙ Settings** at the bottom of the menu on the left. Manager email addresses, your saved job → manager rules (under "Remembered job → manager", with a **forget** link) and the email sign-off are there too. Click **← Back to report** to return.
+
+"Exactly 7 days" is **not** stuck; 8 days is.
+
+The export doesn't show calls or interview dates. So "stuck" means *the record hasn't moved*, which is a prompt to check, not proof that nobody called.
+
+### What the tool tells you about messy files
+
+- **Missing hiring manager:** listed in its own section until you assign someone. Your choice never changes the export file.
+- **Missing, unreadable or future date:** goes to "Needs a human check". The tool never guesses a number of days.
+- **Different date formats:** `2026-11-12`, `11/12/2026`, `12 Nov 2026` and `Nov 12, 2026` all work. Dates with slashes are read month-first (US style). A date like `25/11/2026` that only makes sense day-first is flagged, not guessed.
+- **Duplicate rows:** identical rows for the same person and job are merged, and the page says so.
+- **Same person, two jobs:** each job is checked separately, and the email notes "also applied for…".
+- **Two different rows for the same person and job:** if the later one is a later step, it is used. If the status went *backwards* (e.g. Offer Sent, then New candidate) or the dates don't show which row is current, the candidate goes to "Needs a human check".
+- **Columns in a different order, or extra columns:** fine. Columns are found by their heading, and unknown columns are listed as ignored.
+- **Missing column:** if Candidate Name, Status or Status Date is missing, the page says exactly which one.
+- **Empty file / headings only:** you get a clear message instead of an error.
+- **Big files:** 12,000 rows take well under a second to process.
+
+Under the summary boxes, the page always shows a line like *"Every row is accounted for: 47 rows → 44 applications…"*. No row is ever silently dropped.
+
+### Where your settings are kept
+
+Manager email addresses, remembered job → manager choices and changed thresholds are saved **in this browser on this computer**. If you switch computer or browser, or clear browsing data, you'll need to type them again.
+
+---
+
+## For reviewers: running and checking it
+
+**Requirements:** a modern browser. To run the automated tests you also need [Node.js](https://nodejs.org) 18 or newer. There are no packages to install.
+
+```
+# open the tool
+index.html                     (double-click it, or open it from the browser's File menu)
+
+# run the automated tests (28 tests, about 1 second)
+npm test                       (or: node --test tests/core.test.js)
+
+# make a large test file (data/large-12000.csv) to try in the page
+node tests/make-large-file.js 12000
+```
+
+The sample export is `data/sample.csv`. To see the same numbers as the tests and screenshots, set the report date to **1 Dec 2026**.
+
+### Files
+
+| Path | What it is |
+|---|---|
+| `index.html` | The page the office manager opens |
+| `src/core.js` | All the rules: CSV reading, column matching, dates, duplicates, "stuck" decisions, email text. No browser code, so it is tested directly |
+| `src/app.js` | Page behaviour: file upload, settings, manager assignment, copy/download |
+| `tests/core.test.js` | Automated tests (sample, messy file, edge cases, 12,000 rows) |
+| `tests/fixtures/` | Messy, empty, header-only, missing-column and semicolon test files |
+| `tests/make-large-file.js` | Generates large fake exports |
+| `evidence/` | Test output and screenshots of the page running on each test file |
+| `rules.md`, `done.md` | The definition of "stuck" and of "done", written **before** building |
+| `decisions.md` | What changed from those, and why, after looking at the data |
+
+### Evidence
+
+`evidence/test-output.txt` is the full test run. The screenshots were taken by loading the real `index.html` in headless Chrome and dropping each file onto it. The `JS ERRORS: []` line at the top of each screenshot was added by the test harness and confirms the page threw no errors.
+
+| Screenshot | Shows |
+|---|---|
+| `sample.png` | Sample export, report date 1 Dec 2026 |
+| `assign.png` | After adding a new manager, assigning all Electrician candidates with "remember", and entering an email address |
+| `messy.png` | Messy file: reordered and extra columns, bad dates, unknown status, duplicates, short and long rows |
+| `empty.png`, `missing.png` | Empty file and missing-column messages |
+| `large.png` | 12,000-row file |
+| `sidebar.png`, `sidebar-mobile.png`, `sidebar-hidden.png` | The left-hand menu on a laptop screen, on a narrow screen, and hidden |
+| `settings.png` | The Settings screen, opened from the menu |
+| `upload-log-running.png`, `upload-log-finished.png`, `upload-log-error.png` | The upload log while it plays, when finished, and for a file missing a column |
+| `email-preview.png` | An email to a hiring manager: stuck candidates (most overdue first), then an on-track table (least time left first) |
+| `fix-conflict.png` | The "rows that disagree" screen: pick which row is right |
+| `fix-date.png`, `fix-status.png`, `fix-manager.png`, `fix-manager-rule.png`, `fix-summary.png`, `fix-gate.png` | The fix-missing-details window: the dates table (with one row flagged), the status table, the managers table grouped by job, the summary, and the notice that holds the lists back |
+=================== sample.csv
+Candidate Name,Email,Job Title,Hiring Manager,Status,Status Date,Assessment Score
+Kai Lopez,kai.lopez@example.com,Office Assistant,Dana Wu,Interview Scheduled,2026-11-10,
+Lena Lee,lena.lee@example.com,HVAC Technician,Mike Torres,Interview Requested,,64
+Carla Nguyen,carla.nguyen@example.com,HVAC Technician,Mike Torres,Interview Scheduled,,
+Hana Lee,hana.lee@example.com,HVAC Technician,Mike Torres,Send Assessment,12 Nov 2026,
+Rosa Lopez,rosa.lopez@example.com,Plumber,Mike Torres,Interview Scheduled,2026-11-17,85
+Rosa Lopez,rosa.lopez@example.com,HVAC Technician,Mike Torres,Assessment Completed,12 Nov 2026,
+Rosa Smith,rosa.smith@example.com,Electrician,,Offer Sent,29 Nov 2026,91
+Nia Brown,nia.brown@example.com,Office Assistant,Dana Wu,Send Assessment,11/12/2026,72
+Hana Smith,hana.smith@example.com,Electrician,,Assessment Completed,21 Nov 2026,64
+Jade Lee,jade.lee@example.com,HVAC Technician,Mike Torres,Rejected,27 Nov 2026,85
+Eli Kim,eli.kim@example.com,Office Assistant,Dana Wu,Interview Scheduled,29 Nov 2026,91
+Kai Brown,kai.brown@example.com,Plumber,Mike Torres,Interview Requested,11/11/2026,
+Carla Patel,carla.patel@example.com,Office Assistant,Dana Wu,Assessment Completed,2026-11-28,91
+Omar Patel,omar.patel@example.com,Office Assistant,Dana Wu,Assessment Completed,2026-11-19,72
+Tara Smith,tara.smith@example.com,Office Assistant,Dana Wu,Send Assessment,2026-11-29,72
+Marco Garcia,marco.garcia@example.com,Office Assistant,Dana Wu,Interview Scheduled,2026-11-28,85
+Eli Garcia,eli.garcia@example.com,Electrician,,Assessment Completed,22 Nov 2026,64
+Hana Lopez,hana.lopez@example.com,HVAC Technician,Mike Torres,Send Assessment,2026-11-25,
+Pia Lee,pia.lee@example.com,Customer Service Rep,Dana Wu,Interview Requested,,91
+Lena Lee,lena.lee@example.com,Electrician,,Interview Scheduled,2026-11-20,91
+Ben Kim,ben.kim@example.com,Electrician,,New candidate,11/18/2026,64
+Marco Reyes,marco.reyes@example.com,Customer Service Rep,Dana Wu,New candidate,2026-11-28,85
+Tara Reyes,tara.reyes@example.com,HVAC Technician,Mike Torres,New candidate,30 Nov 2026,85
+Tara Reyes,tara.reyes@example.com,HVAC Technician,Mike Torres,Offer Sent,24 Nov 2026,85
+Lena Lee,lena.lee@example.com,Plumber,Mike Torres,Interview Requested,2026-11-15,64
+Pia Kim,pia.kim@example.com,Plumber,Mike Torres,Assessment Completed,2026-11-28,85
+Pia Lopez,pia.lopez@example.com,Electrician,,Interview Scheduled,2026-11-30,85
+Eli Santos,eli.santos@example.com,HVAC Technician,Mike Torres,Rejected,11/14/2026,
+Ivan Santos,ivan.santos@example.com,Plumber,Mike Torres,Interview Scheduled,11/25/2026,91
+Quinn Brown,quinn.brown@example.com,Customer Service Rep,Dana Wu,Rejected,2026-11-11,64
+Hana Nguyen,hana.nguyen@example.com,Electrician,,New candidate,11/15/2026,85
+Pia Patel,pia.patel@example.com,Customer Service Rep,Dana Wu,Offer Sent,11/11/2026,85
+Lena Smith,lena.smith@example.com,Customer Service Rep,Dana Wu,Assessment Completed,2026-11-27,72
+Pia Lee,pia.lee@example.com,Electrician,,Assessment Completed,11/30/2026,
+Dev Garcia,dev.garcia@example.com,Customer Service Rep,Dana Wu,Offer Sent,2026-11-15,85
+Carla Garcia,carla.garcia@example.com,Office Assistant,Dana Wu,Offer Sent,18 Nov 2026,72
+Fay Lopez,fay.lopez@example.com,HVAC Technician,Mike Torres,Rejected,26 Nov 2026,72
+Tara Lee,tara.lee@example.com,Office Assistant,Dana Wu,Send Assessment,2026-11-19,
+Ana Smith,ana.smith@example.com,Electrician,,Send Assessment,11/26/2026,72
+Ana Patel,ana.patel@example.com,Customer Service Rep,Dana Wu,Interview Scheduled,21 Nov 2026,85
+Ivan Santos,ivan.santos@example.com,Office Assistant,Dana Wu,Assessment Completed,2026-11-26,64
+Sam Santos,sam.santos@example.com,Office Assistant,Dana Wu,Interview Scheduled,2026-11-14,91
+Ana Kim,ana.kim@example.com,Customer Service Rep,Dana Wu,Send Assessment,2026-11-11,72
+Eli Kim,eli.kim@example.com,Electrician,,Offer Sent,,91
+Quinn Santos,quinn.santos@example.com,Office Assistant,Dana Wu,Send Assessment,,85
+Hana Lee,hana.lee@example.com,HVAC Technician,Mike Torres,Send Assessment,12 Nov 2026,
+Rosa Lopez,rosa.lopez@example.com,Plumber,Mike Torres,New candidate,2026-11-28,
+  12001 data/large-12000.csv
+     47 data/sample.csv
+   1468 src/app.js
+    999 src/core.js
+    425 tests/core.test.js
+     53 tests/make-large-file.js
+    371 index.html
+  15364 total

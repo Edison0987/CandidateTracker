@@ -1,0 +1,142 @@
+[
+  {
+    "id": "U-01",
+    "title": "Sample: upload → log → fix window opens automatically",
+    "status": "PASS",
+    "expected": "log shown and ends with an \"accounted for\" line; fix window opens after \"See results\"",
+    "actual": "log=true; last log text: …· 4 finished!10 candidates have no manager✓Drafted 2 emails (nothing is sent yet)No email address yet for Dana Wu, Mike Torres.✓Done. Every row is accounted for; fix window open=true, first screen \"Clashing details\" (2 rows)"
+  },
+  {
+    "id": "U-02",
+    "title": "Fix window: a date after the report date blocks saving",
+    "status": "PASS",
+    "expected": "stays on the same screen, red row, message",
+    "actual": "title=\"Missing status dates\" error=\"1 row needs fixing (marked in red), or clear them to skip.\" rowMsg=\"After the report date\""
+  },
+  {
+    "id": "U-03",
+    "title": "Fix window: find box narrows the list; \"Fill blank rows\" fills only visible blank rows",
+    "status": "PASS",
+    "expected": "e.g. \"1 of 5 shown\"; only visible rows filled",
+    "actual": "shown=\"1 of 5 shown (the rest are kept, just hidden)\" visible=[\"Lena Leelena.lee@example.com ·\"] fill=[{\"hidden\":false,\"v\":\"2026-11-20\"},{\"hidden\":true,\"v\":\"\"},{\"hidden\":true,\"v\":\"\"},{\"hidden\":true,\"v\":\"\"},{\"hidden\":true,\"v\":\"\"}]"
+  },
+  {
+    "id": "U-04",
+    "title": "Fix window: Back returns to the previous screen with entries kept",
+    "status": "PASS",
+    "expected": "the date typed for Lena Lee is still there",
+    "actual": "after save went to \"Missing scores\"; values on Back: [\"2026-11-20\",\"\",\"\",\"\",\"\"]"
+  },
+  {
+    "id": "U-05",
+    "title": "Sample: fix window screens, then \"Create the lists\"",
+    "status": "PASS",
+    "expected": "reaches summary",
+    "actual": "screens: Clashing details (2) → Multiple applications for the same candidate (0) → Missing status dates (5) → Missing scores (2) → No managers assigned (10) → No manager email (2); summary=true"
+  },
+  {
+    "id": "U-06",
+    "title": "Sample: page reconciles 47 lines → 44 applications; Dana Wu email stuck table in oracle order (most overdue first)",
+    "status": "PASS",
+    "expected": "47→47→44; Dana order = oracle",
+    "actual": "reconcile=\"Every line of the file is accounted for: 47 lines → 47 candidate rows → 44 applications (1 exact duplicate row merged; 2 rows combined with another row for the same person and job). 24 stuck + 6 to check + 10 on track + 4 finished = 44.\"; Dana order=[\"Kai Lopez\",\"Ana KimHas an assessment score (72) but status is \\\"Send Assessment\\\"; the status may be out of date (assessment may already be done)\",\"Pia Patel\",\"Nia BrownHas an assessment score (72) but status is \\\"Send Assessment\\\"; the status may be out of date (assessment may already be done)\",\"Sam Santos\",\"Omar Patel\",\"Dev Garcia\",\"Carla Garcia\",\"Tara Lee\",\"Ana Patel\",\"Ivan SantosAlso applied for Plumber (Mike Torres · Interview Scheduled, 6 days)\",\"Lena Smith\",\"Carla Patel\"]"
+  },
+  {
+    "id": "U-07",
+    "title": "Sample: Dana Wu on-track table sorted by time left (least first)",
+    "status": "PASS",
+    "expected": "ascending time left",
+    "actual": "[\"4 days left\",\"4 days left\",\"5 days left\",\"5 days left\"]"
+  },
+  {
+    "id": "U-08",
+    "title": "Email wording: Send Assessment / Interview Scheduled next steps use the new wording",
+    "status": "PASS",
+    "expected": "new wording, no \"Assessment sent\"",
+    "actual": "sendAssessment=true interviewScheduled=true"
+  },
+  {
+    "id": "U-09",
+    "title": "Sample flow: no JavaScript errors",
+    "status": "PASS",
+    "expected": "none",
+    "actual": "[]"
+  },
+  {
+    "id": "U-10",
+    "title": "Every file in tests/fixtures (10) loads with a clear message or a reconciled report, no JS errors",
+    "status": "PASS",
+    "expected": "all clear",
+    "actual": "[{\"f\":\"day-first.csv\",\"fatal\":\"\",\"reconcile\":\"Every line of the file is accounted for: 5 lines → 5 candidate rows → 5 applications. 4 stuck + 0 to check + 1 on track + 0 finished = 5.\",\"jsErrors\":[]},{\"f\":\"empty.csv\",\"fatal\":\"The file is empty. Export last week's applicants from Discovered again and upload that fil\",\"reconcile\":\"\",\"jsErrors\":[]},{\"f\":\"header-only.csv\",\"fatal\":\"The file has column headings but no candidate rows. Check that the export covered the righ\",\"reconcile\":\"\",\"jsErrors\":[]},{\"f\":\"messy.csv\",\"fatal\":\"\",\"reconcile\":\"Every line of the file is accounted for: 28 lines → 27 candidate rows → 24 applications (1 exact duplicate row merged; 2 rows combined with \",\"jsErrors\":[]},{\"f\":\"missing-columns.csv\",\"fatal\":\"The file is missing these columns: Status Date. The tool needs them to work out who is stu\",\"reconcile\":\"\",\"jsErrors\":[]},{\"f\":\"qa-mix.csv\",\"fatal\":\"\",\"reconcile\":\"Every line of the file is accounted for: 9 lines → 9 candidate rows → 9 applications. 4 stuck + 3 to check + 0 on track + 2 finished = 9.\",\"jsErrors\":[]},{\"f\":\"semicolon.csv\",\"fatal\":\"\",\"reconcile\":\"Every line of the file is accounted for: 1 lines → 1 candidate rows → 1 applications. 1 stuck + 0 to check + 0 on track + 0 finished = 1.\",\"jsErrors\":[]},{\"f\":\"stray-quote.csv\",\"fatal\":\"\",\"reconcile\":\"Every line of the file is accounted for: 6 lines → 4 candidate rows → 4 applications (2 lines swallowed into other rows by a stray quote mar\",\"jsErrors\":[]},{\"f\":\"whitespace-only.csv\",\"fatal\":\"The file is empty. Export last week's applicants from Discovered again and upload that fil\",\"reconcile\":\"\",\"jsErrors\":[]},{\"f\":\"windows-1252.csv\",\"fatal\":\"\",\"reconcile\":\"Every line of the file is accounted for: 2 lines → 2 candidate rows → 2 applications. 2 stuck + 0 to check + 0 on track + 0 finished = 2.\",\"jsErrors\":[]}]"
+  },
+  {
+    "id": "U-11",
+    "title": "windows-1252.csv shows \"José Peña\" (and \"Zoë Müller\")",
+    "status": "PASS",
+    "expected": "both names intact",
+    "actual": "José Peña=true Zoë Müller=true mojibake=false"
+  },
+  {
+    "id": "U-12",
+    "title": "Settings: add \" on   HOLD \" (normalised), refuse an active status, remove Rejected, Reset to defaults",
+    "status": "PASS",
+    "expected": "added as one finished status; \"Offer Sent\" refused; Rejected removed; reset → Rejected, Hired, Withdrawn",
+    "actual": "Ola before: 10Ola HoldPlumberMike TorresOn Hold2026-11-10needs checkUnknown status \"On Hold\". If it means the process is over, add it under Settings → Finished statuses; otherwise fix it in the export; after add: [\"Rejected\",\"Hired\",\"Withdrawn\",\"on HOLD\"]; toast on Offer Sent: \"\"Offer Sent\" is an active status; it already has a stuck rule\"; after remove: [\"Hired\",\"Withdrawn\",\"on HOLD\"]; report then: \"s → 9 candidate rows → 9 applications. 4 stuck + 2 to check + 0 on track + 3 finished = 9.\"; after reset: [\"Rejected\",\"Hired\",\"Withdrawn\"]"
+  },
+  {
+    "id": "U-13",
+    "title": "Manager pick for a no-email candidate: works this session, gone after reload; a pick for a candidate with an email is kept",
+    "status": "PASS",
+    "expected": "in session: in Mike Torres email; stored without line: keys; after reload: unassigned again; control kept",
+    "actual": "inSession=true; stored keys=[]; unassigned after reload=true; email-candidate pick kept=true"
+  },
+  {
+    "id": "U-14",
+    "title": "Saved picks: old-format key (40 days) pruned; unseen 31 days pruned; unseen 29 days kept; a pick seen in this export kept even if last seen 100 days ago",
+    "status": "PASS",
+    "expected": "kept: gone29, bo bell (new key); removed: old-format, gone31",
+    "actual": "remaining keys=[\"gone29@x.com|plumber|gone29\",\"bo@x.com|electrician|bo bell\"]; Bo Bell assigned=true"
+  },
+  {
+    "id": "U-15a",
+    "title": "Notes column with a quoted line break: candidates reach the manager's email (regression check)",
+    "status": "PASS",
+    "expected": "2 stuck, no warning",
+    "actual": "reconcile=\"Every line of the file is accounted for: 3 lines → 2 candidate rows → 2 applications (1 extra line inside quoted values, such as a note typed over two lines (read as part of their row)). 2 stuck + 0 to check + 0 on track + 0 finished = 2.\" notes=\"Columns ignored because the tool does not use them: Notes.\""
+  },
+  {
+    "id": "U-15b",
+    "title": "Trailing comma on every row: candidates reach the manager's email (regression check)",
+    "status": "PASS",
+    "expected": "2 stuck, no warning",
+    "actual": "reconcile=\"Every line of the file is accounted for: 2 lines → 2 candidate rows → 2 applications. 2 stuck + 0 to check + 0 on track + 0 finished = 2.\" notes=\"Every row ends with an extra empty value that the column headings don't have (a common export quirk); ignored.\""
+  },
+  {
+    "id": "U-16",
+    "title": "\"Open in email app\" with 40 stuck candidates warns that the email may be cut off",
+    "status": "FAIL",
+    "expected": "toast \"Long email…\"",
+    "actual": "toast=\"\""
+  },
+  {
+    "id": "U-19",
+    "title": "Upload log for a file with an unclosed quote warns about swallowed lines and does not end with a green \"every row accounted for\"",
+    "status": "PASS",
+    "expected": "amber warning about swallowed lines; final line not a green all-clear",
+    "actual": "warned=true; last log line=\"warn: !Done, but 2 lines were run together by a stray quote markCandidates on those lines may be hidden. See \"Needs a human check\", fix the quote in the export and upload it again.\"; page line=\"Every line of the file is accounted for: 6 lines → 4 candidate rows → 4 applications (2 lines swallowed into other rows by a stray quote mark (those rows need a check)). 3 stuck + 1 to check + 0 on track + 0 finished = 4.\""
+  },
+  {
+    "id": "U-17",
+    "title": "data/large-12000.csv: each fix-window screen saves + opens the next in < 1 s; whole session ~4 s",
+    "status": "FAIL",
+    "expected": "each < 1000 ms (developer claim), session ≈ 4 s",
+    "actual": "upload→ready 1129 ms; screens=[{\"screen\":\"Multiple applications for the same candidate\",\"rows\":0,\"findMs\":22,\"saveAndOpenNextMs\":721},{\"screen\":\"Missing status dates\",\"rows\":418,\"findMs\":23,\"saveAndOpenNextMs\":1053},{\"screen\":\"Missing scores\",\"rows\":1008,\"findMs\":37,\"saveAndOpenNextMs\":1368},{\"screen\":\"No managers assigned\",\"rows\":1764,\"findMs\":43,\"saveAndOpenNextMs\":788},{\"screen\":\"No manager email\",\"rows\":2,\"findMs\":3,\"saveAndOpenNextMs\":769}]; create lists 1872 ms; session 7378 ms (includes CDP overhead); reconcile=\"Every line of the file is accounted for: 12000 lines → 12000 candidate rows → 11770 applications (230 exact duplicate rows merged). 8474 stuck + 418 to check + \""
+  },
+  {
+    "id": "U-18",
+    "title": "No JavaScript errors in the whole UI run",
+    "status": "PASS",
+    "expected": "none",
+    "actual": "[]"
+  }
+]

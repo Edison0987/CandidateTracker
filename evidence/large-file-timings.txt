@@ -1,0 +1,13 @@
+FLOW
+page ready (read + analyse + draw) after upload: 456 ms
+fix window opened: 256 ms | first screen: Missing or unreadable status date (418 rows)
+dates screen: 418 rows
+filter "plumber": 1 ms | 83 of 418 shown (the rest are kept, just hidden)
+filled blanks (visible only): 83
+save dates + recalculate 12,000 rows: 595 ms | next screen: Assessment Completed but no score (1008 rows)
+scores saved (all blank = skipped): 647 ms | next: No hiring manager (1764 rows, 1 job groups)
+"Set all to" on a job group: 3 ms
+managers saved: 624 ms | Ready to create the lists
+create lists (draw all emails): 947 ms | email cards: 2
+TOTAL since upload: 3532 ms
+(real time from navigation: 5 s)

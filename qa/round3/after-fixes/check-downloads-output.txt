@@ -1,0 +1,14 @@
+PASS browser-dana.eml real download: MIME shape, To/Subject/X-Unsent, PNG valid, PDF valid, CRLF only
+      expected: all true
+      actual:   shape=multipart/mixed[multipart/alternative[text/plain, multipart/related[text/html, image/png]], application/pdf]; headers={"to":"dana@example.com","subject":"Follow-up needed: 26 candidates (as of 12 Dec 2026)","xUnsent":"1"}; PNG true 1500x2814px 817 KB; PDF 3 pages 0.02 MB errs=[]; bare LF=0; file 1.1 MB
+PASS browser-large-dana.eml real download: MIME shape, To/Subject/X-Unsent, PNG valid, PDF valid, CRLF only
+      expected: all true
+      actual:   shape=multipart/mixed[multipart/alternative[text/plain, multipart/related[text/html, image/png]], application/pdf]; headers={"to":"","subject":"Follow-up needed: 4175 candidates (as of 12 Dec 2026)","xUnsent":"1"}; PNG true 1500x3721px 1224 KB; PDF 276 pages 3.41 MB errs=[]; bare LF=0; file 7.0 MB
+PASS browser-mike.pdf real download: PDF structure valid; page numbers
+      expected: valid, "Page N of M" on each page
+      actual:   1 pages, 0.01 MB, errs=[]; page 1 starts "Follow-up list: Mike Torres As of 12 Dec 2026 · 9 need a next step Need a next step (most overdue first) # Candidate Job Status Status date "
+PASS browser-large-dana.pdf real download: PDF structure valid; page numbers
+      expected: valid, "Page N of M" on each page
+      actual:   276 pages, 3.41 MB, errs=[]; page 1 starts "Follow-up list: Dana Wu As of 12 Dec 2026 · 4175 need a next step Need a next step (most overdue first) # Candidate Job Status Status date T"
+
+TOTAL 4 {"PASS":4}

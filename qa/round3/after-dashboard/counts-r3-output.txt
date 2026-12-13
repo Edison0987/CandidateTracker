@@ -1,0 +1,39 @@
+PASS  C-01   [Retake] Retake on a candidate NOT overdue (Assessment Completed 1 day ago): listed as stuck once, counts add up, overdue "—", next step "Arrange a retake"
+        expected: stuck 1, onTrack 1, overdue —, "Arrange a retake", note with reason
+        actual:   Rae Take: stuck days=1 overdue=0 action=Arrange a retake warnings=["Retake suggested by the office: test crashed"] | counts {"stuck":1,"onTrack":1,"apps":2} | email row {"n":1,"name":"Rae Take","email":"rae.take@x.com","job":"Plumber","status":"Assessment Completed","statusDate":"11 Dec 2026","wait":"1 day","overdue":"—","next":"Arrange a retake","notes":["Retake suggested by the office: test crashed"]} | inv []
+PASS  C-02   [Retake] A typed score wins over Retake (both given)
+        expected: on-track, score 75, no retake
+        actual:   Rae Take: on-track days=1 overdue=undefined action= warnings=[] scoreRaw=75 scoreFlag=undefined
+PASS  C-03   [Retake] Score not found: judged normally (overdue → stuck with normal action; not overdue → on track), note in email
+        expected: Old stuck (normal action), New on track, both noted
+        actual:   Old One: stuck days=11 overdue=9 action=Review results and call warnings=["Score not found in Discovered"] || New One: on-track days=1 overdue=undefined action= warnings=["Score not found in Discovered: not in system"]
+PASS  C-04   [Retake] Retake on a candidate whose record is in review (no date): stays in review, counted once
+        expected: review
+        actual:   No Date: review days=null overdue=undefined action= warnings=["Retake suggested by the office"] inv=[]
+PASS  C-05   [Retake] Retake with no manager: in "No hiring manager", listed once
+        expected: stuck, unassigned, once
+        actual:   Nm Gr: stuck days=1 overdue=0 action=Arrange a retake warnings=["Retake suggested by the office"] unassigned=1
+INFO  C-06   [Retake] Retake on a page card: "Overdue by" column for a not-overdue retake
+        expected: page and email agree
+        actual:   core overdueDays=0 → card shows "0 days" (app.js renderEmails), email shows "—"; reason column "Assessment needs to be retaken"
+PASS  C-10   [Delete] Sample, no deletes: invariants hold
+        expected: none
+        actual:   [] counts={"dataRows":47,"blankRows":0,"duplicateRowsMerged":1,"removedRows":0,"applications":44,"stuck":33,"onTrack":0,"closed":4,"review":7,"unassigned":10,"mergedLines":0,"wrappedLines":0,"linesAfterHeader":47}
+PASS  C-11   [Delete] Sample: owner sequence (pick line 6 for Rosa, delete lines 47 and 48): Rosa judged on line 6, 2 rows removed, invariants hold
+        expected: line 6 used, removedRows 2
+        actual:   Rosa Lopez: stuck days=25 overdue=18 action=Check date; record outcome warnings=[] line=6 removedRows=2 inv=[]
+PASS  C-12   [Delete] Delete every row of one application (both of Rosa's Plumber rows): application gone, rows still counted
+        expected: gone, counted
+        actual:   apps 44→43 removedRows=2 inv=[]
+INFO  C-13   [Delete] Pick a row in step 1, then delete THAT row in step 2: what is the candidate judged on, and is it flagged?
+        expected: the remaining row is used silently or the user is told their pick is gone
+        actual:   Rosa now uses line 48 (New candidate) outcome=stuck resolvedConflict=null; notes=[]
+INFO  C-14   [Delete] Delete every data row of a file: a clear fatal message (and nothing counted as lost)
+        expected: fatal message; UI must still offer undo (checked in browser)
+        actual:   fatal="Every candidate row has been removed. Undo some of the removed rows to see the lists."
+PASS  C-20   [Fuzz] 2,000 random combinations of deletes, row picks, retake/not-found, typed status/date/score over every fixture: invariants always hold
+        expected: 0 violations
+        actual:   1630 runs, 70515 rows deleted, 28615 score choices, 74 fatal (all rows deleted); violations=0 
+
+Build: core.js 22ff63473eb7  run 2026-12-13T01:57:20.984Z
+TOTAL 12 {"PASS":9,"INFO":3}
