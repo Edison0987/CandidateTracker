@@ -85,3 +85,57 @@ test('file notes use the new section name', () => {
   assert.ok(r.fileNotes.some((n) => /"Needs your attention"/.test(n)));
   assert.ok(!r.fileNotes.some((n) => /human check/.test(n)));
 });
+
+// ---- 13 Dec (later): fixing unknown statuses and damaged rows in the tool (decisions 41–43) ----
+
+test('a remembered spelling is read as the known status, with a note', () => {
+  const text = H + 'Zoe Hill,z@x.com,Plumber,Mike Torres,Assessment completedd,2026-11-20,\n';
+  assert.equal(run(text).applications[0].outcome, 'review');
+  const rules = Core.cloneRules(Core.DEFAULT_RULES);
+  rules.aliases = { 'assessment completedd': 'assessment completed' };
+  const a = run(text, { rules }).applications[0];
+  assert.equal(a.statusKey, 'assessment completed');
+  assert.equal(a.statusLabel, 'Assessment Completed');
+  assert.equal(a.outcome, 'stuck');
+  assert.ok(a.notes.some((n) => /read as Assessment Completed/.test(n)));
+});
+
+test('a status added by the office (no rank) is judged on its own day limit', () => {
+  const rules = Core.cloneRules(Core.DEFAULT_RULES);
+  rules.statuses['on hold'] = { label: 'On Hold', rank: null, thresholdDays: 5, reason: 'No progress recorded in "On Hold"', action: 'Ask why', short: 'Ask why', custom: true };
+  const r = run(H + 'Fay Lim,f@x.com,Plumber,Mike Torres,On Hold,2026-12-01,\nAl Bo,a@x.com,Plumber,Mike Torres,On Hold,2026-12-10,\n', { rules });
+  assert.equal(r.applications.find((a) => a.name === 'Fay Lim').outcome, 'stuck');
+  assert.equal(r.applications.find((a) => a.name === 'Fay Lim').action, 'Ask why');
+  assert.equal(r.applications.find((a) => a.name === 'Al Bo').outcome, 'on-track');
+  // Next to a known status, a status with no rank never counts as "went backwards".
+  const two = run(H + 'Fay Lim,f@x.com,Plumber,Mike Torres,Offer Sent,2026-11-20,\nFay Lim,f@x.com,Plumber,Mike Torres,On Hold,2026-12-01,\n', { rules });
+  assert.ok(!two.applications[0].reviewReasons.some((x) => /backwards/.test(x)));
+});
+
+test('a line break inside a name in an otherwise sound row becomes a space', () => {
+  const r = run(H + '"Row With\nLine Break",r@x.com,Plumber,Mike Torres,Interview Requested,2026-11-20,\n');
+  const a = r.applications[0];
+  assert.equal(a.name, 'Row With Line Break');
+  assert.equal(a.outcome, 'stuck');
+  assert.equal(r.counts.mergedLines, 0);
+  assert.equal(r.counts.wrappedLines, 1);
+  assert.ok(a.notes.some((n) => /Name had a line break/.test(n)));
+});
+
+test('a damaged row gets a best guess, and the office can correct its values', () => {
+  const text = H + 'Gus Tan,g@x.com,Plumber,Dana,Wu,Offer Sent,2026-11-19,\nShort Row,s@x.com,Plumber,Offer Sent,2026-11-19\nSound Row,o@x.com,Plumber,Mike Torres,Offer Sent,2026-11-19,\n';
+  const r = run(text);
+  const gus = r.applications.find((a) => a.name === 'Gus Tan');
+  assert.equal(gus.outcome, 'review');
+  assert.deepEqual(gus.rowGuess, { name: 'Gus Tan', email: 'g@x.com', job: 'Plumber', manager: 'Dana, Wu', status: 'Offer Sent', date: '2026-11-19', score: '' });
+  assert.equal(r.applications.find((a) => a.name === 'Short Row').rowGuess.status, 'Offer Sent', 'a missing value goes in the optional column');
+  const fixed = run(text, { rowEdits: { 2: { name: 'Gus Tan', email: 'g@x.com', job: 'Plumber', manager: 'Dana Wu', status: 'Offer Sent', date: '2026-11-19', score: '' } } });
+  const g2 = fixed.applications.find((a) => a.name === 'Gus Tan');
+  assert.equal(g2.outcome, 'stuck');
+  assert.equal(g2.assignedManager, 'Dana Wu');
+  assert.ok(g2.notes.some((n) => /corrected by you/.test(n)));
+  // An edit for a line that isn't damaged is ignored.
+  const ignored = run(text, { rowEdits: { 4: { name: 'X', email: 'x@x.com', job: 'J', manager: 'M', status: 'Offer Sent', date: '2026-11-19', score: '' } } });
+  assert.ok(ignored.applications.some((a) => a.name === 'Sound Row'));
+  assert.ok(!ignored.applications.some((a) => a.name === 'X'));
+});

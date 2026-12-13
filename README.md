@@ -32,7 +32,9 @@ It runs entirely on your computer, in your web browser. Nothing is uploaded anyw
    - **Needs your attention** (step 8): everyone the tool still can't judge safely, with what is wrong and a **next step for you**. Dates can be corrected right here:
      - a date in the future, or more than a year old: type the right date (for an old date you can also tick **Date is correct**, and the candidate is judged on it);
      - a date that could be read two ways (05/11/2026 = 5 Nov or 11 May) or the wrong way round for this file: click the right reading (or type the date). **Use the file's usual reading for all** fills every blank one in one click;
-     - unknown statuses (such as "On Hold") and damaged rows have no box: the next step says what to fix in Discovered (or add the status under ⚙ Settings → Finished statuses).
+     - an **unknown status** (a typo such as "Assessment completedd", or one the tool doesn't know, such as "On Hold"): click **Did you mean Assessment Completed?** or pick the right status from the list, and the spelling is remembered for next week. Or choose **Keep "On Hold" as a new status**, give it a day limit and a next step, and it is judged like the others from then on. Both are listed, and can be removed, in **⚙ Settings**;
+     - a **damaged row** with too many or too few values (usually an unquoted comma, e.g. a manager written "Dana, Wu"): click **Edit this row**. The boxes are filled in with the tool's best guess; check them against Discovered and save. This report only, with undo under "Details you filled in";
+     - a row really run together by a stray quote mark still has to be fixed in the file.
 
      These candidates stay out of the managers' emails until they are fixed (the email only says their record is being checked).
    - **Summary**, then **Send emails** (step 9): the summary starts with the same boxes as the top of the page (rows read, applications, stuck, need your attention, no manager assigned, on track, finished) and the line-count check, already counting your changes, then a table of every change; **Next: send the emails →** creates the lists and walks through the managers **one at a time**. Each screen shows who it goes to, the subject and a preview of the email, with the same **Send with…** button as on the page (see "Emails to send" below). Clicking Send marks that manager **Sent ✓** (the tool can't see your email app, so **undo** removes the mark if you didn't send it). **Next manager →** moves on; the row of names at the top jumps to anyone. A manager with no address saved shows **Add it in step 7**, which goes back to that screen and then returns here. Managers with nobody stuck still get their on-track list. Managers whose candidates are all finished (for example all Rejected) get no email this week, as step 7 says, but they are still shown in the row of names, marked "–", with their list and "no email needed", so you know. The last screen, **All done**, lists who was sent and who wasn't, with **Open** to go back to any of them. Sent marks are for this report only; they also show on the page next to each email and in the menu.
@@ -85,7 +87,8 @@ The export doesn't show calls or interview dates. So "stuck" means *the record h
 - **Duplicate rows:** identical rows for the same person and job are merged, and the page says so.
 - **People sharing an email:** rows are only treated as the same application when the email, job **and name** all match. Two different people on one family email (or on `n/a`) are kept separate and flagged "check they really are different candidates".
 - **Placeholders:** values such as `N/A`, `TBD`, `-`, `none` or `Unassigned` are treated as blank (no manager, no email), never as a real person. The page says how many it found.
-- **Damaged rows:** a row with too many values (usually an unquoted comma, e.g. `Smith, Joe`) or missing required values goes to "Needs your attention". Its hiring manager is not trusted, so a shifted column can never create a fake manager.
+- **Damaged rows:** a row with too many values (usually an unquoted comma, e.g. `Smith, Joe`) or missing required values goes to "Needs your attention", where you can correct its values (Edit this row). Until then its hiring manager is not trusted, so a shifted column can never create a fake manager.
+- **Line breaks inside a value** (typed with Alt+Enter, e.g. a name on two lines): if the row is otherwise sound (the quote is closed and it has one value per column), the line break is read as a space and the page notes it.
 - **Extra empty value at the end of every row:** some exports end each row with a comma that the column headings don't have. When nearly every row does this, the empty values are ignored and the page says so. A row with even more values than that (an unquoted comma in a name) still goes to review.
 - **Quote marks:** a quote inside a name (`Pipe 5" Guy`) is just text. A value in quotes that runs over two lines, such as a note typed with Alt+Enter in Excel, is read as part of its row and counted in the line check. A quote that opens and never closes can run several lines together; the tool counts those lines, warns you, and sends that row to review.
 - **Finished statuses:** Rejected, Hired and Withdrawn count as finished (never stuck). You can add others, such as "On Hold", in **⚙ Settings**. Any other unknown status goes to "Needs your attention".
@@ -114,7 +117,7 @@ Manager email addresses, remembered job → manager choices and changed threshol
 # open the tool
 index.html                     (double-click it, or open it from the browser's File menu)
 
-# run the automated tests (72 tests in 5 files, about 1 second)
+# run the automated tests (76 tests in 5 files, about 1 second)
 npm test                       (or: node --test tests/core.test.js tests/qa-regressions.test.js tests/export.test.js tests/qa-round3-fixes.test.js)
 
 # make a large test file (data/large-12000.csv) to try in the page
@@ -171,6 +174,7 @@ The sample export is `data/sample.csv`. To see the same numbers as the tests and
 | `send-with-menu.png` | The "Send with…" menu: Gmail, Outlook on the web, Outlook desktop, Apple Mail |
 | `fix-summary-dashboard.png` | The fix-window summary: this week's result boxes (with the changes counted in) above the table of changes |
 | `needs-attention-step.png` | Fix window step 8: dates to pick or correct, and next steps for what can only be fixed in Discovered (from `tests/fixtures/attention.csv`) |
+| `fix-status-and-row.png` | Step 8: an unknown status kept as a new status, a damaged row being corrected, and "Did you mean…?" for a typo |
 | `gmail-guide.png` | The steps shown on the right while Gmail is open on the left |
 | `finished-manager-card.png` | A manager whose candidates are all finished: no email, but shown on the page |
 | `send-emails-step.png` | Step 8 of the fix window: one manager at a time, marked Sent ✓ after Send with Gmail |

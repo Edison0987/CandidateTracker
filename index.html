@@ -188,11 +188,19 @@
   .finished-mgr { background: #fafbfc; }
   .finished-mgr h3 { color: var(--muted); }
   .muted-link { color: var(--muted) !important; }
-  .att-table td { vertical-align: top; }
+  .fix-table.att-table td { vertical-align: top; }
   .att-why { font-size: 13px; max-width: 260px; }
   .att-picks { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
   .att-pick { font-size: 12px; padding: 3px 8px; }
   .att-next { font-size: 13px; }
+  .att-edit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; margin: 8px 0 4px; }
+  .att-edit label { display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
+  .att-edit input { font-size: 13px; padding: 4px 6px; width: 100%; min-width: 0; box-sizing: border-box; }
+  .att-new { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; font-size: 13px; }
+  .att-new .att-days { width: 64px; }
+  .att-new .att-action { flex: 1 1 200px; }
+  .att-status { max-width: 100%; }
+  .att-pick-status { font-size: 12px; padding: 3px 8px; }
   .att-ok { display: inline-flex; gap: 4px; align-items: center; margin-left: 4px; }
   .send-nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
   .send-chip { font-size: 12px; padding: 3px 10px; border-radius: 12px; background: #fff; border: 1px solid var(--line); color: var(--ink); cursor: pointer; }

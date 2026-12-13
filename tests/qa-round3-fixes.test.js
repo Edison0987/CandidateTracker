@@ -34,9 +34,18 @@ test('N1 guard: a quote that swallows whole rows is still caught, closed or not'
   assert.equal(r.counts.mergedLines, 1);
   assert.ok(r.review.some((a) => a.name === 'Cara Diaz'));
   assert.ok(linesOk(r.counts));
-  // A line break inside a required value (the name) is never a normal row.
+  // A line break inside a required value (the name) is fine when the row is otherwise sound
+  // (changed by the product owner, 13 Dec, decision 41; before, this was always a stray quote).
   const inName = [H, '"Ann', 'One",ann@x.com,Plumber,Mike Torres,Offer Sent,2026-11-10,'].join('\n') + '\n';
-  assert.equal(run(inName).counts.mergedLines, 1);
+  const rn = run(inName);
+  assert.equal(rn.counts.mergedLines, 0);
+  assert.equal(rn.counts.wrappedLines, 1);
+  assert.equal(rn.applications[0].name, 'Ann One');
+  assert.equal(rn.applications[0].outcome, 'stuck');
+  assert.ok(rn.applications[0].notes.some((n) => /line break/.test(n)));
+  // ...but not when the row is short of values, as a stray quote leaves it.
+  const shortRow = [H, '"Ann', 'One",ann@x.com,Plumber,Offer Sent,2026-11-10,'].join('\n') + '\n';
+  assert.equal(run(shortRow).counts.mergedLines, 1);
 });
 
 test('N2: an extra empty value at the end of every row (heading row without it) is ignored', () => {

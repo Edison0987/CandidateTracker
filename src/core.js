@@ -320,6 +320,53 @@
   }
 
   /**
+   * Best guess at a row with the wrong number of values. Too many: join neighbouring values
+   * (an unquoted comma, e.g. "Smith, Joe") where that gives a real email, a known status and a
+   * readable date in the right columns. Too few: the values as read. Returns field -> text.
+   */
+  function guessRow(row, expected, map, rules) {
+    var cells = row.map(clean);
+    function score(c) {
+      var n = 0;
+      function at(f) { return map[f] === undefined ? '' : (c[map[f]] || ''); }
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(at('email'))) n += 2;
+      var k = keyOf(at('status'));
+      if (k && (rules.statuses[k] || rules.closedStatuses[k] || (rules.aliases && rules.aliases[k]))) n += 2;
+      if (parseDate(at('statusDate')).date) n += 2;
+      var sc = at('score');
+      if (!sc || /^-?\d+(\.\d+)?%?$/.test(sc)) n += 1;
+      return n;
+    }
+    // When several choices fit equally well, the comma is most likely in a person's name
+    // ("Torres, Mike"), then the job; a missing value is most likely an optional one.
+    var prefer = ['manager', 'name', 'job', 'score'].map(function (f) { return map[f]; });
+    function rank(i) { var p = prefer.indexOf(i); return p === -1 ? prefer.length : p; }
+    function pick(cands) {
+      var best = null;
+      cands.forEach(function (c) {
+        var sc2 = score(c.cells);
+        if (!best || sc2 > best.score || (sc2 === best.score && rank(c.at) < rank(best.at))) best = { cells: c.cells, score: sc2, at: c.at };
+      });
+      return best.cells;
+    }
+    while (cells.length > expected) {
+      var joins = [];
+      for (var i = 0; i < cells.length - 1; i++) joins.push({ at: i, cells: cells.slice(0, i).concat([cells[i] + ', ' + cells[i + 1]]).concat(cells.slice(i + 2)) });
+      cells = pick(joins);
+    }
+    while (cells.length < expected) {
+      var gaps = [];
+      for (var g = 0; g <= cells.length; g++) gaps.push({ at: g, cells: cells.slice(0, g).concat(['']).concat(cells.slice(g)) });
+      cells = pick(gaps);
+    }
+    var out = {};
+    ['name', 'email', 'job', 'manager', 'status', 'statusDate', 'score'].forEach(function (f) {
+      out[f === 'statusDate' ? 'date' : f] = map[f] === undefined ? '' : (cells[map[f]] || '');
+    });
+    return out;
+  }
+
+  /**
    * Parses one date cell. Returns { date: Date|null, format, problem, ambiguous }.
    * Dates are UTC midnight so day arithmetic never shifts with time zones.
    * convention says how this file writes slash dates (see slashConvention);
@@ -478,6 +525,7 @@
     var removedLines = options.removedLines || {};
     var jobDefaults = options.jobDefaults || {};
     var overrides = options.overrides || {};
+    var rowEdits = options.rowEdits || {};    // { line: { name, email, job, manager, status, date, score } } damaged rows corrected by the office
     var reportDate = toReportDate(options.reportDate);
 
     var result = {
@@ -594,7 +642,9 @@
       var looksLikeRow = Math.max(2, expected - 2);   // a swallowed row has about one delimiter per column
       return row.every(function (c, ci) {
         if (!/[\r\n]/.test(c)) return true;
-        if (requiredIdx.indexOf(ci) !== -1) return false;
+        // A name, status or date with a line break (typed with Alt+Enter) is fine only when the
+        // row has exactly one value per column; a stray quote usually leaves too few.
+        if (requiredIdx.indexOf(ci) !== -1 && row.length !== expected) return false;
         return c.split(/\r\n|\n|\r/).every(function (seg) { return seg.split(parsed.delimiter).length - 1 < looksLikeRow; });
       });
     }
@@ -651,6 +701,10 @@
       if (endLine > rec.line && wrappedNormally(row, r)) {
         counts.wrappedLines += endLine - rec.line;
         endLine = rec.line;   // a normal row: judged like any other
+        [['name', 'Name'], ['status', 'Status'], ['statusDate', 'Status date']].forEach(function (f) {
+          var idx = map[f[0]];
+          if (idx !== undefined && /[\r\n]/.test(row[idx] || '')) rec.notes.push(f[1] + ' had a line break inside it; read as "' + clean(row[idx]) + '"');
+        });
       }
       if (endLine > rec.line) {
         counts.mergedLines += endLine - rec.line;
@@ -671,6 +725,18 @@
           rec.notes.push('Row has fewer values than there are columns; missing values treated as blank');
         }
       }
+      // A best guess at the right values, offered to the office to check (too many or too few values).
+      if (endLine === rec.line && rec.problems.length && row.length !== expected) rec.rowGuess = guessRow(row, expected, map, rules);
+      rec.valueCount = row.length;
+      var edit = endLine === rec.line && rec.problems.length ? rowEdits[rec.line] : null;
+      if (edit) {
+        rec.name = clean(edit.name); rec.email = clean(edit.email).toLowerCase(); rec.job = clean(edit.job);
+        rec.manager = clean(edit.manager); rec.statusRaw = clean(edit.status); rec.dateRaw = clean(edit.date); rec.scoreRaw = clean(edit.score);
+        if (PLACEHOLDER_RE.test(rec.manager)) rec.manager = '';
+        rec.problems = [];
+        rec.edited = true;
+        rec.notes.push('Row values corrected by you for this report (the file has ' + plural(row.length, 'value') + ' on this row for ' + expected + ' columns)');
+      }
       rec.malformed = rec.problems.length > 0;
       var d = parseDate(rec.dateRaw, conv.convention);
       rec.date = d.date;
@@ -681,6 +747,8 @@
       if (d.format) result.stats.dateFormats[d.format] = (result.stats.dateFormats[d.format] || 0) + 1;
       else result.stats.dateProblems[d.problem] = (result.stats.dateProblems[d.problem] || 0) + 1;
       rec.statusKey = keyOf(rec.statusRaw);
+      // A spelling the office said means a known status (e.g. "Assessment completedd").
+      if (rules.aliases && rules.aliases[rec.statusKey]) rec.statusKey = rules.aliases[rec.statusKey];
       if (removedLines[rec.line]) { rec.removed = true; counts.removedRows++; result.removed.push(rec); continue; }
       records.push(rec);
       if (!rec.malformed && rec.date && (!result.latestStatusDate || rec.date > result.latestStatusDate) && rec.date <= reportDate) {
@@ -1054,6 +1122,9 @@
     app.problems.forEach(function (p) { if (app.notes.indexOf(p) === -1) app.notes.push(p); });
     app.dateAmbiguous = current.dateAmbiguous || null;
     app.dateReadings = current.dateReadings || null;
+    app.rowGuess = current.rowGuess || null;
+    app.valueCount = current.valueCount;
+    app.edited = !!current.edited;
     app.sharedWith = current.sharedWith || null;
     distinct.forEach(function (rec) {
       rec.notes.forEach(function (n) { if (app.notes.indexOf(n) === -1) app.notes.push(n); });
@@ -1101,8 +1172,11 @@
       else app.warnings.push('Status is "Assessment Completed" but there is no assessment score');
     }
 
+    if (app.statusKey && keyOf(app.statusRaw) !== app.statusKey && info) {
+      app.notes.push('Status "' + app.statusRaw + '" read as ' + info.rule.label + ' (a spelling you saved in Settings)');
+    }
     if (!app.statusKey) app.reviewReasons.push('No status');
-    else if (!info) app.reviewReasons.push('Unknown status "' + app.statusRaw + '". If it means the process is over, add it under Settings → Finished statuses; otherwise fix it in the export');
+    else if (!info) app.reviewReasons.push('Unknown status "' + app.statusRaw + '": the tool has no rule for it (a typo, or a status it doesn\'t know yet)');
 
     if (info && info.kind === 'closed' && !app.reviewReasons.length) {
       app.outcome = 'closed';

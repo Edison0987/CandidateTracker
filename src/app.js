@@ -23,6 +23,10 @@
       thresholds: s.thresholds && typeof s.thresholds === 'object' ? s.thresholds : {},     // { statusKey: days }
       // Statuses that end the process (never stuck). null = the defaults (Rejected, Hired, Withdrawn).
       finished: Array.isArray(s.finished) ? s.finished : null,
+      // Spellings that mean a known status, e.g. { "assessment completedd": "assessment completed" }.
+      statusAliases: s.statusAliases && typeof s.statusAliases === 'object' ? s.statusAliases : {},
+      // Statuses added by the office: [{ label, thresholdDays, action }].
+      extraStatuses: Array.isArray(s.extraStatuses) ? s.extraStatuses : [],
       signature: typeof s.signature === 'string' ? s.signature : ''
     };
   }
@@ -61,6 +65,13 @@
 
   function currentRules() {
     var rules = Core.cloneRules(Core.DEFAULT_RULES);
+    settings.extraStatuses.forEach(function (x) {
+      var k = Core.keyOf(x.label);
+      if (!k || rules.statuses[k]) return;
+      var action = String(x.action || '').trim() || 'Follow up on this candidate.';
+      rules.statuses[k] = { label: x.label, rank: null, thresholdDays: x.thresholdDays, custom: true,
+        reason: 'No progress recorded in "' + x.label + '"', action: action, short: action.length > 40 ? action.slice(0, 38) + '…' : action };
+    });
     Object.keys(settings.thresholds).forEach(function (k) {
       var n = settings.thresholds[k];
       if (rules.statuses[k] && typeof n === 'number' && n >= 0) rules.statuses[k].thresholdDays = n;
@@ -69,6 +80,11 @@
     finishedLabels().forEach(function (label) {
       var k = Core.keyOf(label);
       if (k && !rules.statuses[k]) rules.closedStatuses[k] = { label: label, rank: 100 };
+    });
+    rules.aliases = {};
+    Object.keys(settings.statusAliases).forEach(function (from) {
+      var to = settings.statusAliases[from];
+      if (rules.statuses[to] || rules.closedStatuses[to]) rules.aliases[from] = to;
     });
     return rules;
   }
@@ -96,6 +112,7 @@
     overrides: {},       // { appKey: { status, date, score } } typed in by the user, this file only
     rowChoices: {},      // { appKey: line } which of several disagreeing rows to use, this file only
     removedLines: {},    // { line: true } rows deleted under "Multiple applications for the same candidate", this file only
+    rowEdits: {},        // { line: { name, email, job, manager, status, date, score } } damaged rows corrected in step 8, this file only
     fixStatus: 'none',   // 'new' (just uploaded) | 'pending' (lists held back) | 'done'
     sent: {},            // { managerKey: { app, at } } emails marked as sent when Send was clicked, this file only
     autoWizard: false    // open the fix wizard once the upload log is closed
@@ -399,6 +416,7 @@
       state.overrides = {};
       state.rowChoices = {};
       state.removedLines = {};
+      state.rowEdits = {};
       state.sent = {};
       state.fixStatus = 'new';
       state.autoWizard = true;
@@ -514,7 +532,8 @@
         assignments: settings.assignments, jobDefaults: jobDefaults,
         overrides: state.overrides,
         rowChoices: state.rowChoices,
-        removedLines: state.removedLines
+        removedLines: state.removedLines,
+        rowEdits: state.rowEdits
       });
     } catch (e) {
       // core.analyze is designed not to throw; if it does, say so plainly instead of a blank page.
@@ -1084,15 +1103,21 @@
     $('ruleTable').innerHTML = '<tr><th>Status</th><th>Stuck after more than</th></tr>' +
       Object.keys(rules.statuses).map(function (k) {
         var s = rules.statuses[k];
-        var changed = s.thresholdDays !== Core.DEFAULT_RULES.statuses[k].thresholdDays;
-        return '<tr><td>' + esc(s.label) + '</td><td><input type="number" min="0" max="365" data-k="' + esc(k) + '" value="' + s.thresholdDays + '"> days' +
-          (changed ? ' <span class="tag warn">changed</span>' : '') + '</td></tr>';
+        var def = Core.DEFAULT_RULES.statuses[k];
+        var changed = def && s.thresholdDays !== def.thresholdDays;
+        return '<tr><td>' + esc(s.label) + (s.custom ? '<div class="muted small">Next step: ' + esc(s.action) + '</div>' : '') + '</td><td><input type="number" min="0" max="365" data-k="' + esc(k) + '" value="' + s.thresholdDays + '"> days' +
+          (changed ? ' <span class="tag warn">changed</span>' : '') +
+          (s.custom ? ' <span class="tag">added by you</span> <button type="button" class="link extraDel" data-label="' + esc(s.label) + '">remove</button>' : '') + '</td></tr>';
       }).join('') +
       '<tr><th colspan="2" style="padding-top:14px">Finished statuses <span class="muted" style="font-weight:normal">(never stuck, never in a manager\'s list)</span></th></tr>' +
       Object.keys(rules.closedStatuses).map(function (k) {
         return '<tr><td>' + esc(rules.closedStatuses[k].label) + '</td><td class="muted">finished · <button type="button" class="link finDel" data-label="' +
           esc(rules.closedStatuses[k].label) + '">remove</button></td></tr>';
       }).join('') +
+      (Object.keys(rules.aliases).length ? '<tr><th colspan="2" style="padding-top:14px">Remembered spellings <span class="muted" style="font-weight:normal">(read as the status on the right)</span></th></tr>' +
+        Object.keys(rules.aliases).map(function (from) {
+          return '<tr><td>"' + esc(from) + '"</td><td>→ ' + esc(statusLabelOf(rules.aliases[from])) + ' · <button type="button" class="link aliasDel" data-from="' + esc(from) + '">remove</button></td></tr>';
+        }).join('') : '') +
       '<tr><td colspan="2"><input type="text" id="finNew" placeholder="e.g. On Hold, Position closed" style="width:60%"> <button type="button" id="finAdd">Add finished status</button></td></tr>';
     Array.prototype.forEach.call($('ruleTable').querySelectorAll('input[data-k]'), function (inp) {
       inp.addEventListener('change', function () {
@@ -1106,6 +1131,20 @@
         var label = b.getAttribute('data-label');
         settings.finished = finishedLabels().filter(function (l) { return Core.keyOf(l) !== Core.keyOf(label); });
         saveSettings(); render(); toast('"' + label + '" is no longer a finished status');
+      });
+    });
+    Array.prototype.forEach.call($('ruleTable').querySelectorAll('.extraDel'), function (b) {
+      b.addEventListener('click', function () {
+        var label = b.getAttribute('data-label');
+        settings.extraStatuses = settings.extraStatuses.filter(function (x) { return Core.keyOf(x.label) !== Core.keyOf(label); });
+        delete settings.thresholds[Core.keyOf(label)];
+        saveSettings(); render(); toast('"' + label + '" removed: candidates with it go back to "Needs your attention"');
+      });
+    });
+    Array.prototype.forEach.call($('ruleTable').querySelectorAll('.aliasDel'), function (b) {
+      b.addEventListener('click', function () {
+        delete settings.statusAliases[b.getAttribute('data-from')];
+        saveSettings(); render(); toast('Spelling removed');
       });
     });
     function addFinished() {
@@ -1203,7 +1242,7 @@
     // Everyone still in "Needs your attention" that the steps above don't cover.
     // Dates can be fixed here; the rest get a next step for the office manager.
     { id: 'attention', title: 'Needs your attention', chip: 'Needs your attention', field: 'date', many: 'dates',
-      need: function (a) { return !!dateIssue(a) && catById('attention').show(a); },
+      need: function (a) { return !!attentionFix(a) && catById('attention').show(a); },
       show: function (a) { return a.outcome === 'review' && !catById('conflict').need(a) && !catById('status').need(a) && !catById('date').need(a); } }
   ];
 
@@ -1219,7 +1258,47 @@
     if (a.date && a.reviewReasons.some(function (r) { return /more than a year before the report date/.test(r); })) return 'old';
     return null;
   }
+  /** What can be fixed in step 8: 'row' (damaged row: edit its values), 'status' (unknown
+   *  status: pick the right one or add it), 'date', or null (next step only). */
+  function attentionFix(a) {
+    if (a.outcome !== 'review') return null;
+    if (a.malformed) return a.rowGuess ? 'row' : null;
+    if (unknownStatus(a)) return 'status';
+    return dateIssue(a) ? 'date' : null;
+  }
+  function unknownStatus(a) {
+    if (!a.statusKey) return false;
+    var rules = currentRules();
+    return !rules.statuses[a.statusKey] && !rules.closedStatuses[a.statusKey];
+  }
+  /** The known status that looks most like what was typed ("Assessment completedd"), or ''. */
+  function closestStatus(raw) {
+    var rules = currentRules();
+    var t = Core.keyOf(raw), best = '', bestD = Infinity;
+    function dist(a, b) {
+      var prev = [], cur, i, j;
+      for (j = 0; j <= b.length; j++) prev[j] = j;
+      for (i = 1; i <= a.length; i++) {
+        cur = [i];
+        for (j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        prev = cur;
+      }
+      return prev[b.length];
+    }
+    Object.keys(rules.statuses).concat(Object.keys(rules.closedStatuses)).forEach(function (k) {
+      var d = dist(t, k);
+      if (d < bestD) { bestD = d; best = k; }
+    });
+    return best && bestD <= Math.max(2, Math.round(t.length * 0.3)) ? best : '';
+  }
+  function statusLabelOf(k) {
+    var rules = currentRules();
+    return (rules.statuses[k] || rules.closedStatuses[k] || { label: k }).label;
+  }
+  var ROW_FIELDS = [['name', 'Name'], ['email', 'Email'], ['job', 'Job'], ['manager', 'Hiring manager'], ['status', 'Status'], ['date', 'Status date'], ['score', 'Score']];
+
   function nextStepFor(a) {
+    if (a.malformed && a.rowGuess) return 'Click "Edit this row", check the values against Discovered (the tool has filled in its best guess) and save. This report only.';
     if (a.malformed) return 'This row of the export is damaged (often a stray quote mark or an unquoted comma), so its values may be in the wrong columns. Fix it in the file or in Discovered, then upload again.';
     var issue = dateIssue(a);
     if (issue === 'pick') return 'Check the date in Discovered and pick the right one.';
@@ -1228,7 +1307,7 @@
     if (a.conflict) return 'Pick the correct row in Fix missing details, step 1 (Clashing details).';
     if (!a.statusKey) return 'Add the status in Fix missing details, step 3 (Missing status).';
     if (!a.date && a.dateProblem) return 'Add the status date in Fix missing details, step 4 (Missing status dates).';
-    if (a.reviewReasons.some(function (r) { return /^Unknown status/.test(r); })) return 'Check the status in Discovered. If it means the process is over, add it under ⚙ Settings → Finished statuses; otherwise correct it in Discovered.';
+    if (unknownStatus(a)) return 'Pick the status it should be, or add it as a new status with its own day limit. Either is remembered for next time (⚙ Settings).';
     return 'Check this candidate in Discovered.';
   }
   function readingText(iso) { return Core.formatDate(Core.parseDate(iso).date); }
@@ -1419,16 +1498,34 @@
     } else if (catId === 'manager') {
       html += managerTableHtml(rows);
     } else if (catId === 'attention') {
-      var nFix = rows.filter(dateIssue).length;
+      var nFix = rows.filter(attentionFix).length;
+      var rulesNow = currentRules();
       html = '<p class="fix-cat">' + plural(rows.length, 'candidate') + ' the tool could not judge safely, so they are <b>not</b> in the managers\' emails yet. ' +
-        (nFix ? plural(nFix, 'date') + ' can be corrected here: <b>leave a row blank to skip it</b>. ' : '') +
+        (nFix ? nFix + ' can be fixed here: <b>leave a row blank to skip it</b>. ' : '') +
         (rows.length > nFix ? 'For the others, the next step says what to do in Discovered.' : '') + '</p>' +
         '<div class="fix-table-wrap"><table class="fix-table att-table"><tr><th>Candidate</th><th>Job</th><th>Status</th><th>What is wrong</th><th>Fix, or next step</th></tr>' +
         rows.map(function (a) {
           var o = state.overrides[a.key] || {};
-          var issue = dateIssue(a);
+          var fix = attentionFix(a);
+          var issue = fix === 'date' ? dateIssue(a) : null;
           var cell;
-          if (issue) {
+          if (fix === 'row') {
+            var vals = state.rowEdits[a.line] || a.rowGuess;
+            cell = '<button type="button" class="att-edit-btn">Edit this row</button>' +
+              '<div class="att-edit hidden" data-line="' + esc(a.line) + '">' + ROW_FIELDS.map(function (f) {
+                return '<label><span>' + esc(f[1]) + '</span><input type="text" class="att-f" data-f="' + f[0] + '" value="' + esc(vals[f[0]] || '') + '"></label>';
+              }).join('') + '</div><div class="row-err"></div><div class="muted small">' + esc(nextStepFor(a)) + '</div>';
+          } else if (fix === 'status') {
+            var near = closestStatus(a.statusRaw);
+            var optList = function (obj) { return Object.keys(obj).map(function (k) { return '<option value="' + esc(k) + '">' + esc(obj[k].label) + '</option>'; }).join(''); };
+            cell = (near ? '<div class="att-picks"><button type="button" class="att-pick-status" data-v="' + esc(near) + '">Did you mean ' + esc(statusLabelOf(near)) + '?</button></div>' : '') +
+              '<select class="att-status" data-raw="' + esc(a.statusRaw) + '"><option value="">— leave for now —</option>' +
+              '<optgroup label="Change it to">' + optList(rulesNow.statuses) + optList(rulesNow.closedStatuses) + '</optgroup>' +
+              '<option value="__new">Keep "' + esc(a.statusRaw) + '" as a new status…</option></select>' +
+              '<div class="att-new hidden">Stuck after more than <input type="number" class="att-days" min="0" max="365" value="7"> days' +
+              '<input type="text" class="att-action" maxlength="80" placeholder="Next step, e.g. Chase the background check"></div>' +
+              '<div class="row-err"></div><div class="muted small">' + esc(nextStepFor(a)) + '</div>';
+          } else if (issue) {
             cell = (issue === 'pick' ? '<div class="att-picks">' + a.dateReadings.map(function (iso) {
                 return '<button type="button" class="att-pick" data-v="' + esc(iso) + '">' + esc(readingText(iso)) + '</button>';
               }).join(a.dateReadings.length > 1 ? ' <span class="muted small">or</span> ' : '') + '</div>' : '') +
@@ -1438,7 +1535,7 @@
           } else {
             cell = '<span class="att-next">' + esc(nextStepFor(a)) + '</span>';
           }
-          return '<tr data-key="' + esc(a.key) + '"' + (issue ? ' data-possible' : '') + '><td><b>' + esc(a.name || '(no name)') + '</b><div class="muted small">' + esc(a.email || '(no email)') + ' · line ' + esc(a.lines.join(', ')) + '</div></td>' +
+          return '<tr data-key="' + esc(a.key) + '"' + (fix ? ' data-possible' : '') + '><td><b>' + esc(a.name || '(no name)') + '</b><div class="muted small">' + esc(a.email || '(no email)') + ' · line ' + esc(a.lines.join(', ')) + '</div></td>' +
             '<td>' + esc(a.job || '—') + '</td><td>' + esc(a.statusLabel || a.statusRaw || '—') + '</td>' +
             '<td class="att-why">' + a.reviewReasons.map(esc).join('<br>') + '</td><td>' + cell + '</td></tr>';
         }).join('') + '</table></div>' +
@@ -1531,7 +1628,7 @@
     }
     if (catId === 'attention') {
       var nPick = rowsFor('attention').filter(function (a) { return dateIssue(a) === 'pick'; }).length;
-      bulk = '<label class="fix-bulk"><input type="checkbox" id="fixOnlyPossible"> Only show dates I can fix</label>' +
+      bulk = '<label class="fix-bulk"><input type="checkbox" id="fixOnlyPossible"> Only show rows I can fix</label>' +
         (nPick ? '<button type="button" id="fixPickAll" title="Fills every blank date that could be read two ways with the reading this file normally uses">Use the file\'s usual reading for all ' + nPick + '</button>' : '');
     }
     if (catId === 'multi') {
@@ -1583,6 +1680,27 @@
       b.addEventListener('click', function () {
         var inp = b.closest('td').querySelector('.fix-in');
         if (inp && !inp.disabled) { inp.value = b.getAttribute('data-v'); inp.classList.remove('invalid'); }
+      });
+    });
+    Array.prototype.forEach.call(body.querySelectorAll('.att-edit-btn'), function (b) {
+      b.addEventListener('click', function () {
+        var tr = b.closest('tr'), form = tr.querySelector('.att-edit');
+        var open = form.classList.toggle('hidden') === false;
+        if (open) tr.setAttribute('data-editing', '1'); else tr.removeAttribute('data-editing');
+        b.textContent = open ? 'Cancel edit' : 'Edit this row';
+        if (open) { var first = form.querySelector('input'); if (first) first.focus(); }
+      });
+    });
+    Array.prototype.forEach.call(body.querySelectorAll('.att-status'), function (sel) {
+      sel.addEventListener('change', function () {
+        sel.closest('td').querySelector('.att-new').classList.toggle('hidden', sel.value !== '__new');
+      });
+    });
+    Array.prototype.forEach.call(body.querySelectorAll('.att-pick-status'), function (b) {
+      b.addEventListener('click', function () {
+        var sel = b.closest('td').querySelector('.att-status');
+        sel.value = b.getAttribute('data-v');
+        sel.dispatchEvent(new Event('change'));
       });
     });
     Array.prototype.forEach.call(body.querySelectorAll('.fix-ok'), function (c) {
@@ -1839,6 +1957,27 @@
       inp.classList.toggle('invalid', !!msg);
       if (msg) errors++;
     });
+    if (catId === 'attention') {
+      Array.prototype.forEach.call(body.querySelectorAll('tr[data-key]'), function (tr) {
+        var msg = '';
+        var sel = tr.querySelector('.att-status');
+        if (sel && sel.value === '__new') {
+          var dv = String(tr.querySelector('.att-days').value || '').trim();
+          if (!/^\d+$/.test(dv) || +dv > 365) msg = 'Enter the number of days (0 to 365)';
+        }
+        if (tr.getAttribute('data-editing')) {
+          var nm = tr.querySelector('.att-f[data-f="name"]').value.trim();
+          var st = tr.querySelector('.att-f[data-f="status"]').value.trim();
+          var dt = tr.querySelector('.att-f[data-f="date"]').value.trim();
+          if (!nm || !st || !dt) msg = 'Name, status and status date are needed';
+          else if (!Core.parseDate(dt).date) msg = 'The status date is not a date the tool can read';
+        }
+        if (!msg) return;
+        var err = tr.querySelector('.row-err');
+        if (err) err.textContent = msg;
+        errors++;
+      });
+    }
     if (errors) {
       $('fixError').textContent = plural(errors, 'row needs', 'rows need') + ' fixing (marked in red), or clear them to skip.';
       return;
@@ -1918,10 +2057,39 @@
       });
       saveSettings();
     } else if (catId === 'attention') {
+      var settingsChanged = false;
+      wiz.attText = wiz.attText || {};
       Array.prototype.forEach.call(body.querySelectorAll('tr[data-key]'), function (tr) {
+        var key = tr.getAttribute('data-key');
+        var form = tr.querySelector('.att-edit');
+        if (form) {
+          var line = form.getAttribute('data-line');
+          if (tr.getAttribute('data-editing')) {
+            var vals = {};
+            Array.prototype.forEach.call(form.querySelectorAll('.att-f'), function (i) { vals[i.getAttribute('data-f')] = i.value.trim(); });
+            state.rowEdits[line] = vals;
+            savedCount++;
+          }
+          return;
+        }
+        var sel = tr.querySelector('.att-status');
+        if (sel) {
+          var raw = sel.getAttribute('data-raw'), rawKey = Core.keyOf(raw);
+          if (sel.value === '__new') {
+            var days = parseInt(tr.querySelector('.att-days').value, 10);
+            var action = tr.querySelector('.att-action').value.trim();
+            settings.extraStatuses = settings.extraStatuses.filter(function (x) { return Core.keyOf(x.label) !== rawKey; });
+            settings.extraStatuses.push({ label: raw, thresholdDays: days, action: action });
+            wiz.attText[key] = 'New status "' + raw + '": stuck after ' + plural(days, 'day') + (action ? ', next step "' + action + '"' : '') + ' (remembered)';
+          } else if (sel.value) {
+            settings.statusAliases[rawKey] = sel.value;
+            wiz.attText[key] = 'Status "' + raw + '" → ' + statusLabelOf(sel.value) + ' (spelling remembered)';
+          }
+          if (sel.value) { settingsChanged = true; wiz.handled['attention|' + key] = 'saved'; savedCount++; } else wiz.handled['attention|' + key] = 'skipped';
+          return;
+        }
         var inp = tr.querySelector('input.fix-in');
         if (!inp) return;   // next step only: nothing to save
-        var key = tr.getAttribute('data-key');
         var v = String(inp.value || '').trim();
         var ok = tr.querySelector('input.fix-ok');
         var o = state.overrides[key] || {};
@@ -1930,6 +2098,7 @@
         if (o.date || o.dateOk) { wiz.handled['attention|' + key] = 'saved'; savedCount++; } else wiz.handled['attention|' + key] = 'skipped';
         if (Object.keys(o).length) state.overrides[key] = o; else delete state.overrides[key];
       });
+      if (settingsChanged) saveSettings();
     } else if (catId === 'score') {
       Array.prototype.forEach.call(body.querySelectorAll('tr[data-key]'), function (tr) {
         var key = tr.getAttribute('data-key');
@@ -1989,11 +2158,12 @@
       return 'Score → ' + o.score;
     }
     if (catId === 'manager') return 'Hiring manager → ' + (app.assignedManager || '—');
+    if (catId === 'attention' && wiz.attText && wiz.attText[app.key]) return wiz.attText[app.key];
     if (catId === 'attention') return o.dateOk ? 'Old date confirmed as correct (' + Core.formatDate(app.date) + ')' : 'Status date → ' + (app.date ? Core.formatDate(app.date) : o.date);
     return catById(catId).field;
   }
   var MISSING_TEXT = { conflict: 'Clashing details not resolved', status: 'Status still missing', date: 'Status date still missing',
-    score: 'Score still missing', manager: 'Still no hiring manager', attention: 'Date still to check' };
+    score: 'Score still missing', manager: 'Still no hiring manager', attention: 'Still to check' };
 
   function showWizardSummary() {
     wiz.sending = false;
@@ -2013,6 +2183,12 @@
       else if (catById(catId).need(app)) skipped.push({ app: app, text: MISSING_TEXT[catId] || 'Skipped' });
     });
     var removed = state.result.removed || [];
+    // Damaged rows corrected in step 8 (their candidate may now have a different key).
+    var edits = Object.keys(state.rowEdits).map(function (line) {
+      var app = state.result.applications.filter(function (a) { return a.lines.indexOf(Number(line)) !== -1; })[0];
+      return { line: line, app: app || { name: state.rowEdits[line].name, job: state.rowEdits[line].job } };
+    });
+    nSaved += edits.length;
     var noAddr = managersInFile().filter(function (m) { return !m.email && m.open; }).map(function (m) { return m.name; });
 
     function row(name, job, change, cls) {
@@ -2047,6 +2223,10 @@
           removed.forEach(function (rec) {
             html += row(rec.name, rec.job, 'Removed line ' + rec.line + ' <span class="muted">(' + esc(rec.statusRaw || 'no status') + ')</span>', 'sum-removed');
           });
+        }
+        if (cat.id === 'attention' && edits.length) {
+          html += group((i + 1) + '. ' + cat.chip + ': rows corrected', edits.length);
+          edits.forEach(function (e) { html += row(e.app.name, e.app.job, 'Corrected the values on line ' + esc(e.line)); });
         }
         if (!items.length) return;
         html += group((i + 1) + '. ' + cat.chip, items.length);
@@ -2296,8 +2476,16 @@
       items.push('<li>' + esc((rec.name || '(no name)') + (rec.job ? ' (' + rec.job + ')' : '') + ': line ' + rec.line + ' removed from this report') +
         ' <button type="button" class="link corrRestore" data-line="' + rec.line + '">undo</button></li>');
     });
+    Object.keys(state.rowEdits).forEach(function (line) {
+      var v = state.rowEdits[line];
+      items.push('<li>' + esc((v.name || '(no name)') + (v.job ? ' (' + v.job + ')' : '') + ': line ' + line + ' values corrected by you') +
+        ' <button type="button" class="link corrRowEdit" data-line="' + esc(line) + '">undo</button></li>');
+    });
     $('corrWrap').classList.toggle('hidden', !items.length);
     $('corrList').innerHTML = items.join('');
+    Array.prototype.forEach.call($('corrList').querySelectorAll('.corrRowEdit'), function (b) {
+      b.addEventListener('click', function () { delete state.rowEdits[b.getAttribute('data-line')]; render(); toast('Undone'); });
+    });
     Array.prototype.forEach.call($('corrList').querySelectorAll('.corrRestore'), function (b) {
       b.addEventListener('click', function () { restoreLine(b.getAttribute('data-line')); });
     });

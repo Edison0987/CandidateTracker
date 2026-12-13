@@ -34,6 +34,7 @@ Each entry says what I asked for, what changed, and how it was checked. Where a 
 | 25. Fixes from QA round 3 (written by the QA agent) | 13 Dec, 01:24–01:27 (before §24; recorded after it) | 64 |
 | 26. Review of the QA agent's fixes | 13 Dec, late morning | 64 |
 | 27. Needs your attention step, date rule, renames, finished managers, Gmail guide | 13 Dec, late morning | 72 |
+| 28. Fix unknown statuses and damaged rows in the tool | 13 Dec, midday | 76 |
 
 ---
 
@@ -659,3 +660,28 @@ What changed:
 - **Evidence:** `needs-attention-step.png`, `gmail-guide.png`, `finished-manager-card.png`
 
 **Not checked:** how the left-hand Gmail window and the guide line up on a real screen. Headless Chrome reports a small screen; please try it once.
+
+## 28. Fix unknown statuses and damaged rows in the tool
+
+**Asked for:** an unknown status like "Assessment completedd" should be fixable right there, or kept as intended. A name with a line break (typed on two lines in the spreadsheet) should not mean fixing the file, fixing it in Discovered or uploading again. The agent asked clarifying questions first.
+
+**My answers** (decisions 41–43):
+- Unknown status: offer "change it to a known status" and "add it as a new status".
+- Remember corrected spellings.
+- Fix line breaks automatically.
+- For other damaged rows, let me edit the row's values.
+
+What changed:
+- **Line breaks** (decision 41): a name, status or date typed on two lines is read as one line ("Row With Line Break") when the row is otherwise sound, with a note on the page. A row that is short of values is still treated as a stray quote. QA's test for this case was updated to match.
+- **Unknown status** (decision 42): in step 8, the row offers **Did you mean Assessment Completed?** (the closest known status), a list of all statuses, or **Keep "On Hold" as a new status** with a day limit and a next step. Both choices are saved in ⚙ Settings (Remembered spellings, and the status table marked "added by you") and can be removed there. The candidate's reason now reads "the tool has no rule for it (a typo, or a status it doesn't know yet)".
+- **Damaged rows** (decision 43): **Edit this row** opens boxes for name, email, job, hiring manager, status, status date and score. The tool's best guess is filled in; for example, the manager "Dana" + "Wu" split by a comma becomes "Dana, Wu" in the manager box. Saving judges the row normally. This report only, with undo under "Details you filled in", and listed in the summary as "rows corrected". Rows run together by a stray quote mark are not editable, because the lines they swallowed would stay hidden.
+
+**Checked:**
+- **Tests:** 76 pass. There are 4 new tests in [tests/attention.test.js](tests/attention.test.js): a remembered spelling, a new status with its own limit (and no "went backwards"), a line break in a name, and the best guess plus a corrected row (an edit to a line that isn't damaged is ignored).
+- **QA's scripts:** same results as in §27. Nothing that passed before fails now.
+- **Chrome,** with [tests/fixtures/attention.csv](tests/fixtures/attention.csv), now including the line-break name and "Assessment completedd":
+  - "Did you mean Assessment Completed?" sets the choice.
+  - "On Hold" kept as a new status (5 days, with a next step).
+  - Gus Tan's row corrected to manager "Dana Wu".
+  - After saving, all three are judged normally. The summary, "Details you filled in" and Settings show each change. The line-break name is judged normally from the start. No errors.
+- **Evidence:** `fix-status-and-row.png`
