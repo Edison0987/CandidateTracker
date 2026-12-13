@@ -39,6 +39,7 @@ Each entry says what I asked for, what changed, and how it was checked. Where a 
 | 30. Going back to "Needs your attention" keeps your answers | 13 Dec, afternoon | 76 |
 | 31. Summary: hiring manager column and per-manager count | 13 Dec, afternoon | 77 |
 | 32. Dates that can only be one date are read, not held | 13 Dec, afternoon | 77 |
+| 33. Send screen: "From the file to this email" for each manager | 13 Dec, afternoon | 78 |
 
 ---
 
@@ -767,3 +768,26 @@ What changed (decision 45):
 - In Chrome with `tests/fixtures/attention.csv`: Cara Hill (25/11/2026) is no longer in step 8, and her note shows on the page. Ben Ray (05/11/2026) is still there. No errors.
 - 77 tests pass.
 - QA scripts: `qa/qa-probes.js` 81/82, `qa-probes-r2.js` 82/82, `attack.js` 34/42 and acceptance 40/45, the same results as before this change.
+
+## 33. Send screen: "From the file to this email" for each manager
+
+**Asked for:** on each manager's Send screen, that manager's summary, to check the email preview against the raw file (e.g. 42 rows for Dana Wu in the file, 35 in the email: where did the 7 go?). Product owner's answers, 13 Dec: counts plus who is missing; below the preview, folded; row numbers as in the spreadsheet.
+
+What changed (decision 46):
+- Below the email preview there is a folded box, **From the file to this email**, with one line such as *42 rows in the file − 2 combined − 6 finished = 34 stuck in this email*.
+- Opening it lists every row of that manager that is **not** in the stuck list, sorted by row, with the reason:
+  - removed by you;
+  - combined into row N (same person and job), with what that row said;
+  - moved to another manager, or no manager now (damaged row);
+  - finished (the status), so no line in the email;
+  - being checked, with the reason, named at the end of the email;
+  - on track, listed under "On track";
+  - **added** to this manager: from no manager in the file, by your step 6 choice or your rule for the job, and where it ended up.
+- **Row numbers are spreadsheet row numbers** (the heading is row 1). The rest of the tool counts lines in the file, which is one more after a value written over two lines; where the two differ, both are shown.
+- Managers who get no email (all finished) have the same box.
+- `Core.managerBreakdown` now also returns each manager's rows (`items`), and each row keeps its spreadsheet row number (`row`).
+
+**Checked:**
+- In Chrome, with `tests/fixtures/messy.csv` and `attention.csv`, every manager's line adds up to the stuck count in their email. Zoe Hill shows "13 / line 14" after the name written over two lines. No errors.
+- **Tests:** 78 pass. The new test covers the reasons, the row-versus-line numbers, a manager added by you and "combined into row 2".
+- Evidence: `send-step-per-manager.png`

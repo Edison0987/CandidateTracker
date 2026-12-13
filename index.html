@@ -269,6 +269,14 @@
   .fix-summary .mgr-wrap { max-height: none; }
   .mgr-note { margin: 4px 0 12px; }
   .sum-filter { margin: 0 0 6px; font-size: 13px; }
+  .send-recon { margin: 10px 0 4px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+  .send-recon summary { cursor: pointer; line-height: 1.5; }
+  .send-recon-t { font-weight: 600; }
+  .send-recon .link-like { color: var(--accent); text-decoration: underline; margin-left: 4px; white-space: nowrap; }
+  .send-recon[open] .link-like { display: none; }
+  .send-recon .fix-table-wrap { margin-top: 8px; max-height: 40vh; }
+  .send-recon td.num, .send-recon th.num { text-align: right; width: 48px; }
+  .send-recon .bad { color: var(--bad); } .send-recon .warn { color: var(--warn); } .send-recon .good { color: var(--good, #1a7f4b); }
   .sum-filter select { font-size: 13px; padding: 2px 4px; }
   .score-cell { display: flex; gap: 6px; align-items: center; }
   .score-cell select { max-width: 160px; }

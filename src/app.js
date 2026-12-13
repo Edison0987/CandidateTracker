@@ -2485,7 +2485,7 @@
       $('fixBody').innerHTML = '<div class="send-step">' + sendNavHtml(mgrs, i) +
         '<div class="send-head"><div class="fix-name">' + esc(m.name) + ' <span class="tag">no email needed</span></div>' +
         '<div class="fix-hint">All ' + plural(m.finished.length, 'candidate is', 'candidates are') + ' finished (hired, rejected or withdrawn), so there is nothing to send ' + esc(m.name) + ' this week. Shown so you know.</div></div>' +
-        finishedTableHtml(m) + '</div>';
+        finishedTableHtml(m) + sendReconcileHtml(m) + '</div>';
       wireSendNav();
       setTimeout(function () { $('fixCreate').focus(); }, 0);
       return;
@@ -2511,6 +2511,7 @@
       '</div>' +
       (sent ? '<p class="send-how">' + esc(SEND_APPS[sent.app].web ? SENT_HOW.web : SENT_HOW.desktop) + '</p>' : '') +
       '<div class="send-preview" aria-label="Email preview">' + sendPreview(m) + '</div>' +
+      sendReconcileHtml(m) +
       '<p class="fix-hint">Clicking Send marks the email as sent: the tool cannot see your email app, so use undo if you did not send it. Sent marks are for this report only.</p>' +
       '</div>';
     $('fixBody').innerHTML = body;
@@ -2523,6 +2524,58 @@
     if ($('sendUndo')) $('sendUndo').addEventListener('click', function () { unmarkSent(m); });
     if ($('sendAddEmail')) $('sendAddEmail').addEventListener('click', function () { openWizardAt('emails'); });
     setTimeout(function () { (sent ? $('fixCreate') : $('sendNow')).focus(); }, 0);
+  }
+
+  // Under the preview: how this manager's rows in the file become this email, and every
+  // row that is not in the stuck list (with its spreadsheet row number), to check against the file.
+  function sendReconcileHtml(m) {
+    var b = Core.managerBreakdown(state.result).filter(function (x) { return x.key === m.key; })[0];
+    if (!b) return '';
+    var parts = [];
+    function minus(n, text) { if (n) parts.push('− ' + n + ' ' + text); }
+    minus(b.removed, 'removed by you');
+    minus(b.combined, 'combined');
+    minus(b.movedOut, 'moved to someone else');
+    if (b.movedIn) parts.push('+ ' + b.movedIn + ' added');
+    minus(b.finished, 'finished');
+    minus(b.review, 'being checked');
+    minus(b.onTrack, 'on track');
+    var line = '<b>' + plural(b.inFile, 'row') + '</b> in the file' + (parts.length ? ' ' + parts.join(' ') : '') +
+      (m.finishedOnly ? ' = <b>0 stuck</b>, so no email' : ' = <b>' + b.stuck + ' stuck</b> in this email');
+    function how(it) {
+      return it.how === 'assigned' ? 'you assigned it in step 6' : it.how === 'job-default' ? 'your rule for ' + (it.job || 'this job')
+        : it.how === 'damaged' ? 'damaged row, so its manager is not trusted' : it.app && it.app.edited ? 'you corrected the row' : 'from another row of this candidate';
+    }
+    var OUT = { stuck: 'in the stuck list', review: 'being checked (named at the end of the email)', onTrack: 'listed under "On track"', finished: 'finished, so no line in the email' };
+    function why(it) {
+      if (it.what === 'removed') return '<span class="bad">Removed by you</span> (step 2)' + (it.status ? ', status ' + esc(it.status) : '');
+      if (it.what === 'combined') return 'Combined into row ' + esc(it.intoRow || it.intoLine) + ' (same person and job)' + (it.status ? '; this row said ' + esc(it.status) : '');
+      if (it.what === 'movedOut') return it.to ? 'Moved to <b>' + esc(it.to) + '</b> (' + esc(how(it)) + ')'
+        : 'No manager now (' + esc(how(it)) + '): see "Needs your attention"';
+      var pre = it.moved ? '<span class="good">Added</span>: ' + (it.from ? 'the file says ' + esc(it.from) : 'no manager in the file') + ', ' + esc(how(it)) + '; ' : '';
+      if (it.what === 'finished') return pre + 'Finished (' + esc(it.status || '—') + '): no line in the email';
+      if (it.what === 'review') return pre + '<span class="warn">Being checked</span>: ' + esc(it.reason || 'needs your attention') + '. Named at the end of the email';
+      if (it.what === 'onTrack') return pre + 'On track (' + esc(it.status) + '): listed under "On track" in the email';
+      return pre + OUT[it.what];
+    }
+    var items = b.items.filter(function (it) { return !(it.what === 'stuck' && !it.moved); });
+    var anyDiff = items.some(function (it) { return it.row && it.row !== it.line; });
+    var h = '<details class="send-recon"><summary><span class="send-recon-t">From the file to this email:</span> ' + line +
+      (items.length ? ' <span class="link-like">Show the ' + plural(items.length, 'row') + ' not in the stuck list</span>' : '') + '</summary>';
+    if (items.length) {
+      h += '<div class="fix-table-wrap"><table class="fix-table sum-table"><thead><tr><th class="num">Row</th><th>Candidate</th><th>Job</th><th>Why it is not in the stuck list</th></tr></thead><tbody>' +
+        items.map(function (it) {
+          return '<tr><td class="num">' + esc(it.row || it.line) + (anyDiff && it.row !== it.line ? '<div class="muted small">line ' + esc(it.line) + '</div>' : '') + '</td>' +
+            '<td><b>' + esc(it.name || '(no name)') + '</b></td><td>' + esc(it.job || '—') + '</td><td>' + why(it) + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    h += '<p class="small muted">Row numbers are as in Excel or Google Sheets (the heading is row 1).' +
+      (anyDiff ? ' Other screens of the tool say "line", which is one more after a value written over two lines; both are shown where they differ.' : '') +
+      (function () {
+        var rest = b.stuck - items.filter(function (it) { return it.what === 'stuck'; }).length;
+        return rest ? ' The other ' + (rest === 1 ? 'row with ' + esc(b.name) + ' in the file is' : rest + ' rows with ' + esc(b.name) + ' in the file are') + ' in the stuck list.' : '';
+      })() + '</p></details>';
+    return h;
   }
 
   function showSendDone() {

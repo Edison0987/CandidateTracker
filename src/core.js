@@ -701,6 +701,7 @@
         problems: []      // reasons this row cannot be trusted as read
       };
       rec.fileManager = rec.manager;   // as written in the file, before any correction
+      rec.row = r + 1;   // row number as Excel / Google Sheets show it (heading = row 1); differs from line after a value with a line break
       // A row that spans several lines swallowed the lines after it (stray quote mark).
       var endLine = parsed.endLines[r];
       if (endLine > rec.line && wrappedNormally(row, r)) {
@@ -1004,7 +1005,7 @@
       var k = managerKey(name || '');
       if (!rows[k]) {
         rows[k] = { key: k, name: '', inFile: 0, removed: 0, combined: 0, movedOut: 0, movedIn: 0,
-          finished: 0, review: 0, onTrack: 0, stuck: 0, damaged: 0 };
+          finished: 0, review: 0, onTrack: 0, stuck: 0, damaged: 0, items: [] };
         order.push(k);
       }
       if (name) (spell[k] = spell[k] || {})[name] = ((spell[k] || {})[name] || 0) + 1;
@@ -1014,6 +1015,7 @@
       var m = get(rec.fileManager != null ? rec.fileManager : rec.manager);
       m.inFile++; m.removed++;
       if (rec.malformed) m.damaged++;
+      m.items.push(item(rec, 'removed'));
     });
     (result.applications || []).forEach(function (app) {
       var final = app.assignedManager || '';
@@ -1021,21 +1023,40 @@
         var m = get(rec.fileManager != null ? rec.fileManager : rec.manager);
         m.inFile++;
         if (rec.malformed) m.damaged++;   // its columns may be shifted: the "manager" may be another value
-        if (rec.line !== app.line) { m.combined++; return; }
+        if (rec.line !== app.line) {
+          m.combined++;
+          var used = app.allRecords.filter(function (x) { return x.line === app.line; })[0];
+          var c = item(rec, 'combined');
+          c.intoLine = app.line; c.intoRow = used ? used.row : null; c.intoStatus = app.statusRaw;
+          m.items.push(c);
+          return;
+        }
         var to = get(final);
-        if (to !== m) { m.movedOut++; to.movedIn++; }
-        if (app.outcome === 'closed') to.finished++;
-        else if (app.outcome === 'stuck') to.stuck++;
-        else if (app.outcome === 'on-track') to.onTrack++;
-        else to.review++;
+        var outcome = app.outcome === 'closed' ? 'finished' : app.outcome === 'stuck' ? 'stuck' : app.outcome === 'on-track' ? 'onTrack' : 'review';
+        to[outcome]++;
+        var it = item(rec, outcome, app);
+        if (to !== m) {
+          m.movedOut++; to.movedIn++;
+          var how = app.malformed && !final ? 'damaged' : app.managerSource || 'none';
+          var out = item(rec, 'movedOut', app); out.to = final; out.how = how; out.outcome = outcome;
+          m.items.push(out);
+          it.moved = true; it.from = rec.fileManager || ''; it.how = how;
+        }
+        to.items.push(it);
       });
     });
+    function item(rec, what, app) {
+      return { what: what, line: rec.line, row: rec.row, name: rec.name || (app && app.name) || '', job: rec.job || (app && app.job) || '',
+        status: (app ? app.statusLabel || app.statusRaw : rec.statusRaw) || '', reason: app && app.reviewReasons ? app.reviewReasons[0] || '' : '',
+        app: app || null };
+    }
     // Show each manager as the emails do (the most common spelling).
     var shown = {};
     (result.managers || []).concat(result.finishedManagers || []).forEach(function (m) { shown[m.key] = m.name; });
     order.forEach(function (k) {
       var names = spell[k] ? Object.keys(spell[k]).sort(function (a, b) { return spell[k][b] - spell[k][a]; }) : [];
       rows[k].name = shown[k] || names[0] || '';
+      rows[k].items.sort(function (a, b) { return (a.row || a.line) - (b.row || b.line); });
     });
     return order.map(function (k) { return rows[k]; }).sort(function (a, b) {
       if (!a.key !== !b.key) return a.key ? -1 : 1;   // "no manager" last

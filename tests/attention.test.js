@@ -164,3 +164,20 @@ test('per-manager breakdown: every row in the file is accounted for, and "stuck"
   const none = Core.managerBreakdown(r).find((m) => m.key === '');
   assert.deepEqual([none.inFile, none.movedOut], [1, 1]);
 });
+
+test('per-manager rows: each row not in the stuck list says why, with its spreadsheet row number', () => {
+  const text = H + 'A,a@x.com,Plumber,Dana Wu,Offer Sent,2026-11-01,\n' +
+    '"Two\nLines",t@x.com,Plumber,Dana Wu,Offer Sent,2026-11-01,\n' +   // spreadsheet row 3, file lines 3-4
+    'B,b@x.com,Plumber,Dana Wu,Offer Sent,2026-11-01,\n' +              // row 4, line 5
+    'C,c@x.com,Plumber,,Offer Sent,2026-11-01,\n' +                     // row 5, line 6
+    'D,d@x.com,Plumber,Dana Wu,Hired,2026-11-01,\n' +                   // row 6, line 7
+    'A,a@x.com,Plumber,Dana Wu,Offer Sent,2026-11-01,\n';               // row 7, line 8
+  const r = run(text, { removedLines: { 5: true }, assignments: { 'c@x.com|plumber|c': 'Dana Wu' } });
+  const dana = Core.managerBreakdown(r).find((m) => m.key === 'dana wu');
+  const notStuck = dana.items.filter((i) => !(i.what === 'stuck' && !i.moved));
+  assert.deepEqual(notStuck.map((i) => [i.what, i.row, i.line]), [['removed', 4, 5], ['stuck', 5, 6], ['finished', 6, 7], ['combined', 7, 8]]);
+  assert.equal(notStuck[1].moved, true);
+  assert.equal(notStuck[1].how, 'assigned');
+  assert.equal(notStuck[3].intoRow, 2);
+  assert.equal(dana.stuck, r.managers.find((m) => m.key === 'dana wu').stuck.length);
+});
