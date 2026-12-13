@@ -731,7 +731,7 @@ What changed:
   - Rows with no manager have their own line, "No manager in the file".
   - A "manager" read from a damaged row (shifted columns, e.g. a job title) is marked "(damaged row)".
 - **Hiring manager (in the file)** column in "What you changed":
-  - a manager added in step 6 shows "(added by you)"; one from Settings shows "(from Settings)";
+  - a manager added in step 6 for one candidate shows "(added by you)"; one from a rule for the whole job (step 6 or Settings) shows "(your rule for Electrician)";
   - a corrected row shows "(corrected by you)";
   - a candidate who ended up under someone else shows "file name → new name".
 - **Show rows for [manager]** filters the table. Clicking a name in the count table does the same.
@@ -743,3 +743,5 @@ What changed:
 - Every line adds up for every test and QA file (and the 12,000-row file), and the row totals equal the candidate rows read.
 - **Tests:** 77 pass. The new test in [tests/attention.test.js](tests/attention.test.js) covers the sums, "stuck" matching the email, a removed row counted under its file manager, and a manager added by you counted as moved.
 - Evidence: `summary-per-manager.png`
+
+**Fix, same afternoon (found by the user):** a manager who isn't in the file at all, but got candidates through a job rule (e.g. Mike Ross for Electrician), was wrongly labelled "(damaged row)", because 0 damaged rows out of 0 rows counted as "all damaged". The label now needs at least one row in the file. The wording "(from Settings)" was also changed to "(your rule for <job>)", since such a rule is usually set in step 6, not in Settings.

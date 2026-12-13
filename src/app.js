@@ -2233,7 +2233,7 @@
     list.forEach(function (m) {
       var moved = (m.movedOut ? '−' + m.movedOut : '') + (m.movedOut && m.movedIn ? ' ' : '') + (m.movedIn ? '+' + m.movedIn : '');
       h += '<tr><td>' + (m.key ? '<button type="button" class="link mgr-pick" data-key="' + esc(m.key) + '">' + esc(m.name) + '</button>' +
-          (m.damaged === m.inFile ? ' <span class="muted small" title="Read from a damaged row whose columns may be shifted, so this may not be a manager">(damaged row)</span>' : '')
+          (m.inFile && m.damaged === m.inFile ? ' <span class="muted small" title="Read from a damaged row whose columns may be shifted, so this may not be a manager">(damaged row)</span>' : '')
           : '<button type="button" class="link mgr-pick" data-key="">No manager in the file</button>') + '</td>' +
         '<td class="num"><b>' + m.inFile + '</b></td>' + n(m.removed, '−', 'bad') + n(m.combined, '−') +
         (moved ? '<td class="num">' + moved + '</td>' : '<td class="num muted">0</td>') +
@@ -2317,7 +2317,7 @@
       if (app.edited) return { text: (final || '—') + ' (corrected by you)', keys: keys };
       if (file) return { text: file + (final && Core.managerKey(final) !== Core.managerKey(file) ? ' → ' + final : ''), keys: keys };
       if (!final) return { text: '—', keys: keys };
-      return { text: final + (app.managerSource === 'assigned' ? ' (added by you)' : app.managerSource === 'job-default' ? ' (from Settings)' : ' (from another row)'), keys: keys };
+      return { text: final + (app.managerSource === 'assigned' ? ' (added by you)' : app.managerSource === 'job-default' ? ' (your rule for ' + (app.job || 'this job') + ')' : ' (from another row)'), keys: keys };
     }
     function row(name, job, change, cls, m) {
       return '<tr data-m="|' + esc(m.keys.join('|')) + '|"><td><b>' + esc(name || '(no name)') + '</b></td><td>' + esc(job || '—') + '</td><td>' + esc(m.text) + '</td><td class="' + (cls || '') + '">' + change + '</td></tr>';
