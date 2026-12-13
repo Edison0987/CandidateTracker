@@ -113,6 +113,7 @@
     rowChoices: {},      // { appKey: line } which of several disagreeing rows to use, this file only
     removedLines: {},    // { line: true } rows deleted under "Multiple applications for the same candidate", this file only
     rowEdits: {},        // { line: { name, email, job, manager, status, date, score } } damaged rows corrected in step 8, this file only
+    cellEdits: {},       // { line: { email, name, score, keep } } missing or wrong details typed in step 8 (or "Keep as is"), this file only
     fixStatus: 'none',   // 'new' (just uploaded) | 'pending' (lists held back) | 'done'
     sent: {},            // { managerKey: { app, at } } emails marked as sent when Send was clicked, this file only
     autoWizard: false    // open the fix wizard once the upload log is closed
@@ -420,6 +421,7 @@
       state.rowChoices = {};
       state.removedLines = {};
       state.rowEdits = {};
+      state.cellEdits = {};
       state.sent = {};
       state.fixStatus = 'new';
       state.autoWizard = true;
@@ -536,7 +538,8 @@
         overrides: state.overrides,
         rowChoices: state.rowChoices,
         removedLines: state.removedLines,
-        rowEdits: state.rowEdits
+        rowEdits: state.rowEdits,
+        cellEdits: state.cellEdits
       });
     } catch (e) {
       // core.analyze is designed not to throw; if it does, say so plainly instead of a blank page.
@@ -1264,7 +1267,8 @@
     if (a.outcome !== 'review') return null;
     if (a.malformed) return a.rowGuess ? 'row' : null;
     if (unknownStatus(a)) return 'status';
-    return dateIssue(a) ? 'date' : null;
+    if (dateIssue(a)) return 'date';
+    return a.detailIssues && a.detailIssues.length ? 'details' : null;
   }
   function unknownStatus(a) {
     if (!a.statusKey) return false;
@@ -1308,8 +1312,16 @@
     if (!a.statusKey) return 'Add the status in Fix missing details, step 3 (Missing status).';
     if (!a.date && a.dateProblem) return 'Add the status date in Fix missing details, step 4 (Missing status dates).';
     if (unknownStatus(a)) return 'Pick the status it should be, or add it as a new status with its own day limit. Either is remembered for next time (⚙ Settings).';
+    if (a.detailIssues && a.detailIssues.length) return detailNext(a.detailIssues, a.email);
     return 'Check this candidate in Discovered.';
   }
+  /** Next step for a missing or wrong email, name or score. */
+  function detailNext(issues, email) {
+    var what = issues.map(function (d) { return d === 'email' ? (email ? 'the right email' : 'the email') : d === 'name' ? 'the name' : 'the right score (0 to 100)'; });
+    return 'Look up ' + what.join(', ').replace(/, ([^,]*)$/, ' and $1') + ' in Discovered and type ' + (what.length > 1 ? 'them' : 'it') +
+      (issues.indexOf('name') !== -1 ? ', remove the row if it is a test record,' : '') + ' or tick "Keep as is" to put them in the email unchanged.';
+  }
+  var DETAIL_FIELDS = { email: 'Email', name: 'Name', score: 'Score' };
   function readingText(iso) { return Core.formatDate(Core.parseDate(iso).date); }
 
   /** Every hiring manager named in the file or assigned by the user, with their candidates. */
@@ -1399,7 +1411,8 @@
     var live = attentionFix(a);
     if (live || a.outcome === 'review') {
       var info = { fix: live, issue: live === 'date' ? dateIssue(a) : null, readings: a.dateReadings ? a.dateReadings.slice() : null,
-        reasons: a.reviewReasons.slice(), rowGuess: a.rowGuess, statusRaw: a.statusRaw, line: a.line, next: nextStepFor(a) };
+        reasons: a.reviewReasons.slice(), rowGuess: a.rowGuess, statusRaw: a.statusRaw, line: a.line, next: nextStepFor(a),
+        details: live === 'details' ? a.detailIssues.slice() : null, emailRaw: a.email, scoreRaw: a.scoreRaw };
       if (live) { wiz.attIssue[a.key] = info; if (a.line != null) wiz.attIssueByLine[a.line] = info; }
       return { info: info, fixed: false };
     }
@@ -1561,6 +1574,17 @@
               '<div class="att-new' + (chosen === '__new' ? '' : ' hidden') + '">Stuck after more than <input type="number" class="att-days" min="0" max="365" value="' + esc(extra ? extra.thresholdDays : 7) + '"> days' +
               '<input type="text" class="att-action" maxlength="80" placeholder="Next step, e.g. Chase the background check" value="' + esc(extra ? extra.action || '' : '') + '"></div>' +
               '<div class="row-err"></div><div class="muted small">' + esc(info.next) + '</div>';
+          } else if (fix === 'details') {
+            var ce = state.cellEdits[info.line] || {};
+            var removed = !!state.removedLines[info.line];
+            cell = '<div class="att-details" data-line="' + esc(info.line) + '">' + info.details.map(function (d) {
+                var ph = d === 'email' ? (info.emailRaw ? 'was "' + info.emailRaw + '"' : 'name@example.com') : d === 'score' ? 'was ' + info.scoreRaw : 'Full name';
+                return '<label class="att-dl"><span>' + DETAIL_FIELDS[d] + '</span><input type="' + (d === 'score' ? 'number' : d === 'email' ? 'email' : 'text') + '" class="att-d" data-f="' + d + '"' +
+                  (d === 'score' ? ' min="0" max="100" step="1"' : '') + ' placeholder="' + esc(ph) + '" value="' + esc(ce[d] || '') + '"' + (ce.keep ? ' disabled' : '') + '></label>';
+              }).join('') +
+              '<label class="att-ok small"><input type="checkbox" class="att-keep"' + (ce.keep ? ' checked' : '') + '> Keep as is</label>' +
+              (info.details.indexOf('name') !== -1 ? ' <label class="att-ok small"><input type="checkbox" class="att-remove"' + (removed ? ' checked' : '') + '> Remove this row</label>' : '') +
+              '</div><div class="row-err"></div><div class="muted small">' + esc(info.next) + '</div>';
           } else if (issue) {
             var readings = info.readings || [];
             cell = (issue === 'pick' ? '<div class="att-picks">' + readings.map(function (iso) {
@@ -1638,6 +1662,17 @@
           note.classList.toggle('hidden', !sel.value);
           if (sel.value) note.focus();
         });
+      });
+    }
+    if (catId === 'attention') {
+      Array.prototype.forEach.call($('fixBody').querySelectorAll('.att-details'), function (det) {
+        var keep = det.querySelector('.att-keep'), rm = det.querySelector('.att-remove');
+        function sync() {
+          Array.prototype.forEach.call(det.querySelectorAll('.att-d'), function (i) { i.disabled = keep.checked || !!(rm && rm.checked); });
+        }
+        keep.addEventListener('change', function () { if (keep.checked && rm) rm.checked = false; sync(); });
+        if (rm) rm.addEventListener('change', function () { if (rm.checked) keep.checked = false; sync(); });
+        sync();
       });
     }
     if (catId === 'emails') {
@@ -2003,6 +2038,13 @@
           var dv = String(tr.querySelector('.att-days').value || '').trim();
           if (!/^\d+$/.test(dv) || +dv > 365) msg = 'Enter the number of days (0 to 365)';
         }
+        Array.prototype.forEach.call(tr.querySelectorAll('.att-d'), function (i) {
+          var v = i.value.trim(), f = i.getAttribute('data-f'), bad = '';
+          if (v && f === 'email' && !EMAIL_RE.test(v)) bad = 'Not an email address';
+          if (v && f === 'score' && (!/^\d+(\.\d+)?$/.test(v) || +v > 100)) bad = 'Enter a score from 0 to 100';
+          i.classList.toggle('invalid', !!bad);
+          if (bad) msg = bad;
+        });
         if (tr.getAttribute('data-editing')) {
           var nm = tr.querySelector('.att-f[data-f="name"]').value.trim();
           var st = tr.querySelector('.att-f[data-f="status"]').value.trim();
@@ -2110,6 +2152,23 @@
           } else if (state.rowEdits[line]) {
             delete state.rowEdits[line];   // "Cancel edit" on a saved correction: back to the file's values
           }
+          return;
+        }
+        var det = tr.querySelector('.att-details');
+        if (det) {
+          var dl = det.getAttribute('data-line');
+          var keep = det.querySelector('.att-keep').checked;
+          var rm = det.querySelector('.att-remove');
+          var ce = {}, typed = [];
+          Array.prototype.forEach.call(det.querySelectorAll('.att-d'), function (i) {
+            var v = i.value.trim();
+            if (v && !keep) { ce[i.getAttribute('data-f')] = v; typed.push(DETAIL_FIELDS[i.getAttribute('data-f')] + ' → ' + v); }
+          });
+          if (keep) ce = { keep: true };
+          if (Object.keys(ce).length) { state.cellEdits[dl] = ce; savedCount++; } else delete state.cellEdits[dl];
+          if (rm && rm.checked) { state.removedLines[dl] = true; savedCount++; } else if (rm) delete state.removedLines[dl];
+          // Listed on the summary from state.cellEdits (the candidate may get a new key once an email is typed).
+          wiz.handled['attention|' + key] = Object.keys(ce).length || (rm && rm.checked) ? 'details' : 'skipped';
           return;
         }
         var sel = tr.querySelector('.att-status');
@@ -2301,6 +2360,13 @@
       return { line: line, app: app || { name: state.rowEdits[line].name, job: state.rowEdits[line].job } };
     });
     nSaved += edits.length;
+    var typedIn = Object.keys(state.cellEdits).map(function (line) {
+      var ce = state.cellEdits[line];
+      var app = findAppByLine(line);
+      var txt = ce.keep ? 'Kept as is (line ' + line + ')' : Object.keys(ce).map(function (f) { return DETAIL_FIELDS[f] + ' → ' + ce[f]; }).join('; ') + ' (line ' + line + ')';
+      return { line: line, app: app || { name: ce.name || '', job: '' }, text: txt };
+    });
+    nSaved += typedIn.length;
     var noAddr = managersInFile().filter(function (m) { return !m.email && m.open; }).map(function (m) { return m.name; });
 
     // Hiring manager as written on that line of the file (what the office counts in the
@@ -2349,7 +2415,7 @@
       (skipped.length ? '<span class="ms-stat warn">' + skipped.length + ' still missing</span>' : '') +
       '<span class="ms-stat' + (noAddr.length ? ' warn' : ' good') + '">' + (noAddr.length ? plural(noAddr.length, 'manager') + ' without an email address' : 'All manager emails saved') + '</span></p>';
 
-    if (!nSaved && !removed.length && !skipped.length && !combined.length) {
+    if (!nSaved && !removed.length && !skipped.length && !combined.length && !typedIn.length) {
       var left = fixRemaining(state.result, false);
       html += left.total ? '<p>You haven\'t changed anything yet. ' + plural(left.total, 'detail is', 'details are') + ' still missing (see the steps above); those candidates stay in "Needs your attention" or "No managers assigned".</p>'
         : '<p>Nothing needed changing. The lists are ready.</p>';
@@ -2372,6 +2438,10 @@
             html += row(c.rec.name || c.app.name, c.rec.job || c.app.job, 'Line ' + c.rec.line + ' <span class="muted">(' + esc(c.rec.statusRaw || 'no status') + ')</span> combined into line ' + c.app.line +
               (c.app.statusRaw ? ' <span class="muted">(' + esc(c.app.statusRaw) + ')</span>' : ''), '', mgrOfRec(c.rec));
           });
+        }
+        if (cat.id === 'attention' && typedIn.length) {
+          html += group((i + 1) + '. ' + cat.chip + ': details typed in', typedIn.length);
+          typedIn.forEach(function (e) { html += row(e.app.name, e.app.job, esc(e.text), '', e.app.key ? mgrOfApp(e.app) : { text: '—', keys: [''] }); });
         }
         if (cat.id === 'attention' && edits.length) {
           html += group((i + 1) + '. ' + cat.chip + ': rows corrected', edits.length);
@@ -2687,8 +2757,17 @@
       items.push('<li>' + esc((v.name || '(no name)') + (v.job ? ' (' + v.job + ')' : '') + ': line ' + line + ' values corrected by you') +
         ' <button type="button" class="link corrRowEdit" data-line="' + esc(line) + '">undo</button></li>');
     });
+    Object.keys(state.cellEdits).forEach(function (line) {
+      var ce = state.cellEdits[line], a = findAppByLine(line) || {};
+      var txt = ce.keep ? 'kept as is' : Object.keys(ce).map(function (f) { return DETAIL_FIELDS[f].toLowerCase() + ' → ' + ce[f]; }).join(', ');
+      items.push('<li>' + esc((a.name || ce.name || '(no name)') + (a.job ? ' (' + a.job + ')' : '') + ': line ' + line + ' ' + txt) +
+        ' <button type="button" class="link corrCell" data-line="' + esc(line) + '">undo</button></li>');
+    });
     $('corrWrap').classList.toggle('hidden', !items.length);
     $('corrList').innerHTML = items.join('');
+    Array.prototype.forEach.call($('corrList').querySelectorAll('.corrCell'), function (b) {
+      b.addEventListener('click', function () { delete state.cellEdits[b.getAttribute('data-line')]; render(); toast('Undone'); });
+    });
     Array.prototype.forEach.call($('corrList').querySelectorAll('.corrRowEdit'), function (b) {
       b.addEventListener('click', function () { delete state.rowEdits[b.getAttribute('data-line')]; render(); toast('Undone'); });
     });

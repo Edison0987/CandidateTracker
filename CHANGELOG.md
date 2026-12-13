@@ -40,6 +40,7 @@ Each entry says what I asked for, what changed, and how it was checked. Where a 
 | 31. Summary: hiring manager column and per-manager count | 13 Dec, afternoon | 77 |
 | 32. Dates that can only be one date are read, not held | 13 Dec, afternoon | 77 |
 | 33. Send screen: "From the file to this email" for each manager | 13 Dec, afternoon | 78 |
+| 34. Review of the product owner's messy file: details, dates, capitals | 13 Dec, evening | 81 |
 
 ---
 
@@ -791,3 +792,39 @@ What changed (decision 46):
 - In Chrome, with `tests/fixtures/messy.csv` and `attention.csv`, every manager's line adds up to the stuck count in their email. Zoe Hill shows "13 / line 14" after the name written over two lines. No errors.
 - **Tests:** 78 pass. The new test covers the reasons, the row-versus-line numbers, a manager added by you and "combined into row 2".
 - Evidence: `send-step-per-manager.png`
+
+## 34. Review of the product owner's messy file: details, dates, capitals
+
+**Asked for:** the product owner shared a messy 100-row file ("Messy DATA - Sheet1.csv") and asked which parts the tool cannot handle. The review found six gaps and one question about dates. Product owner's answers, 13 Dec:
+1. Candidates with no email address → "Needs your attention" (Bea Lake was in Dana Wu's email twice, with two different statuses).
+2. A row with no name → "Needs your attention" (it went into Mike Torres's email as "(no name)").
+3. Scores below 0 or above 100 → flagged for a check (101 went into the email).
+4. Broken email addresses (`not-an-email`) → "Needs your attention".
+5. "chris morgan" / "Chris Morgan" → use the capitalised spelling (the email said "Hi chris,").
+6. "plumber" / "Plumber" → use the capitalised spelling.
+7. Dates that could be read either way should follow what the file shows (follow the majority).
+For 1–4: type the value in step 8, or "Keep as is"; a nameless row can also be removed.
+
+What changed:
+- **Decision 48:** these candidates are held out of the emails and listed in step 8 with a box per problem (Email, Name or Score), plus **Keep as is** and, for a missing name, **Remove this row**.
+  - Typed values are applied to the row before rows are grouped. So typing the same email for both Bea Lake rows makes one candidate, using the latest row (Offer Sent, 26 Nov).
+  - A typed email is checked to look like one, and a typed score must be 0–100.
+  - The summary lists them under "details typed in"; the page lists them under "Details you filled in", with undo. Going back keeps the answers.
+  - The email's "Also checking" line says "name missing", "email missing or wrong" or "score to check".
+  - Finished candidates are not checked.
+- **Decision 49:** the properly capitalised spelling of a manager, job or name wins ("Chris Morgan", "Plumber", "Noah Reed").
+- **Decision 47:** dates that could be read either way follow the file's majority.
+  - In this file (about 25 month-first dates to 3 day-first), 11/5/2026, 11/12/2026 and 12/01/2026 are now read as 5 Nov, 12 Nov and 1 Dec, each with a note, instead of waiting in step 8.
+  - The tool asks only when there is no majority: a tie, only 1–2 day-first dates, or no date at all that shows the format. In that case the file note says so.
+  - A date that can only be one date (27/11/2026) is always read.
+
+**Checked:**
+- In Chrome with the product owner's file:
+  - step 8 lists the nameless row, Cole Lake (broken email), Max Bell (101) and both Bea Lake rows, next to Zoe Hill, Liam Moss and Juno West;
+  - a score of 150 is refused;
+  - after saving, Bea Lake is one candidate, the nameless row is removed, Cole Lake is kept and Max Bell's score is 85;
+  - Back shows the saved answers. No errors.
+- The per-manager count adds up on every test and QA file, the 12,000-row file and the product owner's file.
+- **Tests:** 81 pass. New tests cover the detail checks and typed values, the capitals and the majority date rule; two date tests were rewritten for decision 47.
+- **QA scripts:** `qa-probes.js` 81/82 and `qa-probes-r2.js` 82/82 are unchanged; `attack.js` is unchanged at 34/42. **Acceptance went from 40/45 to 38/45.** R-03 and R-04 use files where every slash date falls on days 1–12, so no date shows the format, and decision 47 now asks about those dates instead of reading them month-first. This follows the product owner's choice; flagged to them.
+- Evidence: `needs-attention-details.png`

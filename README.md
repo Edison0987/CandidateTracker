@@ -31,7 +31,8 @@ It runs entirely on your computer, in your web browser. Nothing is uploaded anyw
    - **No manager email** (last screen): every hiring manager in the file, plus any you assigned, with how many candidates they have this week. Each row shows whether their email address is **saved** or **not saved**. Type a missing address, or change a saved one, and it is remembered for next week. Tick **Only show missing addresses** to see just the gaps. A wrong address (e.g. no "@") turns red and is not saved. A missing address never holds the lists back; that manager's email can still be copied.
    - **Needs your attention** (step 8): everyone the tool still can't judge safely, with what is wrong and a **next step for you**. Dates can be corrected right here:
      - a date in the future, or more than a year old: type the right date (for an old date you can also tick **Date is correct**, and the candidate is judged on it);
-     - a date that could be read two ways (05/11/2026 = 5 Nov or 11 May) or the wrong way round for this file: click the right reading (or type the date). **Use the file's usual reading for all** fills every blank one in one click;
+     - a date that could be read two ways (05/11/2026 = 5 Nov or 11 May), in a file that doesn't show which way it writes dates: click the right reading (or type the date). **Use the file's usual reading for all** fills every blank one in one click;
+     - a **missing or broken email**, a **missing name**, or a **score below 0 or above 100**: type the right value from Discovered, or tick **Keep as is** to put them in the email unchanged (a row with no name can also be removed, e.g. a test record). Two rows for the same person and job with no email (such as "Bea Lake" twice) become one candidate once you type the same email for both. This report only, with undo;
      - an **unknown status** (a typo such as "Assessment completedd", or one the tool doesn't know, such as "On Hold"): click **Did you mean Assessment Completed?** or pick the right status from the list, and the spelling is remembered for next week. Or choose **Keep "On Hold" as a new status**, give it a day limit and a next step, and it is judged like the others from then on. Both are listed, and can be removed, in **⚙ Settings**;
      - a **damaged row** with too many or too few values (usually an unquoted comma, e.g. a manager written "Dana, Wu"): click **Edit this row**. The boxes are filled in with the tool's best guess; check them against Discovered and save. This report only, with undo under "Details you filled in";
      - a row really run together by a stray quote mark still has to be fixed in the file.
@@ -83,12 +84,15 @@ The export doesn't show calls or interview dates. So "stuck" means *the record h
 - **Missing hiring manager:** listed in its own section until you assign someone. Your choice never changes the export file.
 - **Missing, unreadable or future date, or a date more than a year old** (such as a system default like 1/1/1970): goes to "Needs your attention", where you can type the right date. The tool never guesses a number of days.
 - **Different date formats:** `2026-11-12`, `11/12/2026`, `12 Nov 2026` and `Nov 12, 2026` all work. Dates with slashes are read month-first (US style), and the tool checks the whole file:
-  - The **majority** decides: if more dates only work day-first (like `25/11/2026`) than only work month-first (like `11/25/2026`), and there are at least 3 of them, the file is read day-first (UK style). A tie, or no clue at all, stays month-first. Dates with a time (`25/11/2026 14:00`) count too.
+  - The **majority** decides: if more dates only work month-first (like `11/25/2026`) than day-first, the file is read month-first (US style); if at least 3 dates only work day-first (like `25/11/2026`) and they are the majority, it is read day-first (UK style). Dates with a time (`25/11/2026 14:00`) count too. Dates that could be read either way (like `11/12/2026`) follow the majority, with a note on the candidate when the file also has dates written the other way.
+  - With **no majority** (a tie, only 1 or 2 day-first dates, or no date that shows the format at all), dates that could be read either way are **not guessed**: they go to "Needs your attention", where you click the right reading.
   - A file that is all one style is simply read that way (a day-first file says so, and marks dates that could have been read either way).
-  - If the file also has dates written the other way, a date that can only be one date is simply read that way: `27/11/2026` is 27 Nov 2026 (there is no month 27), with a note on the candidate. Only dates that could be read either way (such as `05/11/2026`) are **not guessed**: they go to "Needs your attention", where you click the right reading. They stay out of the managers' emails until then.
+  - A date that can only be one date is always read that way: `27/11/2026` is 27 Nov 2026 (there is no month 27), with a note on the candidate.
 - **Duplicate rows:** identical rows for the same person and job are merged, and the page says so.
 - **People sharing an email:** rows are only treated as the same application when the email, job **and name** all match. Two different people on one family email (or on `n/a`) are kept separate and flagged "check they really are different candidates".
 - **Placeholders:** values such as `N/A`, `TBD`, `-`, `none` or `Unassigned` are treated as blank (no manager, no email), never as a real person. The page says how many it found.
+- **Missing or broken details:** a candidate with no email address, an email that isn't one (`not-an-email`), no name, or a score below 0 or above 100 goes to "Needs your attention" and stays out of the emails until you type the right value or tick **Keep as is** (step 8). Finished candidates (rejected, hired...) are not checked.
+- **Capital letters:** when the same manager, job or name is written in different ways ("chris morgan" / "Chris Morgan", "plumber" / "Plumber"), the properly capitalised one is shown, so the email says "Hi Chris,".
 - **Damaged rows:** a row with too many values (usually an unquoted comma, e.g. `Smith, Joe`) or missing required values goes to "Needs your attention", where you can correct its values (Edit this row). Until then its hiring manager is not trusted, so a shifted column can never create a fake manager.
 - **Line breaks inside a value** (typed with Alt+Enter, e.g. a name on two lines): if the row is otherwise sound (the quote is closed and it has one value per column), the line break is read as a space and the page notes it.
 - **Extra empty value at the end of every row:** some exports end each row with a comma that the column headings don't have. When nearly every row does this, the empty values are ignored and the page says so. A row with even more values than that (an unquoted comma in a name) still goes to review.
@@ -119,7 +123,7 @@ Manager email addresses, remembered job → manager choices and changed threshol
 # open the tool
 index.html                     (double-click it, or open it from the browser's File menu)
 
-# run the automated tests (78 tests in 5 files, about 1 second)
+# run the automated tests (81 tests in 5 files, about 1 second)
 npm test                       (or: node --test tests/core.test.js tests/qa-regressions.test.js tests/export.test.js tests/qa-round3-fixes.test.js)
 
 # make a large test file (data/large-12000.csv) to try in the page
@@ -179,6 +183,7 @@ The sample export is `data/sample.csv`. To see the same numbers as the tests and
 | `fix-summary-dashboard.png` | The fix-window summary: this week's result boxes (with the changes counted in) above the table of changes |
 | `needs-attention-step.png` | Fix window step 8: dates to pick or correct, and next steps for what can only be fixed in Discovered (from `tests/fixtures/attention.csv`) |
 | `fix-status-and-row.png` | Step 8: an unknown status kept as a new status, a damaged row being corrected, and "Did you mean…?" for a typo |
+| `needs-attention-details.png` | Step 8 on the product owner's messy file: a broken email, a score of 101 and a missing email, each with a box to type the right value or "Keep as is" |
 | `needs-attention-back.png` | Step 8 after saving and going back: fixed rows marked ✓, with the answers still there to change |
 | `gmail-guide.png` | The steps shown on the right while Gmail is open on the left |
 | `finished-manager-card.png` | A manager whose candidates are all finished: no email, but shown on the page |

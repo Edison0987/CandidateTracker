@@ -297,7 +297,7 @@
   var DMY_MIN_EVIDENCE = 3;
 
   function slashConvention(cells) {
-    var dmy = 0, mdy = 0;
+    var dmy = 0, mdy = 0, either = 0;
     cells.forEach(function (raw) {
       // Dates with a time ("25/11/2026 14:00") count too (QA N4).
       var m = /^\s*(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2}|\d{4})(?:[T ]\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?\s*(?:am|pm|z|[+-]\d{2}:?\d{2})?)?\s*$/i.exec(raw || '');
@@ -306,17 +306,21 @@
       // Only real dates count as evidence (31/02/2026 is invalid either way).
       if (a > 12 && b <= 12 && makeDate(y, b, a)) dmy++;
       else if (b > 12 && a <= 12 && makeDate(y, a, b)) mdy++;
+      else if (a <= 12 && b <= 12 && a !== b && makeDate(y, a, b)) either++;
     });
     // The majority decides (QA N4/N5). Day-first needs at least DMY_MIN_EVIDENCE dates
     // that only work day-first (1 or 2 are typos in a month-first file, decision 18);
     // a tie, or no clue at all, stays month-first, the export's normal format.
     // "-suspect": the file also has dates written the other way, so dates that could be
     // read either way are not guessed: the office picks (QA N11).
+    // Product owner, 13 Dec (decision 47): dates that could be read either way follow the
+    // majority; only with no majority ("unsure": a tie, no clue, or just 1-2 day-first dates)
+    // are they held for the office to pick.
     var convention;
-    var dayFirst = dmy >= DMY_MIN_EVIDENCE && dmy > mdy;
-    if (dayFirst) convention = mdy ? 'dmy-suspect' : 'dmy';
-    else convention = dmy ? 'mdy-suspect' : 'mdy';
-    return { convention: convention, dmyEvidence: dmy, mdyEvidence: mdy };
+    if (dmy >= DMY_MIN_EVIDENCE && dmy > mdy) convention = mdy ? 'dmy-suspect' : 'dmy';
+    else if (mdy > dmy) convention = dmy ? 'mdy-suspect' : 'mdy';
+    else convention = 'unsure';
+    return { convention: convention, dmyEvidence: dmy, mdyEvidence: mdy, eitherWay: either };
   }
 
   /**
@@ -393,9 +397,14 @@
       var eitherWay = asMdy && asDmy && a !== b;   // e.g. 05/11/2026
       var suspect = convention === 'mdy-suspect' || convention === 'dmy-suspect';
       var dayFirstFile = convention === 'dmy' || convention === 'dmy-suspect';
-      // readings: the possible dates, most likely first, for the office to pick from.
-      if (eitherWay && suspect) {
-        return { date: null, format: null, problem: 'ambiguous', readings: dayFirstFile ? [isoDate(asDmy), isoDate(asMdy)] : [isoDate(asMdy), isoDate(asDmy)] };
+      // readings: the possible dates, for the office to pick from, when the file gives no majority.
+      if (eitherWay && convention === 'unsure') {
+        return { date: null, format: null, problem: 'ambiguous', readings: [isoDate(asMdy), isoDate(asDmy)] };
+      }
+      if (convention === 'unsure') {
+        // Only one reading works (e.g. 27/11/2026): that is the date.
+        if (asMdy) return { date: asMdy, format: 'MM/DD/YYYY', otherWay: asDmy ? null : 'month-first', noMajority: true };
+        return asDmy ? { date: asDmy, format: 'DD/MM/YYYY', otherWay: 'day-first', noMajority: true } : { date: null, format: null, problem: 'invalid' };
       }
       if (dayFirstFile) {
         if (asDmy) return { date: asDmy, format: 'DD/MM/YYYY', ambiguous: eitherWay ? 'dmy' : null };
@@ -404,7 +413,8 @@
         if (asMdy && suspect) return { date: asMdy, format: 'MM/DD/YYYY', otherWay: 'month-first' };
         return asMdy ? { date: null, format: null, problem: 'month-first', readings: [isoDate(asMdy)] } : { date: null, format: null, problem: 'invalid' };
       }
-      if (asMdy) return { date: asMdy, format: 'MM/DD/YYYY' };
+      // Either way round in a file that also has day-first dates: read month-first like most of it, with a note.
+      if (asMdy) return { date: asMdy, format: 'MM/DD/YYYY', ambiguous: eitherWay && suspect ? 'mdy' : null };
       // e.g. 27/11/2026 in a month-first file that also has day-first dates: only 27 Nov works.
       if (asDmy && suspect) return { date: asDmy, format: 'DD/MM/YYYY', otherWay: 'day-first' };
       // Without a file around it (no clue either way), don't guess.
@@ -529,7 +539,8 @@
     var removedLines = options.removedLines || {};
     var jobDefaults = options.jobDefaults || {};
     var overrides = options.overrides || {};
-    var rowEdits = options.rowEdits || {};    // { line: { name, email, job, manager, status, date, score } } damaged rows corrected by the office
+    var rowEdits = options.rowEdits || {};
+    var cellEdits = options.cellEdits || {};   // { line: { email, name, score, keep } } typed in step 8 for a sound row, this report only    // { line: { name, email, job, manager, status, date, score } } damaged rows corrected by the office
     var reportDate = toReportDate(options.reportDate);
 
     var result = {
@@ -623,10 +634,14 @@
       result.fileNotes.push('Dates in this file are written day-first (for example 25/11/2026), so dates such as 05/11/2026 are read as 5 Nov 2026. Candidates whose date could be read either way are marked.');
     } else if (conv.convention === 'dmy-suspect') {
       result.fileNotes.push('Dates are read day-first (DD/MM/YYYY), as most of this file writes them, but ' + plural(conv.mdyEvidence, 'date only makes', 'dates only make') +
-        ' sense month-first (such as 11/23/2026); those are read that way, as it is the only date they can be. Dates that could be read either way (such as 05/11/2026) are not guessed: they are listed under "Needs your attention" for you to pick the right date.');
+        ' sense month-first (such as 11/23/2026); those are read that way, as it is the only date they can be. Dates that could be read either way (such as 05/11/2026) are read day-first, like most of the file, and marked.');
     } else if (conv.convention === 'mdy-suspect') {
       result.fileNotes.push('Dates are read month-first (MM/DD/YYYY), but ' + plural(conv.dmyEvidence, 'date only makes', 'dates only make') +
-        ' sense day-first (such as 27/11/2026); those are read that way, as it is the only date they can be. Dates that could be read either way (such as 05/11/2026) are not guessed: they are listed under "Needs your attention" for you to pick the right date.');
+        ' sense day-first (such as 27/11/2026); those are read that way, as it is the only date they can be. Dates that could be read either way (such as 05/11/2026) are read month-first, like most of the file, with a note on the candidate.');
+    } else if (conv.convention === 'unsure' && conv.eitherWay) {
+      result.fileNotes.push('This file does not show whether its dates are written month-first (11/25/2026) or day-first (25/11/2026)' +
+        (conv.mdyEvidence || conv.dmyEvidence ? ': ' + plural(conv.mdyEvidence, 'date only works', 'dates only work') + ' month-first and ' + conv.dmyEvidence + ' only day-first' : '') +
+        '. Dates that could be read either way (such as 05/11/2026) are not guessed: they are listed under "Needs your attention" for you to pick the right date.');
     }
 
     var expected = header.length;
@@ -750,9 +765,23 @@
       rec.dateFormat = d.format;
       rec.dateAmbiguous = d.ambiguous || null;   // 'dmy' | null: an either-way date read day-first in a day-first file
       rec.dateReadings = d.readings || null;      // possible dates (ISO) when the date was not guessed
-      rec.dateOtherWay = d.otherWay || null;      // 'day-first' | 'month-first': written against the file's usual way, but only one reading works
+      rec.dateOtherWay = d.otherWay || null;
+      rec.dateNoMajority = !!d.noMajority;      // 'day-first' | 'month-first': written against the file's usual way, but only one reading works
       if (d.format) result.stats.dateFormats[d.format] = (result.stats.dateFormats[d.format] || 0) + 1;
       else result.stats.dateProblems[d.problem] = (result.stats.dateProblems[d.problem] || 0) + 1;
+      var ce = cellEdits[rec.line];
+      rec.typed = [];
+      if (ce && !rec.malformed) {
+        if (ce.keep) rec.keepAsIs = true;
+        [['name', 'name', 'Name'], ['email', 'email', 'Email'], ['score', 'scoreRaw', 'Score']].forEach(function (f) {
+          var v = clean(ce[f[0]] == null ? '' : String(ce[f[0]]));
+          if (!v) return;
+          var was = rec[f[1]];
+          rec[f[1]] = f[0] === 'email' ? v.toLowerCase() : v;
+          rec.typed.push(f[0] === 'score' ? 'assessment score' : f[0]);
+          rec.notes.push(f[2] + ' typed by you for this report (the file has ' + (was ? '"' + was + '"' : 'none') + ')');
+        });
+      }
       rec.statusKey = keyOf(rec.statusRaw);
       // A spelling the office said means a known status (e.g. "Assessment completedd").
       if (rules.aliases && rules.aliases[rec.statusKey]) rec.statusKey = rules.aliases[rec.statusKey];
@@ -839,7 +868,8 @@
     });
     var canonical = {};
     Object.keys(spellings).forEach(function (mk) {
-      var variants = Object.keys(spellings[mk]).sort(function (a, b) { return spellings[mk][b] - spellings[mk][a]; });
+      // The properly capitalised spelling first ("Chris Morgan", not "chris morgan"), then the most common.
+      var variants = Object.keys(spellings[mk]).sort(function (a, b) { return niceness(b) - niceness(a) || spellings[mk][b] - spellings[mk][a]; });
       canonical[mk] = variants[0];
       if (variants.length > 1) {
         result.fileNotes.push('Hiring manager written in different ways, treated as one person: ' + variants.join(' / ') + '.');
@@ -1198,6 +1228,10 @@
     app.scoreRaw = current.scoreRaw || firstNonBlank(distinct, 'scoreRaw');
     app.line = current.line;
     app.key = appKey(current, allLines[0]);
+    app.name = bestSpelling(group, 'name', app.name);
+    app.job = bestSpelling(group, 'job', app.job);
+    app.keepAsIs = !!current.keepAsIs;
+    app.typed = (current.typed || []).slice();
     // Carry row-level flags to the application.
     app.malformed = distinct.some(function (r) { return r.malformed; });
     app.problems = [];
@@ -1205,6 +1239,7 @@
     app.problems.forEach(function (p) { if (app.notes.indexOf(p) === -1) app.notes.push(p); });
     app.dateAmbiguous = current.dateAmbiguous || null;
     app.dateOtherWay = current.dateOtherWay || null;
+    app.dateNoMajority = !!current.dateNoMajority;
     app.dateReadings = current.dateReadings || null;
     app.rowGuess = current.rowGuess || null;
     app.valueCount = current.valueCount;
@@ -1214,6 +1249,21 @@
       rec.notes.forEach(function (n) { if (app.notes.indexOf(n) === -1) app.notes.push(n); });
     });
     return app;
+  }
+
+  /** 2: "Each Word Capitalised"; 1: mixed; 0: all lower or all upper case (or no letters). */
+  function niceness(s) {
+    s = String(s || '');
+    if (!/[a-z]/i.test(s) || s === s.toLowerCase() || s === s.toUpperCase()) return 0;
+    return s.split(/\s+/).filter(function (w) { return /^[a-z]/i.test(w); }).every(function (w) { return w[0] === w[0].toUpperCase(); }) ? 2 : 1;
+  }
+  /** The best-written of the same value across a group's rows ("Plumber" over "plumber"). */
+  function bestSpelling(records, field, value) {
+    var best = value;
+    records.forEach(function (r) {
+      if (r[field] && keyOf(r[field]) === keyOf(value) && niceness(r[field]) > niceness(best)) best = r[field];
+    });
+    return best;
   }
 
   function firstNonBlank(records, field) {
@@ -1228,13 +1278,15 @@
   }
 
   /** Decides outcome: 'stuck' | 'on-track' | 'closed' | 'review'. */
+  var EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
   function judge(app, rules, reportDate) {
     var info = statusInfo(app.statusKey, rules);
     app.statusLabel = info ? info.rule.label : app.statusRaw;
     app.daysInStatus = null;
     app.warnings = [];
 
-    if (!app.name) app.warnings.push('No candidate name');
+    if (!app.name && app.keepAsIs) app.warnings.push('No candidate name');
     if (app.sharedWith) app.warnings.push(app.sharedWith);
 
     // A row that couldn't be read reliably is never judged on what it seems to say.
@@ -1267,6 +1319,24 @@
       return;
     }
 
+    // Details a manager needs, checked unless the office ticked "Keep as is" (product owner, 13 Dec).
+    app.detailIssues = [];
+    if (!app.malformed && !app.keepAsIs) {
+      if (!app.name) { app.detailIssues.push('name'); app.reviewReasons.push('No candidate name'); }
+      if (!app.email) {
+        app.detailIssues.push('email');
+        app.reviewReasons.push('No email address, so the tool cannot tell whether other rows are the same person');
+      } else if (!EMAIL_OK.test(app.email)) {
+        app.detailIssues.push('email');
+        app.reviewReasons.push('Email address "' + app.email + '" does not look like an email address');
+      }
+      var sc = clean(app.scoreRaw || '');
+      if (/^-?\d+(\.\d+)?$/.test(sc) && (+sc < 0 || +sc > 100)) {
+        app.detailIssues.push('score');
+        app.reviewReasons.push('Score ' + sc + ' is not between 0 and 100');
+      }
+    }
+
     if (app.date) {
       var days = daysBetween(app.date, reportDate);
       if (days < 0) {
@@ -1278,7 +1348,10 @@
         app.daysInStatus = days;
         if (app.dateOtherWay && (app.corrected || []).indexOf('status date') === -1) {
           app.notes.push('Status date "' + app.dateRaw + '" read as ' + formatDate(app.date) + ': it is written ' + app.dateOtherWay +
-            ', unlike most of this file, but that is the only date it can be');
+            (app.dateNoMajority ? ', the only date it can be' : ', unlike most of this file, but that is the only date it can be'));
+        }
+        if (app.dateAmbiguous === 'mdy' && (app.corrected || []).indexOf('status date') === -1) {
+          app.notes.push('Status date "' + app.dateRaw + '" read month-first as ' + formatDate(app.date) + ', like most of this file (it could also be read day-first)');
         }
         if (app.dateAmbiguous === 'dmy') {
           app.warnings.push('Date read day-first (' + formatDate(app.date) + ') because this file writes dates day-first');
@@ -1326,7 +1399,7 @@
    */
   function applyOverride(app, o, rules) {
     app.original = { statusRaw: app.statusRaw, dateRaw: app.dateRaw, scoreRaw: app.scoreRaw };
-    app.corrected = [];
+    app.corrected = (app.typed || []).slice();   // typed in step 8 for this row (email, name, score)
     if (!o) return;
     if (o.status) {
       var k = keyOf(o.status);
@@ -1400,6 +1473,9 @@
     if (reasons.some(function (x) { return x === 'No status' || /^Unknown status/.test(x); })) return 'status missing or unknown';
     if (/after the report date|more than a year/.test(r)) return 'date looks wrong';
     if (app.dateReadings && app.dateReadings.length) return 'date being confirmed';
+    if (app.detailIssues && app.detailIssues.length) {
+      return app.detailIssues.map(function (d) { return { name: 'name missing', email: 'email missing or wrong', score: 'score to check' }[d]; }).join(', ');
+    }
     if (/date/i.test(r)) return 'date missing or unreadable';
     return 'needs a check';
   }

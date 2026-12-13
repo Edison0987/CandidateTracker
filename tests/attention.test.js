@@ -30,11 +30,30 @@ test('N5: a day-first file with one month-first typo is still read day-first', (
   assert.match(typo.notes.join(' '), /read as 23 Nov 2026: it is written month-first/);
 });
 
-test('a tie, or no evidence, stays month-first', () => {
-  assert.equal(run(rows(['11/13/2026', '11/14/2026', '11/15/2026', '13/11/2026', '14/11/2026', '15/11/2026'])).stats.dateConvention, 'mdy-suspect');
-  assert.equal(run(rows(['11/05/2026', '10/04/2026'])).stats.dateConvention, 'mdy');
-  // Only 2 day-first dates are typos (decision 18), even with no month-first ones.
-  assert.equal(run(rows(['13/11/2026', '14/11/2026', '11/05/2026'])).stats.dateConvention, 'mdy-suspect');
+test('no majority (a tie, no clue, or only 1-2 day-first dates): either-way dates are held (decision 47)', () => {
+  assert.equal(run(rows(['11/13/2026', '11/14/2026', '11/15/2026', '13/11/2026', '14/11/2026', '15/11/2026'])).stats.dateConvention, 'unsure');
+  const none = run(rows(['11/05/2026', '10/04/2026']));
+  assert.equal(none.stats.dateConvention, 'unsure');
+  assert.ok(none.applications.every((a) => a.outcome === 'review' && a.dateReadings.length === 2));
+  assert.ok(none.fileNotes.some((n) => /does not show whether its dates are written month-first/.test(n)));
+  // Day-first needs at least 3 dates (decision 18); 2 against none is no majority.
+  const two = run(rows(['13/11/2026', '14/11/2026', '11/05/2026']));
+  assert.equal(two.stats.dateConvention, 'unsure');
+  assert.equal(iso(two.applications[0]), '2026-11-13', 'a date that only works one way is still read');
+  assert.match(two.applications[0].notes.join(' '), /the only date it can be/);
+});
+
+test('a clear majority decides dates that could be read either way (decision 47)', () => {
+  // Month-first file with a few day-first dates: 11/12/2026 is read 12 Nov, with a note, and judged.
+  const r = run(rows(['11/25/2026', '11/20/2026', '11/18/2026', '27/11/2026', '11/12/2026', '12/01/2026']));
+  assert.equal(r.stats.dateConvention, 'mdy-suspect');
+  const a = r.applications.find((x) => x.dateRaw === '11/12/2026');
+  assert.equal(iso(a), '2026-11-12');
+  assert.notEqual(a.outcome, 'review');
+  assert.match(a.notes.join(' '), /read month-first as 12 Nov 2026, like most of this file/);
+  assert.equal(iso(r.applications.find((x) => x.dateRaw === '12/01/2026')), '2026-12-01');
+  // A plain month-first file: no note.
+  assert.equal(run(rows(['11/25/2026', '11/05/2026'])).applications[1].notes.length, 0);
 });
 
 test('N11: an either-way date in a file that writes dates both ways is not guessed and stays out of the email', () => {
@@ -180,4 +199,48 @@ test('per-manager rows: each row not in the stuck list says why, with its spread
   assert.equal(notStuck[1].how, 'assigned');
   assert.equal(notStuck[3].intoRow, 2);
   assert.equal(dana.stuck, r.managers.find((m) => m.key === 'dana wu').stuck.length);
+});
+
+test('missing or broken email, missing name and a score outside 0-100 go to "Needs your attention" (decision 48)', () => {
+  const text = H + ',n@x.com,Plumber,Mike Torres,New candidate,2026-11-12,70\n' +        // line 2: no name
+    'Bea Lake,,Plumber,Dana Wu,Offer Sent,2026-11-26,82\n' +                                 // line 3: no email
+    'Bea Lake,,Plumber,Dana Wu,Assessment Completed,2026-11-20,82\n' +                       // line 4: no email
+    'Cole Lake,not-an-email,Plumber,Mike Torres,New candidate,2026-11-12,70\n' +             // line 5: broken email
+    'Max Bell,max@x.com,Plumber,Mike Torres,New candidate,2026-11-25,101\n' +                // line 6: score 101
+    'Ivy North,,Plumber,Dana Wu,Rejected,,\n';                                               // line 7: finished: not checked
+  const r = run(text);
+  const by = (n) => r.applications.filter((a) => a.name === n);
+  assert.deepEqual(r.applications.find((a) => !a.name).detailIssues, ['name']);
+  assert.ok(by('Bea Lake').every((a) => a.outcome === 'review' && a.detailIssues[0] === 'email'));
+  assert.match(by('Cole Lake')[0].reviewReasons.join(' '), /does not look like an email address/);
+  assert.match(by('Max Bell')[0].reviewReasons.join(' '), /Score 101 is not between 0 and 100/);
+  assert.equal(by('Ivy North')[0].outcome, 'closed');
+  const m = r.managers.find((x) => x.name === 'Mike Torres');
+  assert.match(Core.buildEmail(m, r.reportDate, {}).body, /name missing|email missing or wrong|score to check/);
+  // Typed in: the same email for both Bea Lake rows makes one candidate (latest row used);
+  // "Keep as is" puts Cole Lake back in the email unchanged; a typed score replaces 101.
+  const fixed = run(text, { cellEdits: { 3: { email: 'bea@x.com' }, 4: { email: 'bea@x.com' }, 5: { keep: true }, 6: { score: '85' } } });
+  const bea = fixed.applications.filter((a) => a.name === 'Bea Lake');
+  assert.equal(bea.length, 1);
+  assert.equal(bea[0].statusLabel, 'Offer Sent');
+  assert.equal(bea[0].outcome, 'stuck');
+  assert.ok(bea[0].corrected.includes('email'));
+  assert.equal(fixed.applications.find((a) => a.name === 'Cole Lake').outcome, 'stuck');
+  const max = fixed.applications.find((a) => a.name === 'Max Bell');
+  assert.equal(max.scoreRaw, '85');
+  assert.notEqual(max.outcome, 'review');
+  assert.match(max.notes.join(' '), /Score typed by you for this report \(the file has "101"\)/);
+});
+
+test('the properly capitalised spelling is used: managers, jobs and names (decision 49)', () => {
+  const text = H + 'Jules King,j@x.com,Electrician,chris morgan,New candidate,2026-11-20,\n' +
+    'Amara King,a@x.com,Electrician,Chris Morgan,New candidate,2026-11-20,\n' +
+    'noah reed,NOAH@X.COM,plumber,Mike Torres,new CANDIDATE,2026-11-23,\n' +
+    'Noah Reed,noah@x.com,Plumber,Mike Torres,New candidate,2026-11-23,\n';
+  const r = run(text);
+  assert.equal(r.managers.find((m) => m.key === 'chris morgan').name, 'Chris Morgan');
+  assert.match(Core.buildEmail(r.managers.find((m) => m.key === 'chris morgan'), r.reportDate, {}).body, /^Hi Chris,/);
+  const noah = r.applications.find((a) => a.email === 'noah@x.com');
+  assert.equal(noah.job, 'Plumber');
+  assert.equal(noah.name, 'Noah Reed');
 });
