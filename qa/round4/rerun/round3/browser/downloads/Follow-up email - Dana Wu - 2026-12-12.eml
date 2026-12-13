@@ -2,12 +2,12 @@ To:
 Subject: Follow-up needed: 4175 candidates (as of 12 Dec 2026)
 X-Unsent: 1
 MIME-Version: 1.0
-Content-Type: multipart/mixed; boundary="----=_mixed_mxlywzcp"
+Content-Type: multipart/mixed; boundary="----=_mixed_mxlzwoi4"
 
-------=_mixed_mxlywzcp
-Content-Type: multipart/alternative; boundary="----=_alt_mxlywzcp"
+------=_mixed_mxlzwoi4
+Content-Type: multipart/alternative; boundary="----=_alt_mxlzwoi4"
 
-------=_alt_mxlywzcp
+------=_alt_mxlzwoi4
 Content-Type: text/plain; charset=utf-8
 Content-Transfer-Encoding: base64
 
@@ -9822,10 +9822,10 @@ aXNzaW5nIG9yIHVucmVhZGFibGU7IFRhcmEgTGVlIChPZmZpY2UgQXNzaXN0YW50KTogZGF0ZSBt
 aXNzaW5nIG9yIHVucmVhZGFibGUuCgpUaGFua3MsCgpUaGUgbGlzdCBpcyBpbiB0aGUgYXR0YWNo
 ZWQgUERGLgo=
 
-------=_alt_mxlywzcp
-Content-Type: multipart/related; boundary="----=_rel_mxlywzcp"
+------=_alt_mxlzwoi4
+Content-Type: multipart/related; boundary="----=_rel_mxlzwoi4"
 
-------=_rel_mxlywzcp
+------=_rel_mxlzwoi4
 Content-Type: text/html; charset=utf-8
 Content-Transfer-Encoding: base64
 
@@ -10032,7 +10032,7 @@ Nztmb250LXNpemU6MTNweDsiPlRoZSBzYW1lIGxpc3QgaXMgYXR0YWNoZWQgYXMgYSBQREYuPC9w
 PjxwIHN0eWxlPSJtYXJnaW46MTRweCAwIDA7Ij5UaGFua3MsPC9wPjwvZGl2PjwvYm9keT48L2h0
 bWw+
 
-------=_rel_mxlywzcp
+------=_rel_mxlzwoi4
 Content-Type: image/png; name="followup-table.png"
 Content-Transfer-Encoding: base64
 Content-ID: <followup-table>
@@ -32026,11 +32026,11 @@ CUhAAhKQQAwEFHCPAZaSSkACEpCABCSQkATUFglIQAISkIAEJCABCUhAAhKQQMISUMA9Lq6HypSA
 BCQgAQlIQAISkIAEJCABCUgg6QuohxKQgAQkIAE3gf8DAAD//1aBaWsAAAAGSURBVAMAdrUodDGW
 s1oAAAAASUVORK5CYII=
 
-------=_rel_mxlywzcp--
+------=_rel_mxlzwoi4--
 
-------=_alt_mxlywzcp--
+------=_alt_mxlzwoi4--
 
-------=_mixed_mxlywzcp
+------=_mixed_mxlzwoi4
 Content-Type: application/pdf; name="Follow-up list - Dana Wu - 2026-12-12.pdf"
 Content-Transfer-Encoding: base64
 Content-Disposition: attachment; filename="Follow-up list - Dana Wu - 2026-12-12.pdf"
@@ -94764,4 +94764,4 @@ NTkzNjUgMDAwMDAgbiAKMDAwMzU1OTUwNSAwMDAwMCBuIAowMDAzNTYzOTg4IDAwMDAwIG4gCjAw
 MDM1NjQxMjggMDAwMDAgbiAKdHJhaWxlcgo8PCAvU2l6ZSA1NTggL1Jvb3QgMSAwIFIgL0luZm8g
 NTU3IDAgUiA+PgpzdGFydHhyZWYKMzU2NDIyOQolJUVPRgo=
 
-------=_mixed_mxlywzcp--
+------=_mixed_mxlzwoi4--

@@ -266,3 +266,57 @@ test('typing an email or name in step 8 keeps the answers saved in other steps (
   assert.equal(iso(sam), '2026-11-20');
   assert.equal(sam.assignedManager, 'Mike Torres');
 });
+
+test('rows joined by a typed email keep the answers given for each row (decision 51, QA merge-keys)', () => {
+  const keysOf = (rows) => { const k = {}; run(H + rows.join('\n') + '\n').applications.forEach((a) => a.lines.forEach((l) => { k[l] = a.key; })); return k; };
+  const both = { 2: { email: 'bea@x.com' }, 3: { email: 'bea@x.com' } };
+  const bea = (r) => r.applications.filter((a) => a.name === 'Bea Lake');
+  // A retake on the newer row is kept.
+  let rows = ['Bea Lake,,Plumber,Dana Wu,New candidate,2026-11-10,', 'Bea Lake,,Plumber,Dana Wu,Assessment Completed,2026-11-28,'];
+  let k = keysOf(rows);
+  let r = run(H + rows.join('\n') + '\n', { overrides: { [k[3]]: { scoreFlag: 'retake' } }, cellEdits: both });
+  assert.equal(bea(r).length, 1);
+  assert.equal(bea(r)[0].shortAction, 'Arrange a retake');
+  // A date typed for the undated row stays on that row: Offer Sent keeps its own 26 Nov.
+  rows = ['Bea Lake,,Plumber,Dana Wu,Interview Requested,,', 'Bea Lake,,Plumber,Dana Wu,Offer Sent,2026-11-26,'];
+  k = keysOf(rows);
+  r = run(H + rows.join('\n') + '\n', { reportDate: '2026-12-01', overrides: { [k[2]]: { date: '2026-11-15' } }, cellEdits: both });
+  assert.equal(bea(r)[0].statusLabel, 'Offer Sent');
+  assert.equal(iso(bea(r)[0]), '2026-11-26');
+  assert.equal(bea(r)[0].outcome, 'on-track');
+  // A manager picked for the row that already had the email is kept when another row joins it.
+  rows = ['Bea Lake,bea@x.com,Electrician,,Interview Requested,2026-11-10,', 'Bea Lake,,Electrician,,Interview Requested,2026-11-28,'];
+  k = keysOf(rows);
+  r = run(H + rows.join('\n') + '\n', { assignments: { [k[2]]: 'Mike Torres' }, cellEdits: { 3: { email: 'bea@x.com' } } });
+  assert.equal(bea(r).length, 1);
+  assert.equal(bea(r)[0].assignedManager, 'Mike Torres');
+  // Two different managers picked for the joined rows: shown as a clash, not chosen silently.
+  r = run(H + rows.join('\n') + '\n', { assignments: { [k[2]]: 'Mike Torres', [k[3]]: 'Dana Wu' }, cellEdits: { 3: { email: 'bea@x.com' } } });
+  assert.equal(bea(r)[0].outcome, 'review');
+  assert.match(bea(r)[0].reviewReasons.join(' '), /were given different hiring managers: Dana Wu and Mike Torres/);
+  // An answer for the row that is not used is noted, not lost silently.
+  rows = ['Bea Lake,,Plumber,Dana Wu,Assessment Completed,2026-11-10,', 'Bea Lake,,Plumber,Dana Wu,Assessment Completed,2026-11-28,'];
+  k = keysOf(rows);
+  r = run(H + rows.join('\n') + '\n', { overrides: { [k[2]]: { score: '55' } }, cellEdits: both });
+  assert.match(bea(r)[0].notes.join(' '), /Your score 55 for line 2 is not used: line 3 is the current row/);
+});
+
+test('QA round 4 checks: scores and emails in every form, shifted short rows, job capitals, date wording', () => {
+  const one = (row) => run(H + row + '\n').applications[0];
+  for (const s of ['101%', '"1,000"']) assert.equal(one(`A,a@x.com,Plumber,M,New candidate,2026-11-20,${s}`).outcome, 'review', s);
+  assert.notEqual(one('A,a@x.com,Plumber,M,New candidate,2026-11-20,85%').outcome, 'review');
+  assert.equal(one('A,mailto:a@x.com,Plumber,M,New candidate,2026-11-20,').outcome, 'review');
+  assert.notEqual(one('A,A.B@X.COM,Plumber,M,New candidate,2026-11-20,').outcome, 'review');
+  // The manager left out in the middle (6 of 7 values): flagged as damaged, with a best guess.
+  const n6 = one('Ann Lo,ann@x.com,Plumber,Offer Sent,2026-11-10,70');
+  assert.ok(n6.malformed);
+  assert.equal(n6.rowGuess.status, 'Offer Sent');
+  // A row simply missing its last value is not damaged.
+  assert.ok(!one('Ann Lo,ann@x.com,Plumber,M,Offer Sent,2026-11-10').malformed);
+  // One spelling of a job across candidates.
+  const r = run(H + 'A,a@x.com,plumber,M,New candidate,2026-11-20,\nB,b@x.com,Plumber,M,New candidate,2026-11-20,\n');
+  assert.deepEqual(r.applications.map((a) => a.job), ['Plumber', 'Plumber']);
+  // "25/11/2026, 14:00" counts as day-first evidence; no-majority wording.
+  assert.equal(run(rows(['25/11/2026, 14:00', '26/11/2026, 14:00', '27/11/2026, 14:00', '05/11/2026, 14:00'])).stats.dateConvention, 'dmy');
+  assert.match(run(rows(['11/02/2026'])).applications[0].reviewReasons[0], /does not show which way it writes dates/);
+});

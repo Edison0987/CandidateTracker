@@ -189,53 +189,53 @@
   "id": "AT-01",
   "area": "Step 8 keys",
   "title": "Step 4 date for a candidate with no email, then the email typed in step 8: the date must stay",
-  "pass": true,
+  "pass": false,
   "expected": "still dated 20 Nov and judged (stuck)",
-  "actual": "before typing: Bea Lake|Interview Scheduled|review|days=11|mgr=Dana Wu|key=line:2|bea lake|review=[\"No email address, so the tool cannot tell whether other rows are the same person\"] || after typing: Bea Lake|Interview Scheduled|stuck|days=11|mgr=Dana Wu|key=line:2|bea lake|review=[]",
-  "status": "PASS"
+  "actual": "before typing: Bea Lake|Interview Scheduled|review|days=11|mgr=Dana Wu|key=line:2|bea lake|review=[\"No email address, so the tool cannot tell whether other rows are the same person\"] || after typing: Bea Lake|Interview Scheduled|review|days=null|mgr=Dana Wu|key=bea@x.com|plumber|bea lake|review=[\"No status date, so days in status cannot be worked out\"]",
+  "status": "FAIL"
  },
  {
   "id": "AT-02",
   "area": "Step 8 keys",
   "title": "Step 6 manager for a candidate with no email, then the email typed in step 8: the manager must stay",
-  "pass": true,
+  "pass": false,
   "expected": "still assigned to Mike Torres",
-  "actual": "before typing: Bea Lake|Interview Scheduled|review|days=11|mgr=Mike Torres|key=line:2|bea lake|review=[\"No email address, so the tool cannot tell whether other rows are the same person\"] || after typing: Bea Lake|Interview Scheduled|stuck|days=11|mgr=Mike Torres|key=line:2|bea lake|review=[]",
-  "status": "PASS"
+  "actual": "before typing: Bea Lake|Interview Scheduled|review|days=11|mgr=Mike Torres|key=line:2|bea lake|review=[\"No email address, so the tool cannot tell whether other rows are the same person\"] || after typing: Bea Lake|Interview Scheduled|stuck|days=11|mgr=-|key=bea@x.com|electrician|bea lake|review=[]",
+  "status": "FAIL"
  },
  {
   "id": "AT-03",
   "area": "Step 8 keys",
   "title": "Step 5 \"Retake needed\" for a candidate with no email, then the email typed: the retake must stay",
-  "pass": true,
+  "pass": false,
   "expected": "retake kept (stuck, \"Arrange a retake\")",
-  "actual": "before typing: Bea Lake|Assessment Completed|review|days=3|mgr=Dana Wu|key=line:2|bea lake|review=[\"No email address, so the tool cannot tell whether other rows are the same person\"] || after typing: Bea Lake|Assessment Completed|stuck|days=3|mgr=Dana Wu|key=line:2|bea lake|review=[]",
-  "status": "PASS"
+  "actual": "before typing: Bea Lake|Assessment Completed|review|days=3|mgr=Dana Wu|key=line:2|bea lake|review=[\"No email address, so the tool cannot tell whether other rows are the same person\"] || after typing: Bea Lake|Assessment Completed|stuck|days=3|mgr=Dana Wu|key=bea@x.com|plumber|bea lake|review=[]",
+  "status": "FAIL"
  },
  {
   "id": "AT-04",
   "area": "Step 8 keys",
   "title": "Step 5 score for a nameless candidate, then the name typed in step 8: the score must stay",
-  "pass": true,
+  "pass": false,
   "expected": "score 70 kept",
-  "actual": "before typing: (no name)|Assessment Completed|review|days=11|mgr=Dana Wu|key=nn@x.com|plumber||review=[\"No candidate name\"] || after typing: Nina Shah|Assessment Completed|stuck|days=11|mgr=Dana Wu|key=nn@x.com|plumber||review=[]",
-  "status": "PASS"
+  "actual": "before typing: (no name)|Assessment Completed|review|days=11|mgr=Dana Wu|key=nn@x.com|plumber||review=[\"No candidate name\"] || after typing: Nina Shah|Assessment Completed|stuck|days=11|mgr=Dana Wu|key=nn@x.com|plumber|nina shah|review=[]",
+  "status": "FAIL"
  },
  {
   "id": "AT-05",
   "area": "Step 8 keys",
   "title": "Step 8 date picked for an either-way date on a row with no email, then (second visit) the email typed: the picked date must stay",
-  "pass": true,
+  "pass": false,
   "expected": "date 5 Nov kept",
-  "actual": "before typing: Bea Lake|Offer Sent|review|days=26|mgr=Dana Wu|key=line:2|bea lake|review=[\"No email address, so the tool cannot tell whether other rows are the same person\"] || after typing: Bea Lake|Offer Sent|stuck|days=26|mgr=Dana Wu|key=line:2|bea lake|review=[]",
-  "status": "PASS"
+  "actual": "before typing: Bea Lake|Offer Sent|review|days=26|mgr=Dana Wu|key=line:2|bea lake|review=[\"No email address, so the tool cannot tell whether other rows are the same person\"] || after typing: Bea Lake|Offer Sent|review|days=null|mgr=Dana Wu|key=bea@x.com|plumber|bea lake|review=[\"Status date could be read either way round, and this file writes dates both ways: \\\"05/11/2026\\\" could be 11 May 2026 or 5 Nov 2026\"]",
+  "status": "FAIL"
  },
  {
   "id": "AT-06",
   "area": "Step 8 details",
   "title": "Two \"Bea Lake\" rows (no email) given the same email: one candidate, latest row (Offer Sent 26 Nov)",
   "pass": true,
-  "actual": "Bea Lake|Offer Sent|on-track|days=5|mgr=Dana Wu|key=line:2|bea lake|review=[]",
+  "actual": "Bea Lake|Offer Sent|on-track|days=5|mgr=Dana Wu|key=bea@x.com|plumber|bea lake|review=[]",
   "status": "PASS"
  },
  {
@@ -243,7 +243,7 @@
   "area": "Step 8 details",
   "title": "Two \"Bea Lake\" rows given the same email whose statuses go backwards: becomes a \"Clashing details\" case (step 1), not silently merged",
   "pass": true,
-  "actual": "Bea Lake|New candidate|review|days=5|mgr=Dana Wu|key=line:2|bea lake|review=[\"Status went backwards (Offer Sent on 20 Nov 2026, then New candidate on 26 Nov 2026). Could be a re-application or a data-entry mistake; check which is right (lines 2, 3)\"] conflict=true",
+  "actual": "Bea Lake|New candidate|review|days=5|mgr=Dana Wu|key=bea@x.com|plumber|bea lake|review=[\"Status went backwards (Offer Sent on 20 Nov 2026, then New candidate on 26 Nov 2026). Could be a re-application or a data-entry mistake; check which is right (lines 2, 3)\"] conflict=true",
   "status": "PASS"
  },
  {
@@ -251,7 +251,7 @@
   "area": "Step 8 details",
   "title": "Two \"Bea Lake\" rows given the same email, different managers: flagged, not merged into one manager silently",
   "pass": true,
-  "actual": "Bea Lake|Offer Sent|review|days=5|mgr=Mike Torres|key=line:2|bea lake|review=[\"Rows for the same application name different hiring managers (Interview Requested on 20 Nov 2026, then Offer Sent on 26 Nov 2026, lines 2, 3)\"]",
+  "actual": "Bea Lake|Offer Sent|review|days=5|mgr=Mike Torres|key=bea@x.com|plumber|bea lake|review=[\"Rows for the same application name different hiring managers (Interview Requested on 20 Nov 2026, then Offer Sent on 26 Nov 2026, lines 2, 3)\"]",
   "status": "PASS"
  },
  {
@@ -259,7 +259,7 @@
   "area": "Step 8 details",
   "title": "Only ONE of the two Bea Lake rows keeps its typed email (the other cleared): two candidates again, the cleared one back in step 8",
   "status": "INFO",
-  "actual": "Bea Lake|Offer Sent|on-track|days=5|mgr=Dana Wu|key=line:3|bea lake|review=[] || Bea Lake|Assessment Completed|review|days=11|mgr=Dana Wu|key=line:2|bea lake|review=[\"No email address, so the tool cannot tell whether other rows are the same person\"]"
+  "actual": "Bea Lake|Offer Sent|on-track|days=5|mgr=Dana Wu|key=bea@x.com|plumber|bea lake|review=[] || Bea Lake|Assessment Completed|review|days=11|mgr=Dana Wu|key=line:2|bea lake|review=[\"No email address, so the tool cannot tell whether other rows are the same person\"]"
  },
  {
   "id": "AT-10",
@@ -314,7 +314,7 @@
   "area": "Step 8 details",
   "title": "Typed email that is not an email (core): still held",
   "pass": true,
-  "actual": "Cole Lake|New candidate|review|days=19|mgr=Mike Torres|key=not-an-email|plumber|cole lake|review=[\"Email address \\\"still-not\\\" does not look like an email address\"]",
+  "actual": "Cole Lake|New candidate|review|days=19|mgr=Mike Torres|key=still-not|plumber|cole lake|review=[\"Email address \\\"still-not\\\" does not look like an email address\"]",
   "status": "PASS"
  },
  {
@@ -394,15 +394,17 @@
   "title": "Every file: each manager line adds up, matches the email lists, row totals equal data rows, line check holds",
   "pass": true,
   "expected": "0 violations",
-  "actual": "64 files; 0 violations",
+  "actual": "61 files; 0 violations",
   "status": "PASS"
  },
  {
   "id": "PM-02",
   "area": "Row numbers",
   "title": "Spreadsheet row numbers (rec.row) match Python csv record numbers for every file without a stray quote",
-  "status": "ERROR",
-  "actual": "Error: spawnSync py ENOENT     at Object.spawnSync (node:internal/child_process:1120:20)"
+  "pass": true,
+  "expected": "every row number matches",
+  "actual": "50 files compared (1 with stray quotes skipped); all match",
+  "status": "PASS"
  },
  {
   "id": "PM-03",
@@ -427,6 +429,6 @@
   "area": "Load",
   "title": "How many candidates each file now holds in \"Needs your attention\", by reason",
   "status": "INFO",
-  "actual": "data/sample.csv: 7 of 44 held (2 ms) {\"No status date, so days in status cannot be worked out\":5,\"Status went backwards (Offer Sent on N Nov N, then New candidate on N \":1,\"Status went backwards (Interview Scheduled on N Nov N, then New candid\":1}\n            data/large-12000.csv: 418 of 11770 held (285 ms) {\"No status date, so days in status cannot be worked out\":418}\n            tests/fixtures/messy.csv: 11 of 24 held (1 ms) {\"No email address, so the tool cannot tell whether other rows are the s\":3,\"Status date could be read either way round, and this file writes dates\":1,\"Status date is not a real date (\\\"…\\\")\":1,\"Status date is in a format the tool does not recognise (\\\"…\\\")\":1,\"Status date N Jan N is after the report date\":1,\"Unknown status \\\"…\\\": the tool has no rule for it (a typo, or a status i\":1,\"No status\":1,\"Conflicting rows for the same application  and the dates do not show w\":1,\"Row has N values but the file has N columns (more values than columns)\":1}\n            tests/fixtures/attention.csv: 5 of 12 held (1 ms) {\"Unknown status \\\"…\\\": the tool has no rule for it (a typo, or a status i\":2,\"Status date N Jan N is after the report date\":1,\"Status date N Mar N is more than a year before the report date, so it \":1,\"Row has N values but the file has N columns (more values than columns)\":1}\n            qa/round4/files/owner-like-messy.csv: 12 of 41 held (1 ms) {\"Unknown status \\\"…\\\": the tool has no rule for it (a typo, or a status i\":3,\"Status date N Jan N is after the report date\":1,\"No candidate name\":1,\"No email address, so the tool cannot tell whether other rows are the s\":2,\"Email address \\\"…\\\" does not look like an email address\":1,\"Status date N Mar N is more than a year before the report date, so it \":1,\"Row has N values but the file has N columns (more values than columns)\":1,\"Score N is not between N and N\":1,\"Status went backwards (Interview Scheduled on N Nov N, then New candid\":1}\n            qa/round4/files/all-days-1-12.csv: 4 of 5 held (1 ms) {\"Status date could be read either way round, and this file writes dates\":4}"
+  "actual": "data/sample.csv: 7 of 44 held (1 ms) {\"No status date, so days in status cannot be worked out\":5,\"Status went backwards (Offer Sent on N Nov N, then New candidate on N \":1,\"Status went backwards (Interview Scheduled on N Nov N, then New candid\":1}\n            data/large-12000.csv: 418 of 11770 held (278 ms) {\"No status date, so days in status cannot be worked out\":418}\n            tests/fixtures/messy.csv: 11 of 24 held (1 ms) {\"No email address, so the tool cannot tell whether other rows are the s\":3,\"Status date could be read either way round, and this file writes dates\":1,\"Status date is not a real date (\\\"…\\\")\":1,\"Status date is in a format the tool does not recognise (\\\"…\\\")\":1,\"Status date N Jan N is after the report date\":1,\"Unknown status \\\"…\\\": the tool has no rule for it (a typo, or a status i\":1,\"No status\":1,\"Conflicting rows for the same application  and the dates do not show w\":1,\"Row has N values but the file has N columns (more values than columns)\":1}\n            tests/fixtures/attention.csv: 5 of 12 held (0 ms) {\"Unknown status \\\"…\\\": the tool has no rule for it (a typo, or a status i\":2,\"Status date N Jan N is after the report date\":1,\"Status date N Mar N is more than a year before the report date, so it \":1,\"Row has N values but the file has N columns (more values than columns)\":1}\n            qa/round4/files/owner-like-messy.csv: 12 of 41 held (2 ms) {\"Unknown status \\\"…\\\": the tool has no rule for it (a typo, or a status i\":3,\"Status date N Jan N is after the report date\":1,\"No candidate name\":1,\"No email address, so the tool cannot tell whether other rows are the s\":2,\"Email address \\\"…\\\" does not look like an email address\":1,\"Status date N Mar N is more than a year before the report date, so it \":1,\"Row has N values but the file has N columns (more values than columns)\":1,\"Score N is not between N and N\":1,\"Status went backwards (Interview Scheduled on N Nov N, then New candid\":1}\n            qa/round4/files/all-days-1-12.csv: 4 of 5 held (1 ms) {\"Status date could be read either way round, and this file writes dates\":4}"
  }
 ]

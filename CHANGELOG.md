@@ -42,6 +42,7 @@ Each entry says what I asked for, what changed, and how it was checked. Where a 
 | 33. Send screen: "From the file to this email" for each manager | 13 Dec, afternoon | 78 |
 | 34. Review of the product owner's messy file: details, dates, capitals | 13 Dec, evening | 81 |
 | 35. QA fixes: typed details keep earlier answers; Back; fill-all dates | 13 Dec, evening | 82 |
+| 36. QA round 4: answers when rows join, and the remaining round 4 checks | 13 Dec, evening | 84 |
 
 ---
 
@@ -851,3 +852,34 @@ What changed:
   - A file with no majority: the two buttons fill 5 Nov / 6 Nov (day-first) or 11 May / 11 Jun (month-first).
   - No errors.
 - **QA scripts:** unchanged (81/82, 82/82, 34/42, 38/45). The per-manager count still adds up on every file.
+
+## 36. QA round 4: answers when rows join, and the remaining round 4 checks
+
+**Asked for:** fix what QA found after §35 (`qa/round4/after-fixes/SUMMARY.md`), so the QA checks pass. Typing the same email on two rows joins them into one candidate, and then:
+1. an answer on the second row was lost (a retake);
+2. a date typed for one row ended up on the other row, putting a wrong number of days in the manager's email;
+3. a manager picked for the row that already had the email disappeared.
+
+**Fix (decision 51, [src/core.js](src/core.js)):**
+- Every row remembers the identity it had in the file (`origKey`). A candidate made of several rows looks up the answers for each of them (`memberKeys`).
+- A typed status or date is put on the row it was typed for, and only where that row has the gap, before the tool decides which row is current. Bea Lake's Interview Requested row gets 15 Nov; Offer Sent keeps 26 Nov, so it is 5 days, on track.
+- A score, "Retake needed" or "Date is correct" applies when its row is the one used. Otherwise a note says *"Your score 55 for line 2 is not used: line 3 is the current row for this candidate"*.
+- A manager picked for any of the rows applies. Two different picks go to "Needs your attention" as a clash.
+
+**The other open round 4 checks, fixed at the same time:**
+- **AT-11:** scores written "101%" or "1,000" are held like 101 ("85%" is fine).
+- **AT-12:** "mailto:bea@x.com" counts as a broken email.
+- **AT-19 (QA N6):** a row with one value left out in the middle (e.g. no manager, so the status lands in the manager column) is now flagged as damaged, and "Edit this row" offers a best guess. A row that only lacks its last value is not affected.
+- **CAP-02:** one spelling per job across the whole file ("Plumber" for everyone).
+- **DR-07:** a date waiting because the file has no majority now says *"…this file does not show which way it writes dates"*, matching the file note.
+- **DR-09e:** dates written "25/11/2026, 14:00" count when the tool works out which way the file writes dates.
+- **R4-13 / P-04:** saving step 7 with blank boxes no longer adds every manager to Settings with no address.
+
+**Checked** (QA's scripts were run on a copy of the project, so QA's own outputs in `qa/round4/` are untouched):
+- `qa/round4/after-fixes/merge-keys.js`: 8/8 plus MK-06b pass (was 3/8 and a fail).
+- `r4-core.js`: 43 pass, 0 fail, 9 info (was 37/6/9).
+- `browser/r4-ui.js`: 29 pass, 2 fail, 5 info (was 26/5/5). F-05 and G-01 now pass, as does P-04.
+  - **Q-04** expects two Bea Lake rows on Back; QA's summary marks it out of date (one row covers both lines, and F-02/F-03 show it undoes correctly).
+  - **R-01** looks for the name under "No managers assigned". That section also lists candidates whose manager you picked, so you can change it. The strict version, W-02, passes, and a Chrome check confirms Bea Lake is in Dana Wu's email with 20 Nov.
+- Earlier QA scripts: probes 81/82, round 2 probes 82/82, acceptance 38/45 (unchanged). `attack.js` went from 34 to 35/42: R-04, the shifted short row, now passes.
+- **Tests:** 84 pass. New tests cover the join cases above and the round 4 checks.

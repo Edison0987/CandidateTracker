@@ -1,0 +1,23 @@
+Chrome Chrome/158.0.8127.108  page file:///C:/Users/My PC/CandidateTracker/index.html
+
+=== F: CHANGELOG §35 claims: retake survives a typed email; Bea Lake undo; removed row stays; fill-all both ways; merge case
+PASS F-01 Retake set in step 5, then email typed in step 8: Bea is still "Arrange a retake"
+      expected: retake kept; email says "Arrange a retake"
+      actual:   chips ["1. Clashing details ✓","2. Multiple applications ✓","3. Missing status ✓","4. Missing status dates ✓","5. Missing scores ✓","6. No managers assigned ✓","7. No manager email (1 missing)","8. Needs your attention ✓","9. Send emails"] | summary mentions retake: true | preview "Follow-up list for Dana Wu: 2 need a next step, most overdue Al Bo (22 days)" | cards "Dana Wu 2 stuckTo: No email address yet: type it above and it will be remembered.CandidateJobStatusWaitingOverdue byWhyNext stepAl BoPlumberOffer Sent29 days22 daysOffer sent, no decision recordedFollow up on the candidate's decision.Bea Lake you filled in: email, retake neededRetake suggested by th"
+PASS F-02 Back: Bea Lake shown once with bea@x.com (one answer for both lines); the removed nameless row still listed, ticked "Remove this row"
+      expected: as §35 describes
+      actual:   Bea: bea@x.com · line 2, 3 email=bea@x.com fixed=true | nameless: test@x.com · line 4 remove=true fixed=false why="No candidate name"
+PASS F-03 Clear that email and untick "Remove this row", save: page identical to the first upload; Back shows two Bea Lake rows and the nameless row again
+      expected: identical; 2 Bea rows; nameless row unticked
+      actual:   differs in: nothing | step 8 now: Bea Lake, (no name), Cole Lake, Max Bell, Zoe Hill, Fay Lim, Gus Tan, Dev Shah, Eli Park, Bea Lake
+PASS F-04 Fill all blank dates: month-first fills 11 May / 11 Mar; day-first fills 5 Nov / 3 Nov; saving uses them
+      expected: D D 05/11, E E 03/11 → month-first 11 May, 11 Mar; day-first 5 Nov, 3 Nov
+      actual:   buttons month-first (US) [e.g. 05/11/2026 = 11 May 2026] / day-first (UK) [e.g. 05/11/2026 = 5 Nov 2026] :: Fill all 2 blank dates: month-first (US) day-first (UK) | month-first: D D=2026-05-11, E E=2026-03-11 "Filled 2 dates month-first. Check them, then save" | day-first: D D=2026-11-05, E E=2026-11-03 "Filled 2 dates day-first. Check them, then save" | after saving day-first: ✓ / 5 / 0 / 0 / 2 / 0
+FAIL F-05 Two Bea Lake rows: "Retake needed" on the latest row in step 5, then the same email on both in step 8: retake kept
+      expected: chip 5 ✓; Bea still "Arrange a retake"
+      actual:   chips ["1. Clashing details ✓","2. Multiple applications (1 to review)","3. Missing status ✓","4. Missing status dates ✓","5. Missing scores (1 missing)","6. No managers assigned ✓","7. No manager email (1 missing)","8. Needs your attention ✓","9. Send emails"] | summary: What you changed2 details filled in1 manager without an email addressShow rows for all hiring managersDana Wu CandidateJobHiring manager (in the file)What changedRows combined by the tool (same person and job) (1)Bea LakePlumberDana WuLine 2 (New candidate) combined into line 3 (Assessment Completed)8. Needs your attention: details typed in (2)Bea LakePlumberDana WuEmail → bea@x.com (line 2)Bea LakePlumberDana WuEmail → bea@x.com (line 3)No email address yet for Dana Wu. Their emails can still be copied.Nothing
+PASS Z-01 No JavaScript errors during the run
+      expected: none
+      actual:   none
+
+TOTAL 6 {"PASS":5,"FAIL":1}  run 2026-12-13T15:23:01.450Z  app.js ac881a8b5389 core.js 7aa32de945bd index.html 9b9788217383

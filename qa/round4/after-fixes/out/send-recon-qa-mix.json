@@ -1,0 +1,28 @@
+[
+ {
+  "manager": "Mike Torres",
+  "line": "From the file to this email: 5 rows in the file − 1 finished − 2 being checked = 2 stuck in this email Show the 3 rows not in the stuck list",
+  "head": "Mike Torres 2 stuck 2 to check",
+  "rows": [
+   [
+    "7",
+    "Old Timer",
+    "Plumber",
+    "Being checked: Status date 1 Jan 1970 is more than a year before the report date, so it is probably wrong. Check it in Discovered. Named at the end of the email"
+   ],
+   [
+    "8",
+    "Hal Hired",
+    "Plumber",
+    "Finished (Hired): no line in the email"
+   ],
+   [
+    "10",
+    "Ola Hold",
+    "Plumber",
+    "Being checked: Unknown status \"On Hold\": the tool has no rule for it (a typo, or a status it doesn't know yet). Named at the end of the email"
+   ]
+  ],
+  "foot": "Row numbers are as in Excel or Google Sheets (the heading is row 1). The other 2 rows with Mike Torres in the file are in the stuck list."
+ }
+]

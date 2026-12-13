@@ -130,7 +130,7 @@
     "title": "data/large-12000.csv: each fix-window screen saves + opens the next in < 1 s; whole session ~4 s",
     "status": "FAIL",
     "expected": "each < 1000 ms (developer claim), session ≈ 4 s",
-    "actual": "upload→ready 1271 ms; screens=[{\"screen\":\"Multiple applications for the same candidate\",\"rows\":0,\"findMs\":23,\"saveAndOpenNextMs\":1022},{\"screen\":\"Missing status dates\",\"rows\":418,\"findMs\":16,\"saveAndOpenNextMs\":1289},{\"screen\":\"Missing scores\",\"rows\":1008,\"findMs\":38,\"saveAndOpenNextMs\":1552},{\"screen\":\"No managers assigned\",\"rows\":1764,\"findMs\":69,\"saveAndOpenNextMs\":817},{\"screen\":\"No manager email\",\"rows\":2,\"findMs\":7,\"saveAndOpenNextMs\":1091}]; create lists 1680 ms; session 8141 ms (includes CDP overhead); reconcile=\"Every line of the file is accounted for: 12000 lines → 12000 candidate rows → 11770 applications (230 exact duplicate rows merged). 8474 stuck + 418 to check + \""
+    "actual": "upload→ready 1145 ms; screens=[{\"screen\":\"Multiple applications for the same candidate\",\"rows\":0,\"findMs\":17,\"saveAndOpenNextMs\":708},{\"screen\":\"Missing status dates\",\"rows\":418,\"findMs\":27,\"saveAndOpenNextMs\":966},{\"screen\":\"Missing scores\",\"rows\":1008,\"findMs\":26,\"saveAndOpenNextMs\":1068},{\"screen\":\"No managers assigned\",\"rows\":1764,\"findMs\":37,\"saveAndOpenNextMs\":748},{\"screen\":\"No manager email\",\"rows\":2,\"findMs\":2,\"saveAndOpenNextMs\":877}]; create lists 1789 ms; session 6884 ms (includes CDP overhead); reconcile=\"Every line of the file is accounted for: 12000 lines → 12000 candidate rows → 11770 applications (230 exact duplicate rows merged). 8474 stuck + 418 to check + \""
   },
   {
     "id": "U-18",

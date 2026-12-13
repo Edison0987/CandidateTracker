@@ -32,7 +32,7 @@ It runs entirely on your computer, in your web browser. Nothing is uploaded anyw
    - **Needs your attention** (step 8): everyone the tool still can't judge safely, with what is wrong and a **next step for you**. Dates can be corrected right here:
      - a date in the future, or more than a year old: type the right date (for an old date you can also tick **Date is correct**, and the candidate is judged on it);
      - a date that could be read two ways (05/11/2026 = 5 Nov or 11 May), in a file that doesn't show which way it writes dates: click the right reading (or type the date). Once you've checked one in Discovered, **Fill all blank dates: month-first (US) / day-first (UK)** fills the rest in one click;
-     - a **missing or broken email**, a **missing name**, or a **score below 0 or above 100**: type the right value from Discovered, or tick **Keep as is** to put them in the email unchanged (a row with no name can also be removed, e.g. a test record). Two rows for the same person and job with no email (such as "Bea Lake" twice) become one candidate once you type the same email for both. This report only, with undo. Answers from other steps for that candidate (a date, a score, "Retake needed", a manager) are kept;
+     - a **missing or broken email**, a **missing name**, or a **score below 0 or above 100**: type the right value from Discovered, or tick **Keep as is** to put them in the email unchanged (a row with no name can also be removed, e.g. a test record). Two rows for the same person and job with no email (such as "Bea Lake" twice) become one candidate once you type the same email for both. This report only, with undo. Answers from other steps for that candidate (a date, a score, "Retake needed", a manager) are kept. When a typed email joins two rows into one candidate, each answer stays with the row it was given for (a date typed for the undated row never replaces the other row's date); two different managers picked for the rows are shown as a clash; an answer for a row that ends up not used is noted on the candidate;
      - an **unknown status** (a typo such as "Assessment completedd", or one the tool doesn't know, such as "On Hold"): click **Did you mean Assessment Completed?** or pick the right status from the list, and the spelling is remembered for next week. Or choose **Keep "On Hold" as a new status**, give it a day limit and a next step, and it is judged like the others from then on. Both are listed, and can be removed, in **⚙ Settings**;
      - a **damaged row** with too many or too few values (usually an unquoted comma, e.g. a manager written "Dana, Wu"): click **Edit this row**. The boxes are filled in with the tool's best guess; check them against Discovered and save. This report only, with undo under "Details you filled in";
      - a row really run together by a stray quote mark still has to be fixed in the file.
@@ -123,7 +123,7 @@ Manager email addresses, remembered job → manager choices and changed threshol
 # open the tool
 index.html                     (double-click it, or open it from the browser's File menu)
 
-# run the automated tests (82 tests in 5 files, about 1 second)
+# run the automated tests (84 tests in 5 files, about 1 second)
 npm test                       (or: node --test tests/core.test.js tests/qa-regressions.test.js tests/export.test.js tests/qa-round3-fixes.test.js tests/attention.test.js)
 
 # make a large test file (data/large-12000.csv) to try in the page

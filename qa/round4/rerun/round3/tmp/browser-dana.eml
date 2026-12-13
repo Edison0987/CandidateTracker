@@ -2,12 +2,12 @@ To: dana@example.com
 Subject: Follow-up needed: 26 candidates (as of 12 Dec 2026)
 X-Unsent: 1
 MIME-Version: 1.0
-Content-Type: multipart/mixed; boundary="----=_mixed_mxlywo6v"
+Content-Type: multipart/mixed; boundary="----=_mixed_mxlzwdij"
 
-------=_mixed_mxlywo6v
-Content-Type: multipart/alternative; boundary="----=_alt_mxlywo6v"
+------=_mixed_mxlzwdij
+Content-Type: multipart/alternative; boundary="----=_alt_mxlzwdij"
 
-------=_alt_mxlywo6v
+------=_alt_mxlzwdij
 Content-Type: text/plain; charset=utf-8
 Content-Transfer-Encoding: base64
 
@@ -86,10 +86,10 @@ bik6IGRhdGUgbWlzc2luZyBvciB1bnJlYWRhYmxlOyBRdWlubiBTYW50b3MgKE9mZmljZSBBc3Np
 c3RhbnQpOiBkYXRlIG1pc3Npbmcgb3IgdW5yZWFkYWJsZS4KClRoYW5rcywKClRoZSBsaXN0IGlz
 IGluIHRoZSBhdHRhY2hlZCBQREYuCg==
 
-------=_alt_mxlywo6v
-Content-Type: multipart/related; boundary="----=_rel_mxlywo6v"
+------=_alt_mxlzwdij
+Content-Type: multipart/related; boundary="----=_rel_mxlzwdij"
 
-------=_rel_mxlywo6v
+------=_rel_mxlzwdij
 Content-Type: text/html; charset=utf-8
 Content-Transfer-Encoding: base64
 
@@ -112,7 +112,7 @@ eCAwIDA7Y29sb3I6IzViNjU3Nztmb250LXNpemU6MTNweDsiPlRoZSBzYW1lIGxpc3QgaXMgYXR0
 YWNoZWQgYXMgYSBQREYuPC9wPjxwIHN0eWxlPSJtYXJnaW46MTRweCAwIDA7Ij5UaGFua3MsPC9w
 PjwvZGl2PjwvYm9keT48L2h0bWw+
 
-------=_rel_mxlywo6v
+------=_rel_mxlzwdij
 Content-Type: image/png; name="followup-table.png"
 Content-Transfer-Encoding: base64
 Content-ID: <followup-table>
@@ -14804,11 +14804,11 @@ AkojAiIgAiIgAiIgAiIgAiIgAiIgAiIQ+QmohpGXABXu31vVkwPEQAzUBtQG1AbUBtQG1AbUBtQG
 1AbUBl71NqD66zegNqA2oDagNqA2oDagNvAMbeD/AAAA//9b1Y4zAAAABklEQVQDAK3dEYQ1Pmj8
 AAAAAElFTkSuQmCC
 
-------=_rel_mxlywo6v--
+------=_rel_mxlzwdij--
 
-------=_alt_mxlywo6v--
+------=_alt_mxlzwdij--
 
-------=_mixed_mxlywo6v
+------=_mixed_mxlzwdij
 Content-Type: application/pdf; name="Follow-up list - Dana Wu - 2026-12-12.pdf"
 Content-Transfer-Encoding: base64
 Content-Disposition: attachment; filename="Follow-up list - Dana Wu - 2026-12-12.pdf"
@@ -15243,4 +15243,4 @@ MDAwMCBuIAowMDAwMDIzODQzIDAwMDAwIG4gCjAwMDAwMjM5ODAgMDAwMDAgbiAKdHJhaWxlcgo8
 PCAvU2l6ZSAxMiAvUm9vdCAxIDAgUiAvSW5mbyAxMSAwIFIgPj4Kc3RhcnR4cmVmCjI0MDgwCiUl
 RU9GCg==
 
-------=_mixed_mxlywo6v--
+------=_mixed_mxlzwdij--

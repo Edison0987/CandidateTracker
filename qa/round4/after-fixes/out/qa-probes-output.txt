@@ -1,0 +1,166 @@
+PASS  DI-01   Sample: every data row is accounted for (rows = applications + merged duplicates)
+        actual: dataRows=47 apps=44 merged=1 rowsInApps=47 counts={"dataRows":47,"blankRows":0,"duplicateRowsMerged":1,"removedRows":0,"applications":44,"stuck":23,"onTrack":10,"closed":4,"review":7,"unassigned":10,"mergedLines":0,"wrappedLines":0,"linesAfterHeader":47}
+PASS  DI-02   Sample: every application has exactly one outcome and counts sum
+        actual: {"dataRows":47,"blankRows":0,"duplicateRowsMerged":1,"removedRows":0,"applications":44,"stuck":23,"onTrack":10,"closed":4,"review":7,"unassigned":10,"mergedLines":0,"wrappedLines":0,"linesAfterHeader":47}
+PASS  FN-01   Sample: Hana Lee exact duplicate merged into one application, reported
+        actual: Hana Lee|HVAC Technician|Send Assessment|stuck|days=19|mgr=Mike Torres|review=[]|notes=["Exact duplicate rows merged (lines 5, 47)"]|warn=[]
+PASS  FN-02   Sample: Rosa Lopez Plumber (Interview Scheduled 17 Nov -> New candidate 28 Nov) is review, not reset to New
+        actual: Rosa Lopez|Plumber|New candidate|review|days=3|mgr=Mike Torres|review=["Status went backwards (Interview Scheduled on 17 Nov 2026, then New candidate on 28 Nov 2026). Could be a re-application or a data-entry mistake; check which is right (lines 6, 48)"]|notes=[]|warn=["Has an assessment score (85) but status is \"New candidate\"; the status may be out of date (assessment may already be done)"]
+PASS  FN-03   Sample: Rosa Lopez HVAC is judged separately from Plumber
+        actual: Rosa Lopez|Plumber|New candidate|review|days=3|mgr=Mike Torres|review=["Status went backwards (Interview Scheduled on 17 Nov 2026, then New candidate on 28 Nov 2026). Could be a re-application or a data-entry mistake; check which is right (lines 6, 48)"]|notes=[]|warn=["Has an assessment score (85) but status is \"New candidate\"; the status may be out of date (assessment may already be done)"] || Rosa Lopez|HVAC Technician|Assessment Completed|stuck|days=19|mgr=Mike Torres|review=[]|notes=[]|warn=["Status is \"Assessment Completed\" but there is no assessment score"]
+PASS  FN-04   Sample: Lena Lee (3 jobs) produces 3 applications, Interview Requested with no date is review
+        actual: Lena Lee|HVAC Technician|Interview Requested|review|days=null|mgr=Mike Torres|review=["No status date, so days in status cannot be worked out"]|notes=[]|warn=[] || Lena Lee|Electrician|Interview Scheduled|stuck|days=11|mgr=|review=[]|notes=[]|warn=[] || Lena Lee|Plumber|Interview Requested|stuck|days=16|mgr=Mike Torres|review=[]|notes=[]|warn=[]
+PASS  FN-05   Sample: Electrician candidates (no manager) all unassigned when stuck/review
+        actual: 6 electrician stuck/review, unassigned list=10
+PASS  FN-06   Sample: Kai Lopez Interview Scheduled 2026-11-10 → 21 days, stuck, 14 overdue
+        actual: Kai Lopez|Office Assistant|Interview Scheduled|stuck|days=21|mgr=Dana Wu|review=[]|notes=[]|warn=[]
+PASS  FN-07   Sample: Nia Brown 11/12/2026 parsed month-first (12 Nov) → 19 days
+        actual: Nia Brown|Office Assistant|Send Assessment|stuck|days=19|mgr=Dana Wu|review=[]|notes=[]|warn=["Has an assessment score (72) but status is \"Send Assessment\"; the status may be out of date (assessment may already be done)"]
+PASS  FN-08   Sample: Rejected candidates never appear in a manager list
+        actual: rejected in lists: 0
+PASS  TH-01   New candidate: exactly 7 days on-track, 8 days stuck
+        actual: 7d→on-track, 8d→stuck
+PASS  TH-02   Send Assessment: exactly 7 days on-track, 8 days stuck
+        actual: 7d→on-track, 8d→stuck
+PASS  TH-03   Assessment Completed: exactly 2 days on-track, 3 days stuck
+        actual: 2d→on-track, 3d→stuck
+PASS  TH-04   Interview Requested: exactly 3 days on-track, 4 days stuck
+        actual: 3d→on-track, 4d→stuck
+PASS  TH-05   Interview Scheduled: exactly 7 days on-track, 8 days stuck
+        actual: 7d→on-track, 8d→stuck
+PASS  TH-06   Offer Sent: exactly 7 days on-track, 8 days stuck
+        actual: 7d→on-track, 8d→stuck
+PASS  TH-07   Day 0 (status date = report date) is on-track, days=0
+        actual: Test Person|Plumber|Assessment Completed|on-track|days=0|mgr=Mike Torres|review=[]|notes=[]|warn=["Status is \"Assessment Completed\" but there is no assessment score"]
+PASS  TH-08   Custom threshold (Offer Sent = 3) changes verdict
+        actual: Test Person|Plumber|Offer Sent|stuck|days=4|mgr=Mike Torres|review=[]|notes=[]|warn=[]
+PASS  TH-09   Rejected with a missing date is closed (no false review item)
+        actual: Test Person|Plumber|Rejected|closed|days=null|mgr=Mike Torres|review=[]|notes=[]|warn=[]
+PASS  DT-01   Date "2026-11-12" → 2026-11-12
+        actual: {"iso":"2026-11-12","format":"YYYY-MM-DD"}
+PASS  DT-02   Date "11/12/2026" → 2026-11-12
+        actual: {"iso":"2026-11-12","format":"MM/DD/YYYY","ambiguous":null}
+PASS  DT-03   Date "1/5/2026" → 2026-01-05
+        actual: {"iso":"2026-01-05","format":"MM/DD/YYYY","ambiguous":null}
+PASS  DT-04   Date "12 Nov 2026" → 2026-11-12
+        actual: {"iso":"2026-11-12","format":"D Mon YYYY"}
+PASS  DT-05   Date "Nov 12, 2026" → 2026-11-12
+        actual: {"iso":"2026-11-12","format":"Mon D YYYY"}
+PASS  DT-06   Date "November 12 2026" → 2026-11-12
+        actual: {"iso":"2026-11-12","format":"Mon D YYYY"}
+PASS  DT-07   Date "12-Nov-2026" → 2026-11-12
+        actual: {"iso":"2026-11-12","format":"D Mon YYYY"}
+PASS  DT-08   Date "2026-11-12T14:05:00Z" → 2026-11-12
+        actual: {"iso":"2026-11-12","format":"YYYY-MM-DD"}
+PASS  DT-09   Date "11/12/2026 2:05 PM" → 2026-11-12
+        actual: {"iso":"2026-11-12","format":"MM/DD/YYYY","ambiguous":null}
+PASS  DT-10   Date "Thursday, November 12, 2026" → 2026-11-12
+        actual: {"iso":"2026-11-12","format":"Mon D YYYY"}
+PASS  DT-11   Date "11/12/26" → 2026-11-12
+        actual: {"iso":"2026-11-12","format":"MM/DD/YYYY","ambiguous":null}
+PASS  DT-12   Date "2026/11/12" → 2026-11-12
+        actual: {"iso":"2026-11-12","format":"YYYY-MM-DD"}
+PASS  DT-R1   Date "25/11/2026" rejected (day-first), never guessed
+        actual: {"date":null,"format":null,"problem":"day-first","readings":["2026-11-25"]}
+PASS  DT-R2   Date "02/30/2026" rejected (invalid), never guessed
+        actual: {"date":null,"format":null,"problem":"invalid"}
+PASS  DT-R3   Date "13/13/2026" rejected (invalid), never guessed
+        actual: {"date":null,"format":null,"problem":"invalid"}
+PASS  DT-R4   Date "next tuesday" rejected (unrecognised), never guessed
+        actual: {"date":null,"format":null,"problem":"unrecognised"}
+PASS  DT-R5   Date "46336" rejected (unrecognised), never guessed
+        actual: {"date":null,"format":null,"problem":"unrecognised"}
+PASS  DT-R6   Date "" rejected (missing), never guessed
+        actual: {"date":null,"format":null,"problem":"missing"}
+PASS  DT-R7   Date "2026-02-29" rejected (invalid), never guessed
+        actual: {"date":null,"format":null,"problem":"invalid"}
+PASS  DT-20   Future status date → review, no day count
+        actual: Test Person|Plumber|Offer Sent|review|days=null|mgr=Mike Torres|review=["Status date 5 Dec 2026 is after the report date"]|notes=[]|warn=[]
+PASS  DT-21   Implausibly old date (1/1/1970, a typical system default) is flagged, not reported as ~20,000 days stuck
+        actual: Test Person|Plumber|Interview Requested|review|days=null|mgr=Mike Torres|review=["Status date 1 Jan 1970 is more than a year before the report date, so it is probably wrong. Check it in Discovered"]|notes=[]|warn=[]
+PASS  DT-22   File with an unambiguous day-first date (25/11/2026): other ambiguous slash dates in the same file (05/11/2026) are flagged, not silently read month-first
+        actual: B Two|Plumber|Offer Sent|review|days=null|mgr=Mike Torres|review=["Status date could be read either way round, and this file writes dates both ways: \"05/11/2026\" could be 11 May 2026 or 5 Nov 2026"]|notes=[]|warn=[]
+PASS  DT-23   Two-digit-year oddity: "11/12/0026" is not silently read as 2026
+        actual: {"iso":"","problem":"invalid"}
+PASS  DT-24   Report date parses and day counting is timezone-independent (UTC math)
+        actual: Test Person|Plumber|Offer Sent|stuck|days=31|mgr=Mike Torres|review=[]|notes=[]|warn=[]
+PASS  DU-01   Duplicates differing only by case/whitespace in email & name are merged and reported
+        actual: apps=1 merged=1
+PASS  DU-02   Two DIFFERENT people sharing one email (e.g. family address) + same job are NOT silently merged
+        actual: apps=2; Ana Kim|Plumber|Offer Sent|stuck|days=11|mgr=Mike Torres|review=[]|notes=[]|warn=["Shares the email family@x.com and job with Ben Kim; kept as separate people. Check they really are different candidates"] || Ben Kim|Plumber|Offer Sent|stuck|days=11|mgr=Mike Torres|review=[]|notes=[]|warn=["Shares the email family@x.com and job with Ana Kim; kept as separate people. Check they really are different candidates"]
+PASS  DU-03   Placeholder email "n/a" on two different candidates for same job: both remain visible (not merged)
+        actual: apps=2 names=Ana Kim,Ben Ross ; Ana Kim|Plumber|Interview Requested|review|days=16|mgr=Mike Torres|review=["No email address, so the tool cannot tell whether other rows are the same person"]|notes=["No email, so it could not be checked for duplicates"]|warn=[] || Ben Ross|Plumber|Offer Sent|review|days=11|mgr=Mike Torres|review=["No email address, so the tool cannot tell whether other rows are the same person"]|notes=["No email, so it could not be checked for duplicates"]|warn=[]
+PASS  DU-04   Different names, same email+job, forward progression: second person not swallowed
+        actual: Ana Kim|Plumber|New candidate|stuck|days=21|mgr=Mike Torres|review=[]|notes=[]|warn=["Shares the email shared@x.com and job with Ben Ross; kept as separate people. Check they really are different candidates"] || Ben Ross|Plumber|Interview Requested|stuck|days=11|mgr=Mike Torres|review=[]|notes=[]|warn=["Shares the email shared@x.com and job with Ana Kim; kept as separate people. Check they really are different candidates"]
+PASS  DU-05   Forward progression (Send Assessment 10 Nov → Assessment Completed 18 Nov): latest used, days from latest, noted
+        actual: Ola Pak|Plumber|Assessment Completed|stuck|days=13|mgr=Mike Torres|review=[]|notes=["Earlier status rows for this application were replaced by the latest one (Send Assessment on 10 Nov 2026, then Assessment Completed on 18 Nov 2026)"]|warn=[]
+PASS  DU-06   Rejected then New candidate later → review (backwards)
+        actual: X Y|Plumber|New candidate|review|days=13|mgr=Mike Torres|review=["Status went backwards (Rejected on 10 Nov 2026, then New candidate on 18 Nov 2026). Could be a re-application or a data-entry mistake; check which is right (lines 2, 3)"]|notes=[]|warn=[]
+PASS  DU-07   Same status/date, one row has manager and one blank → merged (blank filled), not sent to review
+        actual: X Y|Plumber|Offer Sent|stuck|days=21|mgr=Mike Torres|review=[]|notes=["Rows for the same application differ only in name or score (lines 2, 3); first row used"]|warn=[]
+PASS  DU-08   Rows without email are never merged; same name+job → "possibly the same person" warning on both
+        actual: Jo King|Plumber|New candidate|review|days=21|mgr=Mike Torres|review=["No email address, so the tool cannot tell whether other rows are the same person"]|notes=["No email, so it could not be checked for duplicates"]|warn=["Possibly the same person as line 3 (same name and job, no email to confirm)"] || Jo King|Plumber|New candidate|review|days=21|mgr=Mike Torres|review=["No email address, so the tool cannot tell whether other rows are the same person"]|notes=["No email, so it could not be checked for duplicates"]|warn=["Possibly the same person as line 2 (same name and job, no email to confirm)"]
+PASS  DU-09   Row choice picks the selected conflicting row (Tara Reyes → Offer Sent 24 Nov = 7 days, on-track) and clears review
+        actual: Tara Reyes|HVAC Technician|Offer Sent|on-track|days=7|mgr=Mike Torres|review=[]|notes=[]|warn=[]
+PASS  HM-01   Placeholder manager values ("N/A", "TBD", "-", "Unassigned") treated as unassigned, not as a person
+        actual: unassigned=5 managers=[]
+PASS  HM-02   Manager case variants (mike torres / Mike Torres) merged into one list and noted
+        actual: managers=Mike Torres:3
+PASS  HM-03   Near-variant manager spelling ("Mike Torres." / "M. Torres") at least warned about
+        actual: managers=[Mike Torres] notes=["Hiring manager written in different ways, treated as one person: Mike Torres / Mike Torres.."]
+PASS  HM-04   Manual assignment never overrides a manager in the file
+        actual: Kai Lopez|Office Assistant|Interview Scheduled|stuck|days=21|mgr=Dana Wu|review=[]|notes=[]|warn=[]
+PASS  HM-05   Job default fills blanks only
+        actual: elec=Sam Lee plumber=Mike Torres
+PASS  HM-06   A saved per-candidate assignment for a row WITHOUT email (key "line:N") does not leak onto a different person at the same line in next week's file
+        actual: week1 key=line:2|jo king; week2 → Someone New|Electrician|Offer Sent|review|days=11|mgr=|review=["No email address, so the tool cannot tell whether other rows are the same person"]|notes=["No email, so it could not be checked for duplicates"]|warn=[]
+PASS  HM-07   Unassigned candidates who are on-track are still listed somewhere visible (not only counted)
+        actual: outcome=on-track inUnassignedList=true counts.unassigned=1
+PASS  CS-01   Reordered columns + extra column → same verdicts as sample
+        actual: same=true notes=["Columns ignored because the tool does not use them: Source."]
+PASS  CS-02   Missing required column → fatal message naming it
+        actual: The file is missing these columns: Status Date. The tool needs them to work out who is stuck. Columns found: Candidate Name, Email, Job Title, Hiring Manager, Status.
+PASS  CS-03   Empty / whitespace / header-only → clear fatal, no throw
+        actual: The file is empty. Export last week's applicants from Discovered again and upload that file. | The file is empty. Export last week's applicants from Discovered again and upload that file. | The file has column headings but no candidate rows. Check that the export covered the right dates.
+PASS  CS-04   A stray unbalanced quote in row 2 must not silently swallow the remaining rows
+        actual: physical lines in file=23 (incl header); dataRows read=22 apps=22 fileNotes=[]
+PASS  CS-05   Unquoted comma in a name shifts columns: row is kept and flagged (not silently mis-assigned)
+        actual: Smith|joe@x.com|Mike Torres|review|days=null|mgr=|review=["Row has 8 values but the file has 7 columns (more values than columns), so its columns may be shifted. This is usually an unquoted comma, e.g. in a name","Unknown status \"Mike Torres\": the tool has no rule for it (a typo, or a status it doesn't know yet)","Status date is in a format the tool does not recognise (\"Offer Sent\")"]|notes=["Row has 8 values but the file has 7 columns (more values than columns), so its columns may be shifted. This is usually an unquoted comma, e.g. in a name"]|warn=["Assessment score \"2026-11-10\" is not a number"]
+PASS  CS-06   Header row preceded by a title line ("Applicants export") → clear message, not crash
+        actual: The file is missing these columns: Candidate Name, Status, Status Date. The tool needs them to work out who is stuck. Columns found: Applicants export 2026-12-01.
+PASS  CS-07   Semicolon and tab delimiters read
+        actual: semi=1 tab=1
+PASS  CS-08   XLSX bytes rejected with a helpful message
+        actual: This looks like an Excel (.xlsx) file. In Excel, use File > Save As > CSV, then upload the CSV.
+FAIL  CS-09   Unknown status (On Hold / Hired / Withdrawn) → review with reason
+        actual: Test Person|Plumber|Hired|closed|days=null|mgr=Mike Torres|review=[]|notes=[]|warn=[]
+PASS  CS-10   Missing optional Email column: tool continues and says so
+        actual: ["Columns not found (the tool carries on without them): Email, Assessment Score."]
+PASS  CS-11   Header named "Hiring Manager Name" is recognised as the manager column (otherwise every candidate silently becomes unassigned)
+        actual: mgr="Mike Torres" notes=["Columns not found (the tool carries on without them): Assessment Score."]
+PASS  CS-05b  Column-shifted row does not create a bogus hiring manager (e.g. "Plumber") with its own email draft
+        actual: managers=[]
+PASS  EM-01   Email lists stuck candidates most overdue first with days and next step
+        actual: overdue order=14,13,13,12,10,10,9,6,5,3,3,2,1 subject="Follow-up needed: 13 candidates (as of 1 Dec 2026)"
+PASS  EM-02   HTML email escapes candidate names (no injection)
+        actual: escaped
+PASS  EM-03   Review line in email describes the real reason (e.g. conflicting records), not always "missing details"
+        actual: Also checking 4 records before they can be judged: Lena Lee (HVAC Technician): date missing or unreadable; Carla Nguyen (HVAC Technician): date missing or unreadable; Rosa Lopez (Plumber): conflicting records; Tara Reyes (HVAC Technician): conflicting records.
+PASS  EM-04   "Send Assessment" reason does not assert the assessment WAS sent (rules.md: verify that it was sent)
+        actual: Assessment not completed yet
+PASS  EM-05   Email for a manager with nothing stuck has a sensible subject
+        actual: No follow-ups needed: 1 candidate on track (as of 1 Dec 2026)
+PASS  EM-06   Greeting for a manager written "Last, First" is not "Hi Torres,"
+        actual: Hi Mike,
+PASS  OV-01   Typed-in date fills a missing date and changes the verdict; original kept
+        actual: Pia Lee|Customer Service Rep|Interview Requested|stuck|days=11|mgr=Dana Wu|review=[]|notes=[]|warn=[]
+PASS  OV-02   Typed-in future date (via core API) is still flagged, not counted
+        actual: Pia Lee|Customer Service Rep|Interview Requested|review|days=null|mgr=Dana Wu|review=["Status date 25 Dec 2026 is after the report date"]|notes=[]|warn=[]
+PASS  PF-01   12000 rows analysed in < 2s with no row lost
+        actual: 249 ms, dataRows=12000, apps=12000, size=0.8MB
+PASS  PF-02   100000 rows analysed in < 10s with no row lost
+        actual: 2154 ms, dataRows=100000, apps=100000, size=6.6MB
+PASS  PF-03   12,000 rows where every row is a duplicate pair (heavy grouping) stays fast
+        actual: 248 ms merged=6000
+
+TOTAL 82 {"PASS":81,"FAIL":1}

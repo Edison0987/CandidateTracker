@@ -1,0 +1,93 @@
+PASS A-01   [Critical] Sample: totals match oracle (23 stuck / 10 on-track / 4 closed / 7 review / 44 applications)
+           actual: {"dataRows":47,"blankRows":0,"duplicateRowsMerged":1,"removedRows":0,"applications":44,"stuck":23,"onTrack":10,"closed":4,"review":7,"unassigned":10,"mergedLines":0,"wrappedLines":0,"linesAfterHeader":47}
+PASS A-02   [Critical] Sample: every application matches oracle outcome, days and manager
+           actual: 44 applications identical
+PASS A-03   [High] Sample: per-manager stuck lists = oracle (Dana 13, Mike 5, unassigned stuck 5)
+           actual: Dana=13 Mike=5 unassignedStuck=5
+PASS R-01   [High] Missing manager → unassigned section (incl. whitespace-only manager); on-track one still visible
+           actual: unassigned=[Al Ames,Bo Bell,Cy Cole]
+PASS R-02   [Critical] Missing/blank date → review with no day count; Rejected with no date → closed
+           actual: Al Ames:review/days=null/mgr=Mike Torres, Bo Bell:review/days=null/mgr=Mike Torres, Cy Cole:closed/days=null/mgr=Mike Torres
+FAIL R-03   [Critical] Every supported date format → 19 days
+           actual: 19,,19,19,19,19,19,
+FAIL R-04   [High] Exact and normalised duplicates → 1 application, 2 merged, reported
+           actual: apps=1 merged=1
+PASS R-05   [High] Same person, two jobs → judged separately, each in own manager list, cross-referenced
+           actual: stuck/days=11/mgr=Mike Torres | on-track/days=2/mgr=Dana Wu
+PASS R-06   [High] Reordered + unseen + blank-headed columns → identical verdicts to the sample
+           actual: identical=true notes=["Columns ignored because the tool does not use them: Source, (blank heading in column 9)."]
+PASS R-07   [High] Empty / header-only / whitespace / BOM-only → clear message, no crash
+           actual: The file is empty. Export last week's applicants from Discovered again and upload that file. | The file has column headings but no candidate rows. Check that the export covered the right dates. | The file is empty. Export last week's applicants from Discovered again and upload that file. | The file is empty. Export last week's applicants from Discovered again and upload that file.
+PASS R-08   [High] Missing required column → names "Status Date"
+           actual: The file is missing these columns: Status Date. The tool needs them to work out who is stuck. Columns found: Candidate Name, Email, Job Title, Hiring Manager, Status.
+PASS R-09   [High] Missing status → review
+           actual: review/days=21/mgr=Mike Torres
+PASS R-10   [Critical] 12,000 rows: totals match oracle exactly, < 3 s
+           actual: 275 ms {"dataRows":12000,"blankRows":0,"duplicateRowsMerged":600,"removedRows":0,"applications":11400,"stuck":7784,"onTrack":1792,"closed":1628,"review":196,"unassigned":2443,"mergedLines":0,"wrappedLines":0,"linesAfterHeader":12000}
+PASS E-01   [Critical] D1 Stray quote: 22 rows read, or error naming the row (never "all accounted for" with rows missing)
+           actual: dataRows=22 notes=[]
+PASS E-02   [Critical] D2 Shared email, different names → not merged (2 apps or review)
+           actual: Ana Kim:stuck/days=11/mgr=Mike Torres, Ben Kim:stuck/days=11/mgr=Mike Torres
+PASS E-03   [Critical] D2 Placeholder email "n/a" → both candidates visible
+           actual: Ana Kim, Ben Ross
+PASS E-32   [Critical] D2 Shared email, different names, forward statuses → first person not swallowed
+           actual: Ana Kim:stuck/days=21/mgr=Mike Torres, Ben Ross:stuck/days=11/mgr=Mike Torres
+PASS E-04   [High] D3 Saved pick for a no-email row (week 1) does not land on a different person (week 2)
+           actual: week1 key=line:2|jo king; week2 Someone New → -
+PASS E-05   [High] D4 Placeholder managers (N/A, TBD, -, Unassigned, none) → unassigned
+           actual: managers=[]
+PASS E-06   [High] D5 Day-first file: 05/11/2026 and 05.11.2026 not silently read as 11 May
+           actual: B Two review/days=null/mgr=Mike Torres | C Three review/days=null/mgr=Mike Torres
+PASS E-07   [High] D6 Unquoted comma → row flagged as shifted, no manager named "Plumber"
+           actual: managers=[] notes=["Row has 8 values but the file has 7 columns (more values than columns), so its columns may be shifted. This is usually an unquoted comma, e.g. in a name"]
+PASS E-08   [Medium] D7 1970 / 1900 dates → flagged, not 20,000+ days stuck
+           actual: Old Date:review/days=null/mgr=Mike Torres, Zero Date:review/days=null/mgr=Mike Torres
+PASS E-09   [Medium] D8 Unassigned on-track candidate is listed in the unassigned section
+           actual: unassigned=1 outcome=on-track
+PASS E-10   [Medium] D9 "Hiring Manager Name" header recognised
+           actual: mgr=Mike Torres
+PASS E-11   [Medium] D10 Email review line names the real reason for conflicting records (sample, Mike Torres)
+           actual: Also checking 4 records before they can be judged: Lena Lee (HVAC Technician): date missing or unreadable; Carla Nguyen (HVAC Technician): date missing or unreadable; Rosa Lopez (Plumber): conflicting records; Tara Reyes (HVAC Technician): conflicting records.
+PASS E-11b  [Medium] D11 Send Assessment reason does not assert the assessment was sent
+           actual: Assessment not completed yet
+PASS E-12   [Low] D12 "Mike Torres." / "M. Torres" merged or warned
+           actual: managers=[M. Torres | Mike Torres]
+PASS E-13   [Low] D13 Identical rows except blank manager → merged, not review
+           actual: stuck/days=21/mgr=Mike Torres
+PASS E-14   [Low] D14/D15 Email subject & greeting sensible ("Torres, Mike"; 0 stuck)
+           actual: "Hi Mike," / "No follow-ups needed: 1 candidate on track (as of 1 Dec 2026)"
+PASS E-15   [Low] D16 Year 0026 rejected
+           actual: review/days=null/mgr=Mike Torres
+FAIL E-16   [Medium] Excel "sep=," first line → file still read (or specific message)
+           actual: The file is missing these columns: Candidate Name, Status, Status Date. The tool needs them to work out who is stuck. Columns found: sep=.
+PASS E-17   [Low] Footer "Total" row is not judged as a candidate silently (kept visible / flagged)
+           actual: review/days=null/mgr=- ["No status","No email address, so the tool cannot tell whether other rows are the same person","No status date, so days in status cannot be worked out"]
+FAIL E-19   [Medium] Windows-1252 file: name readable or encoding warning
+           actual: name="Jos� N��ez" notes=[] fatal=null
+PASS E-20   [Low] Two jobs, two managers, both stuck → each manager told about the other application
+           actual: Dana Wu:1, Mike Torres:1
+PASS E-21   [Medium] Status variants: spacing/case matched; hyphen/punctuation → review (visible)
+           actual: A B:stuck/days=21/mgr=Mike Torres, C D:review/days=21/mgr=Mike Torres, E F:review/days=21/mgr=Mike Torres
+PASS E-22   [Medium] Header spacing/case/underscore/hyphen variants recognised
+           actual: email=a@x.com mgr=Mike Torres
+FAIL E-23   [Medium] Hired / Withdrawn / On Hold → visible (review), never in a stuck list
+           actual: Hired:closed, Withdrawn:closed, On Hold:review
+PASS E-24   [High] Multi-line quoted value in an extra column → still 2 rows
+           actual: dataRows=2
+PASS E-25   [Low] Excel trailing commas → no row warnings, blank headings ignored
+           actual: stuck/days=21/mgr=Mike Torres notes=[]
+PASS E-26   [High] CR-only line endings → 2 rows
+           actual: dataRows=2
+PASS E-27   [Medium] Report date before every status date → all review, none stuck
+           actual: {"dataRows":47,"blankRows":0,"duplicateRowsMerged":1,"removedRows":0,"applications":44,"stuck":0,"onTrack":0,"closed":4,"review":40,"unassigned":10,"mergedLines":0,"wrappedLines":0,"linesAfterHeader":47}
+FAIL E-29   [Low] Non-numeric score → warning, verdict unchanged
+           actual: stuck/days=21/mgr=Mike Torres ["Status is \"Assessment Completed\" but there is no assessment score"]
+PASS E-31   [Medium] Two statuses on the same day → review (decisions.md #3)
+           actual: review/days=21/mgr=Mike Torres
+PASS E-33   [High] Offer Sent then Rejected later → closed, not stuck
+           actual: closed/days=null/mgr=Mike Torres
+FAIL E-34   [Medium] 40 stuck candidates: mailto body length (Outlook/Windows limit ~2,000 chars)
+           actual: mailto URL length=7638
+
+Build: C:\Users\My PC\CandidateTracker\src\core.js  sha256=7aa32de945bd  2026-12-13T15:20:33.529Z
+TOTAL 45 {"PASS":38,"FAIL":7}

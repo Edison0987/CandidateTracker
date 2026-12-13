@@ -4,35 +4,35 @@
     "title": "Upload log finishes within 3 s: sample",
     "status": "PASS",
     "expected": "≤ 3000 ms from choosing the file to the last line (owner, §16)",
-    "actual": "2507 / 2505 / 2507 ms over 3 runs; 12 lines; last line \"✓Done. Every row is accounted for\""
+    "actual": "2503 / 2503 / 2509 ms over 3 runs; 12 lines; last line \"✓Done. Every row is accounted for\""
   },
   {
     "id": "A-messy",
     "title": "Upload log finishes within 3 s: messy",
     "status": "PASS",
     "expected": "≤ 3000 ms from choosing the file to the last line (owner, §16)",
-    "actual": "2502 / 2505 / 2510 ms over 3 runs; 14 lines; last line \"✓Done. Every row is accounted for\""
+    "actual": "2510 / 2501 / 2508 ms over 3 runs; 14 lines; last line \"✓Done. Every row is accounted for\""
   },
   {
     "id": "A-large-12000",
     "title": "Upload log finishes within 3 s: large-12000",
     "status": "PASS",
     "expected": "≤ 3000 ms from choosing the file to the last line (owner, §16)",
-    "actual": "2504 / 2502 / 2504 ms over 3 runs; 10 lines; last line \"✓Done. Every row is accounted for\""
+    "actual": "2506 / 2510 / 2501 ms over 3 runs; 10 lines; last line \"✓Done. Every row is accounted for\""
   },
   {
     "id": "A-sample, CPU 4x slower",
     "title": "Upload log finishes within 3 s: sample, CPU 4x slower",
     "status": "PASS",
     "expected": "≤ 3000 ms from choosing the file to the last line (owner, §16)",
-    "actual": "2512 / 2507 / 2507 ms over 3 runs; 12 lines; last line \"✓Done. Every row is accounted for\""
+    "actual": "2511 / 2507 / 2506 ms over 3 runs; 12 lines; last line \"✓Done. Every row is accounted for\""
   },
   {
     "id": "A-large-12000, CPU 4x slower",
     "title": "Upload log finishes within 3 s: large-12000, CPU 4x slower",
     "status": "FAIL",
     "expected": "≤ 3000 ms from choosing the file to the last line (owner, §16)",
-    "actual": "4744 / 4732 / 4710 ms over 3 runs; 10 lines; last line \"✓Done. Every row is accounted for\""
+    "actual": "4461 / 4513 / 4206 ms over 3 runs; 10 lines; last line \"✓Done. Every row is accounted for\""
   },
   {
     "id": "A-N3",
@@ -102,7 +102,7 @@
     "title": "First Send opens the menu; Outlook desktop downloads the .eml, shows the one-time tip, marks Sent ✓",
     "status": "PASS",
     "expected": "menu, .eml, tip, Sent ✓, chip \"1 of 2 sent\"",
-    "actual": "menu=true eml=Follow-up email - Dana Wu - 2026-12-12.eml tip=true \"One-time tip: open it with one click Your email for Outlook (desktop app) has been downloaded. Open it from the download button at the top right of Chrome (or y\" mark=\"Sent ✓ Outlook, 10:57 PM undo\" chip=\"9. Send emails (1 of 2 sent)\""
+    "actual": "menu=true eml=Follow-up email - Dana Wu - 2026-12-12.eml tip=true \"One-time tip: open it with one click Your email for Outlook (desktop app) has been downloaded. Open it from the download button at the top right of Chrome (or y\" mark=\"Sent ✓ Outlook, 11:25 PM undo\" chip=\"9. Send emails (1 of 2 sent)\""
   },
   {
     "id": "B-08",
@@ -123,14 +123,14 @@
     "title": "\"All done\" table, Close toast, Sent ✓ on the email cards",
     "status": "PASS",
     "expected": "All done, 2 of 2, cards marked",
-    "actual": "title=\"All done\" text=\"2 of 2 emails sentManagerToStuckEmailDana Wudana@example.com26Sent ✓ Outlook, 10:57 PMMike Torreso'neil+mike@example.com9Sent ✓ Gmail, 10:57 PMThe lists stay on\" toast=\"2 of 2 emails sent. The lists stay below under \"Emails to send\".\" cards=[\"Dana Wu: Sent\",\"Mike Torres: Sent\"]"
+    "actual": "title=\"All done\" text=\"2 of 2 emails sentManagerToStuckEmailDana Wudana@example.com26Sent ✓ Outlook, 11:25 PMMike Torreso'neil+mike@example.com9Sent ✓ Gmail, 11:25 PMThe lists stay on\" toast=\"2 of 2 emails sent. The lists stay below under \"Emails to send\".\" cards=[\"Dana Wu: Sent\",\"Mike Torres: Sent\"]"
   },
   {
     "id": "D-01",
     "title": "After reassigning in step 6: lists and previews update; sent marks kept although the list changed",
     "status": "PASS",
     "expected": "Mike's count goes up; preview rebuilt; (sent mark: noted)",
-    "actual": "back to \"No managers assigned\", reassigned Rosa Smithrosa.smith@example.com · line ; cards before [\"Dana Wu 26 stuck 3 to check\",\"Mike Torres 9 stuck 2 to check\"] after [\"Dana Wu 25 stuck 3 to check\",\"Mike Torres 10 stuck 2 to check\"]; chips [\"Dana Wu ✓\",\"Mike Torres ✓\"]; Mike preview alt \"Follow-up list for Mike Torres: 10 need a next step, most overdue Kai Brown (28 days)\"; Mike actions \"Send with GmailchangeSent ✓ Gmail, 10:57 PM undo\""
+    "actual": "back to \"No managers assigned\", reassigned Rosa Smithrosa.smith@example.com · line ; cards before [\"Dana Wu 26 stuck 3 to check\",\"Mike Torres 9 stuck 2 to check\"] after [\"Dana Wu 25 stuck 3 to check\",\"Mike Torres 10 stuck 2 to check\"]; chips [\"Dana Wu ✓\",\"Mike Torres ✓\"]; Mike preview alt \"Follow-up list for Mike Torres: 10 need a next step, most overdue Kai Brown (28 days)\"; Mike actions \"Send with GmailchangeSent ✓ Gmail, 11:25 PM undo\""
   },
   {
     "id": "E-01",
@@ -214,35 +214,35 @@
     "title": "Pop-up blocked: user is told; is the manager still marked Sent ✓?",
     "status": "FAIL",
     "expected": "told; not marked as sent (nothing was opened)",
-    "actual": "toast=\"Email copied\" actions=\"Send with GmailchangeSent ✓ Gmail, 10:57 PM undo\""
+    "actual": "toast=\"Email copied\" actions=\"Send with GmailchangeSent ✓ Gmail, 11:25 PM undo\""
   },
   {
     "id": "J-01",
     "title": "12k: opening the send step (builds picture + full PDF for the preview)",
     "status": "PASS",
     "expected": "< 3 s, no long freeze",
-    "actual": "1687 ms; long tasks [1510] ms; picture {\"w\":1500,\"h\":3721,\"kb\":1224}"
+    "actual": "1618 ms; long tasks [1448] ms; picture {\"w\":1500,\"h\":3721,\"kb\":1224}"
   },
   {
     "id": "J-02",
     "title": "12k: Download PDF for Dana Wu (4,175 rows) — 3 runs",
     "status": "PASS",
     "expected": "< 3 s each, file complete",
-    "actual": "[{\"clickMs\":192,\"untilFileMs\":455,\"file\":\"Follow-up list - Dana Wu - 2026-12-12.pdf\",\"size\":3575474},{\"clickMs\":184,\"untilFileMs\":460,\"file\":\"Follow-up list - Dana Wu - 2026-12-12.pdf\",\"size\":3575474},{\"clickMs\":200,\"untilFileMs\":461,\"file\":\"Follow-up list - Dana Wu - 2026-12-12.pdf\",\"size\":3575474}]; toast \"PDF downloaded (276 pages).\"; long tasks [192,192,183,183,200,200] ms"
+    "actual": "[{\"clickMs\":247,\"untilFileMs\":525,\"file\":\"Follow-up list - Dana Wu - 2026-12-12.pdf\",\"size\":3575474},{\"clickMs\":184,\"untilFileMs\":444,\"file\":\"Follow-up list - Dana Wu - 2026-12-12.pdf\",\"size\":3575474},{\"clickMs\":173,\"untilFileMs\":434,\"file\":\"Follow-up list - Dana Wu - 2026-12-12.pdf\",\"size\":3575474}]; toast \"PDF downloaded (276 pages).\"; long tasks [246,246,184,184,173,173] ms"
   },
   {
     "id": "J-03",
     "title": "12k: Email preview / Copy email / ready email (.eml)",
     "status": "PASS",
     "expected": "each < 1.5 s (eml < 3 s)",
-    "actual": "preview 168 ms, copy 171 ms, eml click 264 ms → Follow-up email - Dana Wu - 2026-12-12.eml 7.0 MB; long tasks [168,168,168,170,170,170,264,689,264,689,264,689] ms; 98 MB used heap"
+    "actual": "preview 173 ms, copy 175 ms, eml click 256 ms → Follow-up email - Dana Wu - 2026-12-12.eml 7.0 MB; long tasks [173,173,173,175,175,175,256,649,256,649,256,649] ms; 98 MB used heap"
   },
   {
     "id": "N-01",
     "title": "N9: 12k rows: Save on each screen (= time to show the next one) under 1 s (decision 20)",
     "status": "FAIL",
     "expected": "every step < 1000 ms",
-    "actual": "run 1: Multiple applications for the same candidate (230) → 701 ms; Missing status dates (418) → 949 ms; Missing scores (1008) → 1087 ms; No managers assigned (1764) → 790 ms; No manager email (2) → 939 ms; Next: send the emails → 1760 ms || run 2: Multiple applications for the same candidate (230) → 733 ms; Missing status dates (418) → 992 ms; Missing scores (1008) → 1179 ms; No managers assigned (1764) → 733 ms; No manager email (2) → 921 ms; Next: send the emails → 1766 ms || run 3: Multiple applications for the same candidate (230) → 792 ms; Missing status dates (418) → 916 ms; Missing scores (1008) → 1240 ms; No managers assigned (1764) → 921 ms; No manager email (2) → 993 ms; Next: send the emails → 1994 ms"
+    "actual": "run 1: Multiple applications for the same candidate (230) → 810 ms; Missing status dates (418) → 943 ms; Missing scores (1008) → 946 ms; No managers assigned (1764) → 681 ms; No manager email (2) → 970 ms; Next: send the emails → 1615 ms || run 2: Multiple applications for the same candidate (230) → 695 ms; Missing status dates (418) → 938 ms; Missing scores (1008) → 1008 ms; No managers assigned (1764) → 790 ms; No manager email (2) → 890 ms; Next: send the emails → 1686 ms || run 3: Multiple applications for the same candidate (230) → 680 ms; Missing status dates (418) → 852 ms; Missing scores (1008) → 1034 ms; No managers assigned (1764) → 716 ms; No manager email (2) → 850 ms; Next: send the emails → 1758 ms"
   },
   {
     "id": "Z-01",

@@ -2085,6 +2085,7 @@
         var rec = findManager(name);
         var old = rec ? rec.email || '' : '';
         if (v === old && rec) return;
+        if (!v && !rec) return;   // a blank box adds nothing to Settings (QA R4-13)
         if (!old && v) added++; else if (v !== old) changed++;
         upsertManager(name, v);
       });
@@ -2146,6 +2147,7 @@
         });
       });
       Array.prototype.forEach.call(body.querySelectorAll('#fixEmails input[data-mgr]'), function (i) {
+        if (!String(i.value || '').trim() && !findManager(i.getAttribute('data-mgr'))) return;   // QA R4-13
         upsertManager(i.getAttribute('data-mgr'), i.value);
       });
       saveSettings();

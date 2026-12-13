@@ -300,7 +300,7 @@
     var dmy = 0, mdy = 0, either = 0;
     cells.forEach(function (raw) {
       // Dates with a time ("25/11/2026 14:00") count too (QA N4).
-      var m = /^\s*(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2}|\d{4})(?:[T ]\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?\s*(?:am|pm|z|[+-]\d{2}:?\d{2})?)?\s*$/i.exec(raw || '');
+      var m = /^\s*(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2}|\d{4})(?:(?:T|,?\s+)\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?\s*(?:am|pm|z|[+-]\d{2}:?\d{2})?)?\s*$/i.exec(raw || '');
       if (!m) return;
       var a = +m[1], b = +m[2], y = yearOf(m[3]);
       // Only real dates count as evidence (31/02/2026 is invalid either way).
@@ -330,6 +330,7 @@
    */
   function guessRow(row, expected, map, rules) {
     var cells = row.map(clean);
+    var padded = cells.concat(new Array(Math.max(0, expected - cells.length)).fill(''));
     function score(c) {
       var n = 0;
       function at(f) { return map[f] === undefined ? '' : (c[map[f]] || ''); }
@@ -367,6 +368,8 @@
     ['name', 'email', 'job', 'manager', 'status', 'statusDate', 'score'].forEach(function (f) {
       out[f === 'statusDate' ? 'date' : f] = map[f] === undefined ? '' : (cells[map[f]] || '');
     });
+    // How much better the guess fits than reading the values as they are (blanks at the end).
+    Object.defineProperty(out, 'fitGain', { value: score(cells) - score(padded), enumerable: false });
     return out;
   }
 
@@ -475,7 +478,7 @@
     'unrecognised': 'Status date is in a format the tool does not recognise',
     'day-first': 'Status date only works day-first (DD/MM/YYYY), but this file writes dates month-first',
     'month-first': 'Status date only works month-first (MM/DD/YYYY), but this file writes dates day-first',
-    'ambiguous': 'Status date could be read either way round, and this file writes dates both ways'
+    'ambiguous': 'Status date could be read either way round, and this file does not show which way it writes dates'
   };
 
   // Values that mean "nothing here" in any column except the name.
@@ -742,6 +745,9 @@
         var missingRequired = requiredIdx.some(function (idx) { return idx !== undefined && idx >= row.length; });
         if (missingRequired) {
           rec.problems.push('Row has ' + plural(row.length, 'value') + ' but the file has ' + expected + ' columns (fewer values than columns), so required values are missing or shifted');
+        } else if (guessRow(row, expected, map, rules).fitGain > 0) {
+          // e.g. the manager left out in the middle: the status lands in the manager column (QA N6).
+          rec.problems.push('Row has ' + plural(row.length, 'value') + ' but the file has ' + expected + ' columns (fewer values than columns), and its values look shifted (for example a date in the status column), so it cannot be read reliably');
         } else {
           rec.notes.push('Row has fewer values than there are columns; missing values treated as blank');
         }
@@ -788,6 +794,7 @@
       rec.statusKey = keyOf(rec.statusRaw);
       // A spelling the office said means a known status (e.g. "Assessment completedd").
       if (rules.aliases && rules.aliases[rec.statusKey]) rec.statusKey = rules.aliases[rec.statusKey];
+      rec.origKey = appKey(rec, rec.line);   // the candidate this row was, before typed values joined it to others
       if (removedLines[rec.line]) { rec.removed = true; counts.removedRows++; result.removed.push(rec); continue; }
       records.push(rec);
       if (!rec.malformed && rec.date && (!result.latestStatusDate || rec.date > result.latestStatusDate) && rec.date <= reportDate) {
@@ -852,10 +859,23 @@
 
     // ---- 3. Resolve each group to one application --------------------------
     applicationGroups.forEach(function (group) {
-      var app = resolveGroup(group, rules, result, rowChoices);
+      var app = resolveGroup(group, rules, result, rowChoices, overrides);
       result.applications.push(app);
     });
     result.counts.applications = result.applications.length;
+    // The same job written "plumber" and "Plumber" on different candidates: the properly
+    // capitalised spelling everywhere (decision 49), then the most common.
+    var jobSpell = {};
+    result.applications.forEach(function (a) {
+      if (!a.job) return;
+      var jk = keyOf(a.job);
+      (jobSpell[jk] = jobSpell[jk] || {})[a.job] = (jobSpell[jk][a.job] || 0) + 1;
+    });
+    result.applications.forEach(function (a) {
+      if (!a.job) return;
+      var v = jobSpell[keyOf(a.job)];
+      a.job = Object.keys(v).sort(function (x, y) { return niceness(y) - niceness(x) || v[y] - v[x]; })[0];
+    });
 
     // ---- 4. Judge each application -----------------------------------------
     // Spelling variants of one manager ("mike torres" / "Mike Torres") are one
@@ -891,7 +911,7 @@
     }
     result.applications.forEach(function (app) {
       if (app.manager) app.manager = canonical[managerKey(app.manager)];
-      applyOverride(app, overrides[app.key], rules);
+      applyOverride(app, answersFor(app, overrides), rules);
       judge(app, rules, reportDate);
       assignManager(app, assignments, jobDefaults);
     });
@@ -1124,7 +1144,33 @@
     return 'line:' + line + '|' + keyOf(rec.name);
   }
 
-  function resolveGroup(group, rules, result, rowChoices) {
+  function resolveGroup(group, rules, result, rowChoices, overrides) {
+    // Rows joined into one candidate by a typed email (decision 51): a status or date the office
+    // gave one of them belongs to that row, so it is put on that row before deciding which row
+    // is current. (Typed for the row with the gap only: a row's own values are never replaced.)
+    var memberKeys = [];
+    group.forEach(function (r) { if (r.origKey && memberKeys.indexOf(r.origKey) === -1) memberKeys.push(r.origKey); });
+    if (memberKeys.length > 1 && overrides) {
+      group.forEach(function (rec) {
+        var o = overrides[rec.origKey];
+        if (!o) return;
+        rec.typedFields = rec.typedFields || [];
+        if (o.status && !rec.statusKey) {
+          var sk = keyOf(o.status), known = rules.statuses[sk] || rules.closedStatuses[sk];
+          rec.statusRaw = known ? known.label : clean(o.status);
+          rec.statusKey = sk;
+          rec.typedFields.push('status');
+        }
+        if (o.date && !rec.date) {
+          var pd = parseDate(o.date);
+          if (pd.date) {
+            rec.date = pd.date; rec.dateRaw = isoDate(pd.date); rec.dateProblem = null;
+            rec.dateAmbiguous = null; rec.dateReadings = null; rec.dateOtherWay = null;
+            rec.typedFields.push('status date');
+          }
+        }
+      });
+    }
     // Exact duplicates (same values once spaces/case are ignored) collapse silently
     // except for a note.
     var distinct = [];
@@ -1235,7 +1281,9 @@
     app.name = bestSpelling(group, 'name', app.name);
     app.job = bestSpelling(group, 'job', app.job);
     app.keepAsIs = !!current.keepAsIs;
-    app.typed = (current.typed || []).slice();
+    app.typed = (current.typed || []).concat(current.typedFields || []);
+    app.memberKeys = memberKeys;          // every row's own identity, for the answers given for it
+    app.answerKey = current.origKey || app.key;   // the identity of the row that is used
     // Carry row-level flags to the application.
     app.malformed = distinct.some(function (r) { return r.malformed; });
     app.problems = [];
@@ -1282,7 +1330,8 @@
   }
 
   /** Decides outcome: 'stuck' | 'on-track' | 'closed' | 'review'. */
-  var EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  // One address, nothing else: no "mailto:", no spaces, brackets, commas or semicolons.
+  var EMAIL_OK = /^(?!mailto:)[^\s@:;,<>()[\]"]+@[^\s@:;,<>()[\]"]+\.[^\s@:;,<>()[\]"]+$/i;
 
   function judge(app, rules, reportDate) {
     var info = statusInfo(app.statusKey, rules);
@@ -1335,7 +1384,8 @@
         app.reviewReasons.push('Email address "' + app.email + '" does not look like an email address');
       }
       var sc = clean(app.scoreRaw || '');
-      if (/^-?\d+(\.\d+)?$/.test(sc) && (+sc < 0 || +sc > 100)) {
+      var scn = sc.replace(/%$/, '').replace(/,(?=\d{3}\b)/g, '').trim();   // "101%", "1,000"
+      if (/^-?\d+(\.\d+)?$/.test(scn) && (+scn < 0 || +scn > 100)) {
         app.detailIssues.push('score');
         app.reviewReasons.push('Score ' + sc + ' is not between 0 and 100');
       }
@@ -1439,12 +1489,48 @@
     }
   }
 
+  /**
+   * The office's answers (overrides) for one candidate. When typed emails joined several
+   * rows (decision 51), each answer stays with the row it was given for: a status or date was
+   * already put on its row (resolveGroup); a score, retake or "date is correct" applies only
+   * if its row is the one used, and an answer for a row that is not used is noted, not lost silently.
+   */
+  function answersFor(app, overrides) {
+    if (!app.memberKeys || app.memberKeys.length < 2) return overrides[app.key];
+    var out = null;
+    app.memberKeys.forEach(function (k) {
+      var o = overrides[k];
+      if (!o) return;
+      var rest = {};
+      Object.keys(o).forEach(function (f) { if (f !== 'status' && f !== 'date') rest[f] = o[f]; });
+      if (!Object.keys(rest).length) return;
+      if (k === app.answerKey) { out = rest; return; }
+      var lines = (app.allRecords || []).filter(function (r) { return r.origKey === k; }).map(function (r) { return r.line; });
+      var what = rest.score ? 'score ' + rest.score : rest.scoreFlag === 'retake' ? '"Retake needed"' : rest.scoreFlag ? '"Score not found"' : rest.dateOk ? '"Date is correct"' : 'an answer';
+      app.notes.push('Your ' + what + ' for line ' + lines.join(', ') + ' is not used: line ' + app.line + ' is the current row for this candidate');
+    });
+    return out || undefined;
+  }
+
   function assignManager(app, assignments, jobDefaults) {
+    // A manager picked for any of the rows joined into this candidate (decision 51); the row in use first.
+    var keys = app.memberKeys && app.memberKeys.length > 1
+      ? [app.answerKey].concat(app.memberKeys.filter(function (k) { return k !== app.answerKey; })) : [app.key];
+    var picks = [];
+    keys.forEach(function (k) {
+      var m = assignments[k];
+      if (m && !picks.some(function (x) { return managerKey(x) === managerKey(m); })) picks.push(m);
+    });
+    if (!app.manager && picks.length > 1) {
+      // Rows of one candidate were given different managers: show the clash, don't pick one.
+      app.reviewReasons.push('Rows for this candidate (lines ' + app.lines.join(', ') + ') were given different hiring managers: ' + picks.join(' and '));
+      app.outcome = 'review';
+    }
     if (app.manager) {
       app.assignedManager = app.manager;
       app.managerSource = 'file';
-    } else if (assignments[app.key]) {
-      app.assignedManager = assignments[app.key];
+    } else if (picks.length) {
+      app.assignedManager = picks[0];
       app.managerSource = 'assigned';
     } else if (app.job && jobDefaults[keyOf(app.job)]) {
       app.assignedManager = jobDefaults[keyOf(app.job)];

@@ -1,0 +1,62 @@
+[
+ {
+  "manager": "Dana Wu",
+  "line": "From the file to this email: 5 rows in the file − 1 being checked = 4 stuck in this email Show the 1 row not in the stuck list",
+  "head": "Dana Wu 4 stuck 1 to check",
+  "rows": [
+   [
+    "6",
+    "Eli Park",
+    "Plumber",
+    "Being checked: Status date 2 Mar 2024 is more than a year before the report date, so it is probably wrong. Check it in Discovered. Named at the end of the email"
+   ]
+  ],
+  "foot": "Row numbers are as in Excel or Google Sheets (the heading is row 1). The other 4 rows with Dana Wu in the file are in the stuck list."
+ },
+ {
+  "manager": "Mike Torres",
+  "line": "From the file to this email: 4 rows in the file − 3 being checked = 1 stuck in this email Show the 3 rows not in the stuck list",
+  "head": "Mike Torres 1 stuck 3 to check",
+  "rows": [
+   [
+    "5",
+    "Dev Shah",
+    "Electrician",
+    "Being checked: Status date 15 Jan 2027 is after the report date. Named at the end of the email"
+   ],
+   [
+    "7",
+    "Fay Lim",
+    "Electrician",
+    "Being checked: Unknown status \"On Hold\": the tool has no rule for it (a typo, or a status it doesn't know yet). Named at the end of the email"
+   ],
+   [
+    "13line 14",
+    "Zoe Hill",
+    "Customer Service Rep",
+    "Being checked: Unknown status \"Assessment completedd\": the tool has no rule for it (a typo, or a status it doesn't know yet). Named at the end of the email"
+   ]
+  ],
+  "foot": "Row numbers are as in Excel or Google Sheets (the heading is row 1). Other screens of the tool say \"line\", which is one more after a value written over two lines; both are shown where they differ. The other row with Mike Torres in the file is in the stuck list."
+ },
+ {
+  "manager": "Lisa Park –",
+  "line": "From the file to this email: 2 rows in the file − 2 finished = 0 stuck, so no email Show the 2 rows not in the stuck list",
+  "head": "Lisa Park no email needed",
+  "rows": [
+   [
+    "9",
+    "Hal Ng",
+    "Office Assistant",
+    "Finished (Hired): no line in the email"
+   ],
+   [
+    "10",
+    "Ivy Ono",
+    "Office Assistant",
+    "Finished (Rejected): no line in the email"
+   ]
+  ],
+  "foot": "Row numbers are as in Excel or Google Sheets (the heading is row 1)."
+ }
+]
