@@ -204,14 +204,16 @@ test('messy file: reordered/extra columns, BOM, quotes, blank lines, bad rows', 
 test('messy file: problems go to review with a plain reason', () => {
   const r = run('tests/fixtures/messy.csv');
   const reason = (n) => find(r, n).reviewReasons.join(' ');
-  assert.match(reason('Di Evans'), /day-first/);
+  // 25/11/2026 in a month-first file can only be 25 Nov: read, with a note (decision 45).
+  assert.notEqual(find(r, 'Di Evans').outcome, 'review');
+  assert.match(find(r, 'Di Evans').notes.join(' '), /read as 25 Nov 2026/);
   assert.match(reason('Ed Ford'), /not a real date/);
   assert.match(reason('Flo Gray'), /does not recognise/);
   assert.match(reason('Gus Hill'), /after the report date/);
   assert.match(reason('Hal Ito'), /Unknown status "On Hold"/);
   assert.match(reason('Ida Jones'), /No status/);
   assert.match(reason('Ned Oh'), /Conflicting rows.*do not show which is current/);
-  for (const n of ['Di Evans', 'Ed Ford', 'Flo Gray', 'Gus Hill', 'Hal Ito', 'Ida Jones', 'Ned Oh']) {
+  for (const n of ['Ed Ford', 'Flo Gray', 'Gus Hill', 'Hal Ito', 'Ida Jones', 'Ned Oh']) {
     assert.equal(find(r, n).outcome, 'review', n);
   }
   // Rejected with no date is still simply closed (no date needed)

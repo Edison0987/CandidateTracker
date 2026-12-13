@@ -399,11 +399,15 @@
       }
       if (dayFirstFile) {
         if (asDmy) return { date: asDmy, format: 'DD/MM/YYYY', ambiguous: eitherWay ? 'dmy' : null };
-        // e.g. 11/23/2026 in a day-first file: only works month-first. Don't guess.
+        // e.g. 11/23/2026 in a day-first file that also has month-first dates: there is no
+        // month 23, so it can only be 23 Nov (product owner, 13 Dec). Read it, with a note.
+        if (asMdy && suspect) return { date: asMdy, format: 'MM/DD/YYYY', otherWay: 'month-first' };
         return asMdy ? { date: null, format: null, problem: 'month-first', readings: [isoDate(asMdy)] } : { date: null, format: null, problem: 'invalid' };
       }
       if (asMdy) return { date: asMdy, format: 'MM/DD/YYYY' };
-      // e.g. 25/11/2026 in a month-first file: impossible month-first; probably day-first. Don't guess.
+      // e.g. 27/11/2026 in a month-first file that also has day-first dates: only 27 Nov works.
+      if (asDmy && suspect) return { date: asDmy, format: 'DD/MM/YYYY', otherWay: 'day-first' };
+      // Without a file around it (no clue either way), don't guess.
       return asDmy ? { date: null, format: null, problem: 'day-first', readings: [isoDate(asDmy)] } : { date: null, format: null, problem: 'invalid' };
     }
     // Optional leading weekday: "Thu 12 Nov 2026", "Thursday, November 12, 2026".
@@ -619,10 +623,10 @@
       result.fileNotes.push('Dates in this file are written day-first (for example 25/11/2026), so dates such as 05/11/2026 are read as 5 Nov 2026. Candidates whose date could be read either way are marked.');
     } else if (conv.convention === 'dmy-suspect') {
       result.fileNotes.push('Dates are read day-first (DD/MM/YYYY), as most of this file writes them, but ' + plural(conv.mdyEvidence, 'date only makes', 'dates only make') +
-        ' sense month-first. Those, and dates that could be read either way (such as 05/11/2026), are not guessed: they are listed under "Needs your attention" for you to pick the right date.');
+        ' sense month-first (such as 11/23/2026); those are read that way, as it is the only date they can be. Dates that could be read either way (such as 05/11/2026) are not guessed: they are listed under "Needs your attention" for you to pick the right date.');
     } else if (conv.convention === 'mdy-suspect') {
       result.fileNotes.push('Dates are read month-first (MM/DD/YYYY), but ' + plural(conv.dmyEvidence, 'date only makes', 'dates only make') +
-        ' sense day-first. Those, and dates that could be read either way (such as 05/11/2026), are not guessed: they are listed under "Needs your attention" for you to pick the right date.');
+        ' sense day-first (such as 27/11/2026); those are read that way, as it is the only date they can be. Dates that could be read either way (such as 05/11/2026) are not guessed: they are listed under "Needs your attention" for you to pick the right date.');
     }
 
     var expected = header.length;
@@ -745,6 +749,7 @@
       rec.dateFormat = d.format;
       rec.dateAmbiguous = d.ambiguous || null;   // 'dmy' | null: an either-way date read day-first in a day-first file
       rec.dateReadings = d.readings || null;      // possible dates (ISO) when the date was not guessed
+      rec.dateOtherWay = d.otherWay || null;      // 'day-first' | 'month-first': written against the file's usual way, but only one reading works
       if (d.format) result.stats.dateFormats[d.format] = (result.stats.dateFormats[d.format] || 0) + 1;
       else result.stats.dateProblems[d.problem] = (result.stats.dateProblems[d.problem] || 0) + 1;
       rec.statusKey = keyOf(rec.statusRaw);
@@ -1178,6 +1183,7 @@
     distinct.forEach(function (r) { (r.problems || []).forEach(function (p) { if (app.problems.indexOf(p) === -1) app.problems.push(p); }); });
     app.problems.forEach(function (p) { if (app.notes.indexOf(p) === -1) app.notes.push(p); });
     app.dateAmbiguous = current.dateAmbiguous || null;
+    app.dateOtherWay = current.dateOtherWay || null;
     app.dateReadings = current.dateReadings || null;
     app.rowGuess = current.rowGuess || null;
     app.valueCount = current.valueCount;
@@ -1249,6 +1255,10 @@
         app.reviewReasons.push('Status date ' + formatDate(app.date) + ' is more than a year before the report date, so it is probably wrong. Check it in Discovered');
       } else {
         app.daysInStatus = days;
+        if (app.dateOtherWay && (app.corrected || []).indexOf('status date') === -1) {
+          app.notes.push('Status date "' + app.dateRaw + '" read as ' + formatDate(app.date) + ': it is written ' + app.dateOtherWay +
+            ', unlike most of this file, but that is the only date it can be');
+        }
         if (app.dateAmbiguous === 'dmy') {
           app.warnings.push('Date read day-first (' + formatDate(app.date) + ') because this file writes dates day-first');
         }
@@ -1311,6 +1321,7 @@
         app.dateRaw = isoDate(p.date);
         app.dateProblem = null;
         app.dateAmbiguous = null;
+        app.dateOtherWay = null;
         app.dateReadings = null;
         app.corrected.push('status date');
       }

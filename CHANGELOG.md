@@ -38,6 +38,7 @@ Each entry says what I asked for, what changed, and how it was checked. Where a 
 | 29. Paste keys for Windows and Mac | 13 Dec, midday | 76 |
 | 30. Going back to "Needs your attention" keeps your answers | 13 Dec, afternoon | 76 |
 | 31. Summary: hiring manager column and per-manager count | 13 Dec, afternoon | 77 |
+| 32. Dates that can only be one date are read, not held | 13 Dec, afternoon | 77 |
 
 ---
 
@@ -745,3 +746,24 @@ What changed:
 - Evidence: `summary-per-manager.png`
 
 **Fix, same afternoon (found by the user):** a manager who isn't in the file at all, but got candidates through a job rule (e.g. Mike Ross for Electrician), was wrongly labelled "(damaged row)", because 0 damaged rows out of 0 rows counted as "all damaged". The label now needs at least one row in the file. The wording "(from Settings)" was also changed to "(your rule for <job>)", since such a rule is usually set in step 6, not in Settings.
+
+## 32. Dates that can only be one date are read, not held
+
+**Asked for:** "27/11/2026 is already obvious that it is Nov 27 2026, why is it still in Needs your attention?" (Drew Stone, line 8 of the user's file).
+
+**Why it happened:** decision 36 held back every date written the opposite way from most of the file, in case it was a typo. But 27/11/2026 has no other reading, since there is no month 27.
+
+What changed (decision 45):
+- In a file that writes dates both ways, a date that only works one way is read that way: `27/11/2026` → 27 Nov 2026, and `11/23/2026` in a day-first file → 23 Nov 2026. The candidate gets a note: *Status date "27/11/2026" read as 27 Nov 2026: it is written day-first, unlike most of this file, but that is the only date it can be.*
+- Dates that could be read either way (such as `05/11/2026`) are still held in "Needs your attention" for you to pick, and stay out of the emails until then.
+- The file note at the top says the same.
+
+**Tests updated** to the new rule (they expected the date to be held):
+- N5 in [tests/attention.test.js](tests/attention.test.js);
+- "messy file: problems go to review" in [tests/core.test.js](tests/core.test.js) (Di Evans, 25/11/2026);
+- DT-22 in [tests/qa-regressions.test.js](tests/qa-regressions.test.js), a QA-written test, with a comment pointing to decision 45.
+
+**Checked:**
+- In Chrome with `tests/fixtures/attention.csv`: Cara Hill (25/11/2026) is no longer in step 8, and her note shows on the page. Ben Ray (05/11/2026) is still there. No errors.
+- 77 tests pass.
+- QA scripts: `qa/qa-probes.js` 81/82, `qa-probes-r2.js` 82/82, `attack.js` 34/42 and acceptance 40/45, the same results as before this change.

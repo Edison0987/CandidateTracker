@@ -22,12 +22,12 @@ test('N4: day-first dates with a time count as day-first', () => {
 test('N5: a day-first file with one month-first typo is still read day-first', () => {
   const r = run(rows(['13/11/2026', '14/11/2026', '15/11/2026', '16/11/2026', '17/11/2026', '11/23/2026']));
   assert.equal(r.stats.dateConvention, 'dmy-suspect');
-  assert.equal(r.applications.filter((a) => a.date).length, 5, 'the five day-first dates are read');
+  assert.equal(r.applications.filter((a) => a.date).length, 6, 'all six dates are read');
+  // 11/23/2026 can only be 23 Nov: read, with a note, not held (product owner, 13 Dec, decision 45).
   const typo = r.applications.find((a) => a.dateRaw === '11/23/2026');
-  assert.equal(typo.outcome, 'review');
-  assert.equal(typo.dateProblem, 'month-first');
-  assert.deepEqual(typo.dateReadings, ['2026-11-23']);
-  assert.match(typo.reviewReasons.join(' '), /would be 23 Nov 2026/);
+  assert.equal(iso(typo), '2026-11-23');
+  assert.notEqual(typo.outcome, 'review');
+  assert.match(typo.notes.join(' '), /read as 23 Nov 2026: it is written month-first/);
 });
 
 test('a tie, or no evidence, stays month-first', () => {

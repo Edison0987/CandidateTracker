@@ -87,7 +87,8 @@ test('DT-22: dates in a day-first (DD/MM) file', () => {
   const typo = run(H + 'A One,a@x.com,Plumber,Mike Torres,Offer Sent,25/11/2026,\nB Two,b@x.com,Plumber,Mike Torres,Offer Sent,05/11/2026,\n');
   const b = typo.applications.find((a) => a.name === 'B Two');
   assert.ok(b.outcome === 'review' || b.warnings.some((w) => /day-first|other way round/.test(w)));
-  assert.equal(typo.applications.find((a) => a.name === 'A One').dateProblem, 'day-first');
+  // 25/11/2026 can only be 25 Nov: read, not held (product owner, 13 Dec, decision 45; was dateProblem 'day-first').
+  assert.equal(Core.isoDate(typo.applications.find((a) => a.name === 'A One').date), '2026-11-25');
   // Both kinds common: either-way dates are not guessed.
   const mixed = run(H + ['25/11/2026', '13/11/2026', '20/11/2026', '11/25/2026', '11/13/2026', '11/20/2026', '05/11/2026']
     .map((d, i) => `P${i},p${i}@x.com,Plumber,M,New candidate,${d},`).join('\n') + '\n');
