@@ -44,6 +44,7 @@ Each entry says what I asked for, what changed, and how it was checked. Where a 
 | 35. QA fixes: typed details keep earlier answers; Back; fill-all dates | 13 Dec, evening | 82 |
 | 36. QA round 4: answers when rows join, and the remaining round 4 checks | 13 Dec, evening | 84 |
 | 37. New first step: Missing emails & names | 13 Dec, evening | 84 |
+| 38. Online: public GitHub repository and GitHub Pages | 14 Dec, early morning | 84 |
 
 ---
 
@@ -912,3 +913,26 @@ What changed (decision 52):
 - **Tests:** 84 pass.
 - **QA scripts:** `r4-core` 43/0/9 and `merge-keys` 8/8 + MK-06b are unchanged. QA's Chrome suite (`r4-ui.js`) types emails in "Needs your attention", where they used to be, so its scenarios F, G, Q, R, W and X stop at that point and need updating for step 1. The page itself had no errors (Z-01 passes).
 - Evidence: `fix-step1-details.png`
+
+## 38. Online: public GitHub repository and GitHub Pages
+
+**Asked for:** put the project online. Product owner's answers, 13–14 Dec:
+- **Hosting:** a public repository with GitHub Pages.
+- **Personal email:** hidden, with the logs kept online and the email blanked out.
+- **Name:** commits show the product owner's GitHub name.
+- **History:** the 12 commits kept, but cleaned.
+
+What was done:
+- **Source:** <https://github.com/Edison0987/CandidateTracker>.
+- **Live tool:** <https://edison0987.github.io/CandidateTracker/>, the same static page served by GitHub Pages from the `main` branch. The CSV is still read only inside the browser.
+- **History rewritten before the first upload:**
+  - every commit's author and committer is the GitHub account, with GitHub's private noreply address;
+  - the product owner's email is replaced with `[email hidden]` in every version of the logs (see `logs/README.md`);
+  - a search of every file in every commit, and of every commit message, finds no trace of the address;
+  - a backup of the old history is kept off-line, outside the repository.
+- **Only the `main` branch was uploaded.**
+- **The submission zip** is now built from the same cleaned history, so it has the blanked logs too.
+
+**Checked:**
+- The live page, its three scripts and `data/sample.csv` load (HTTP 200), and a browser screenshot shows the upload screen.
+- The live `index.html`, `core.js`, `export.js` and `app.js` are byte-for-byte the committed files that passed the 84 tests.

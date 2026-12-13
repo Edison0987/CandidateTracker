@@ -4,6 +4,10 @@ Upload the weekly applicant export from Discovered. The tool shows which candida
 
 It runs entirely on your computer, in your web browser. Nothing is uploaded anywhere, and there is nothing to install.
 
+**Try it online:** <https://edison0987.github.io/CandidateTracker/>. This is the same page, hosted on GitHub Pages. The file you choose is still read only inside your browser: it is never sent to GitHub or anywhere else. Settings (managers, email addresses, rules) are saved in that browser, separately from a copy opened from your own computer. To try it without real data, use `data/sample.csv` from this repository.
+
+**Source code:** <https://github.com/Edison0987/CandidateTracker>
+
 ---
 
 ## For the office manager: weekly use
