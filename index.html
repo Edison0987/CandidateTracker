@@ -169,7 +169,7 @@
   #webGuide { padding: 0; width: min(420px, 38vw); min-width: 320px; margin: 16px 16px 16px auto; max-height: calc(100vh - 32px); }
   #webGuide::backdrop { background: rgba(20, 28, 40, .15); }
   .wg-steps { list-style: none; margin: 0; padding: 12px 20px; display: grid; gap: 12px; counter-reset: wg; }
-  .wg-steps li { display: grid; grid-template-columns: 92px 1fr; gap: 12px; align-items: center; counter-increment: wg; }
+  .wg-steps li { display: grid; grid-template-columns: 112px 1fr; gap: 12px; align-items: center; counter-increment: wg; }
   .wg-steps .wg-t { display: block; }
   .wg-steps .wg-t::before { content: counter(wg) ". "; color: var(--accent); }
   .wg-steps li > div:not(.wg-pic) > span { display: block; font-size: 13px; color: var(--muted); }
@@ -181,6 +181,11 @@
   .wg-line { height: 4px; background: #e6e9ee; border-radius: 2px; margin-bottom: 4px; } .wg-line.short { width: 60%; }
   .wg-cursor { position: absolute; left: 8px; bottom: 4px; color: var(--accent); font-weight: 700; animation: blink 1s steps(1) infinite; }
   @keyframes blink { 50% { opacity: 0; } }
+  .wg-keys { flex-direction: column; gap: 3px; height: auto; padding: 6px 0; }
+  .wg-keys > div { display: flex; align-items: center; gap: 3px; }
+  .wg-keys small { font-size: 10px; color: var(--muted); line-height: 1; }
+  .wg-keys kbd { padding: 3px 5px; font-size: 11px; }
+  .wg-steps li > div:not(.wg-pic) > span b { color: var(--ink); font-weight: 600; }
   .wg-pic kbd { font: 600 12px/1 system-ui, sans-serif; border: 1px solid #c9cfda; border-bottom-width: 3px; border-radius: 4px; padding: 4px 6px; background: #fff; color: var(--ink); }
   .wg-send { background: #0b57d0; color: #fff; border-radius: 16px; padding: 6px 14px; font-weight: 600; }
   .wg-file { font-weight: 600; color: var(--ink); word-break: break-word; }
@@ -449,8 +454,8 @@
   <h3 id="sendTitle">Send with…</h3>
   <p class="muted small" style="margin:4px 0 12px">Pick the email app you use. The message opens with the address and subject filled in.</p>
   <div class="send-apps">
-    <button type="button" data-app="gmail"><b>Gmail</b><span>Opens Gmail. Press Ctrl+V to paste the table, then drag in the PDF.</span></button>
-    <button type="button" data-app="outlookweb"><b>Outlook on the web</b><span>Opens Outlook in the browser. Press Ctrl+V, then drag in the PDF.</span></button>
+    <button type="button" data-app="gmail"><b>Gmail</b><span>Opens Gmail. You paste the email (Ctrl+V or ⌘V) and attach the PDF; the steps are shown.</span></button>
+    <button type="button" data-app="outlookweb"><b>Outlook on the web</b><span>Opens Outlook in the browser. You paste the email (Ctrl+V or ⌘V) and attach the PDF; the steps are shown.</span></button>
     <button type="button" data-app="outlook"><b>Outlook (desktop app)</b><span>Opens a ready message with the table and the PDF already attached.</span></button>
     <button type="button" data-app="applemail"><b>Apple Mail</b><span>Mac: opens a ready message with the table and the PDF already attached.</span></button>
   </div>
@@ -510,8 +515,8 @@
   <ol class="wg-steps">
     <li><div class="wg-pic" aria-hidden="true"><div class="wg-msg"><div class="wg-line"></div><div class="wg-line short"></div><span class="wg-cursor">|</span></div></div>
       <div><b class="wg-t">Click in the message</b><span>In the <span class="wg-app">Gmail</span> window, click in the big empty space below the subject.</span></div></li>
-    <li><div class="wg-pic" aria-hidden="true" id="webGuideKeys"><kbd>Ctrl</kbd> + <kbd>V</kbd></div>
-      <div><b class="wg-t" id="webGuidePaste">Press Ctrl+V</b><span>The greeting and the table picture appear.</span></div></li>
+    <li><div class="wg-pic wg-keys" aria-hidden="true"><div title="Windows"><kbd>Ctrl</kbd> + <kbd>V</kbd></div><small>or</small><div title="Mac"><kbd>⌘</kbd> + <kbd>V</kbd></div></div>
+      <div><b class="wg-t">Paste the email</b><span><b>Windows:</b> press Ctrl and V together. <b>Mac:</b> press ⌘ Command and V together. Or right-click in the message and choose <b>Paste</b>. The greeting and the table picture appear.</span></div></li>
     <li><div class="wg-pic" aria-hidden="true"><svg class="wg-clip" viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#3c4a5f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg></div>
       <div><b class="wg-t">Attach the PDF</b><span>Click the paperclip at the bottom of the message, open your <b>Downloads</b> folder and pick <span class="wg-file" id="webGuidePdf"></span>.</span></div></li>
     <li><div class="wg-pic" aria-hidden="true"><span class="wg-send">Send</span></div>

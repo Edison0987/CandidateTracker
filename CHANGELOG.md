@@ -35,6 +35,7 @@ Each entry says what I asked for, what changed, and how it was checked. Where a 
 | 26. Review of the QA agent's fixes | 13 Dec, late morning | 64 |
 | 27. Needs your attention step, date rule, renames, finished managers, Gmail guide | 13 Dec, late morning | 72 |
 | 28. Fix unknown statuses and damaged rows in the tool | 13 Dec, midday | 76 |
+| 29. Paste keys for Windows and Mac | 13 Dec, midday | 76 |
 
 ---
 
@@ -685,3 +686,14 @@ What changed:
   - Gus Tan's row corrected to manager "Dana Wu".
   - After saving, all three are judged normally. The summary, "Details you filled in" and Settings show each change. The line-break name is judged normally from the start. No errors.
 - **Evidence:** `fix-status-and-row.png`
+
+## 29. Paste keys for Windows and Mac
+
+**Asked for:** the guide looks good, but Ctrl+V doesn't apply to Mac users. Make it clear for everyone, since we don't know what computer the user has.
+
+What changed:
+- Step 2 of the Gmail / Outlook on the web guide is now **Paste the email**. The picture shows both **Ctrl + V** and **⌘ + V**, and the text reads: "Windows: press Ctrl and V together. Mac: press ⌘ Command and V together. Or right-click in the message and choose Paste."
+- The guide no longer tries to detect the computer: both keys are always shown.
+- The same wording replaces "Ctrl+V" and "Ctrl+C" everywhere else: the reminder on the send screen, the "Send with…" menu, the copy messages and the README.
+
+**Checked:** in Chrome, the guide shows both key pairs, fitting inside the picture (`evidence/gmail-guide.png` updated). No errors; 76 tests pass.

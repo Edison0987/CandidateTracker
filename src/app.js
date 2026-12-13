@@ -128,6 +128,9 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
+  // Keyboard shortcuts for any computer: we can't know if it is Windows or a Mac.
+  var PASTE_KEYS = 'Ctrl+V (Windows) or ⌘ Cmd+V (Mac)';
+  var COPY_KEYS = 'Ctrl+C (Windows) or ⌘ Cmd+C (Mac)';
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
   var WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -147,7 +150,7 @@
       document.body.appendChild(ta); ta.select();
       var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
       document.body.removeChild(ta);
-      toast(ok ? 'Copied' : 'Could not copy automatically; select the text and press Ctrl+C');
+      toast(ok ? 'Copied' : 'Could not copy automatically; select the text and press ' + COPY_KEYS);
     }
     if (navigator.clipboard && window.isSecureContext) {
       navigator.clipboard.writeText(text).then(function () { toast('Copied'); }, fallback);
@@ -836,11 +839,11 @@
       var url = conf.web(a.model.to || '', a.model.subject);
       var guide = webGuideOn();
       copyRich(X.imageEmailHtml(a.model, a.pngUrl, a.size, false), a.model.body,
-        guide ? 'Email copied' : conf.label + ' is opening with the address and subject filled in. Click in the message and press Ctrl+V to paste the email, then attach the PDF from your Downloads folder.' + pdfLetterNote(a),
+        guide ? 'Email copied' : conf.label + ' is opening with the address and subject filled in. Click in the message and paste the email (' + PASTE_KEYS + '), then attach the PDF from your Downloads folder.' + pdfLetterNote(a),
         function () {
           var w = openCompose(url);
           if (guide) showWebGuide(conf, a, m, url, !w);
-          else if (!w) toast('Your browser blocked the new window. Allow pop-ups for this page, or open ' + conf.label + ' yourself and paste (Ctrl+V).');
+          else if (!w) toast('Your browser blocked the new window. Allow pop-ups for this page, or open ' + conf.label + ' yourself and paste (' + PASTE_KEYS + ').');
         });
       return;
     }
@@ -870,15 +873,12 @@
     if (composeWin) { try { composeWin.focus(); } catch (e) { /* ignore */ } }
     return composeWin;
   }
-  var isMac = /Mac|iPhone|iPad/.test(navigator.platform || '');
   function showWebGuide(conf, a, m, url, blocked) {
     var d = $('webGuide');
     var app = conf.label.replace(' on the web', '');
     Array.prototype.forEach.call(d.querySelectorAll('.wg-app'), function (el) { el.textContent = app; });
     $('webGuideFor').textContent = (blocked ? 'Your browser blocked the window: click "Open ' + app + '" below. ' : app + ' is open in a window on the left, with the address and subject filled in. ') +
       'The email for ' + m.name + ' is copied, and the PDF has been downloaded.';
-    $('webGuideKeys').innerHTML = isMac ? '<kbd>⌘</kbd> + <kbd>V</kbd>' : '<kbd>Ctrl</kbd> + <kbd>V</kbd>';
-    $('webGuidePaste').textContent = isMac ? 'Press ⌘+V' : 'Press Ctrl+V';
     $('webGuidePdf').textContent = a.pdfName;
     $('webGuideNote').textContent = pdfLetterNote(a).trim();
     $('webGuideOpen').textContent = (blocked ? 'Open ' : 'Show ') + app + (blocked ? '' : ' again');
@@ -983,7 +983,7 @@
       card.querySelector('.act-copy').addEventListener('click', function () {
         var a = emailAssets(m);
         copyRich(X.imageEmailHtml(a.model, a.pngUrl, a.size, false), a.model.body,
-          'Email copied with the table as a picture. Paste it into a new message (Ctrl+V). To attach the PDF too, use Download PDF.');
+          'Email copied with the table as a picture. Paste it into a new message (' + PASTE_KEYS + '). To attach the PDF too, use Download PDF.');
       });
       card.querySelector('.act-pdf').addEventListener('click', function () {
         var a = emailAssets(m);
@@ -2293,7 +2293,7 @@
     return wiz.previews[k];
   }
   var SENT_HOW = {
-    web: 'In the email window: click in the message, press Ctrl+V to paste the email, attach the PDF from your Downloads folder (paperclip), then press Send there.',
+    web: 'In the email window: click in the message, paste the email (' + PASTE_KEYS + ', or right-click and choose Paste), attach the PDF from your Downloads folder (paperclip), then press Send there.',
     desktop: 'The email opens in your email app with the table and the PDF already in it (if it does not, click the download). Press Send there.'
   };
 
