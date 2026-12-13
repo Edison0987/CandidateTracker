@@ -36,6 +36,8 @@ It runs entirely on your computer, in your web browser. Nothing is uploaded anyw
      - a **damaged row** with too many or too few values (usually an unquoted comma, e.g. a manager written "Dana, Wu"): click **Edit this row**. The boxes are filled in with the tool's best guess; check them against Discovered and save. This report only, with undo under "Details you filled in";
      - a row really run together by a stray quote mark still has to be fixed in the file.
 
+     After saving, **← Back** shows the same rows marked **fixed ✓**, with what was wrong and your answers, so you can change them. Clearing an answer (a blank date, "leave for now", or "Cancel edit") undoes it.
+
      These candidates stay out of the managers' emails until they are fixed (the email only says their record is being checked).
    - **Summary**, then **Send emails** (step 9): the summary starts with the same boxes as the top of the page (rows read, applications, stuck, need your attention, no manager assigned, on track, finished) and the line-count check, already counting your changes, then a table of every change; **Next: send the emails →** creates the lists and walks through the managers **one at a time**. Each screen shows who it goes to, the subject and a preview of the email, with the same **Send with…** button as on the page (see "Emails to send" below). Clicking Send marks that manager **Sent ✓** (the tool can't see your email app, so **undo** removes the mark if you didn't send it). **Next manager →** moves on; the row of names at the top jumps to anyone. A manager with no address saved shows **Add it in step 7**, which goes back to that screen and then returns here. Managers with nobody stuck still get their on-track list. Managers whose candidates are all finished (for example all Rejected) get no email this week, as step 7 says, but they are still shown in the row of names, marked "–", with their list and "no email needed", so you know. The last screen, **All done**, lists who was sent and who wasn't, with **Open** to go back to any of them. Sent marks are for this report only; they also show on the page next to each email and in the menu.
 
@@ -175,6 +177,7 @@ The sample export is `data/sample.csv`. To see the same numbers as the tests and
 | `fix-summary-dashboard.png` | The fix-window summary: this week's result boxes (with the changes counted in) above the table of changes |
 | `needs-attention-step.png` | Fix window step 8: dates to pick or correct, and next steps for what can only be fixed in Discovered (from `tests/fixtures/attention.csv`) |
 | `fix-status-and-row.png` | Step 8: an unknown status kept as a new status, a damaged row being corrected, and "Did you mean…?" for a typo |
+| `needs-attention-back.png` | Step 8 after saving and going back: fixed rows marked ✓, with the answers still there to change |
 | `gmail-guide.png` | The steps shown on the right while Gmail is open on the left |
 | `finished-manager-card.png` | A manager whose candidates are all finished: no email, but shown on the page |
 | `send-emails-step.png` | Step 8 of the fix window: one manager at a time, marked Sent ✓ after Send with Gmail |

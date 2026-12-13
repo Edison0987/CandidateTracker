@@ -1343,7 +1343,9 @@
     // keys: candidates listed on each screen (kept so Back shows the same rows);
     // handled: 'cat|key' -> 'saved' | 'skipped'; summary: on the final screen.
     // sending: on the last screen (send the emails); sendIdx: which manager (= count when done).
-    wiz = { cat: null, history: [], keys: {}, handled: {}, summary: false, sending: false, sendIdx: 0, previews: {} };
+    // attIssue / attIssueByLine: what was wrong with each row of "Needs your attention" when it was
+    // first shown, so the screen still offers the fix (with the saved answer) after it is fixed.
+    wiz = { cat: null, history: [], keys: {}, handled: {}, summary: false, sending: false, sendIdx: 0, previews: {}, attIssue: {}, attIssueByLine: {} };
   }
   resetWizard();
 
@@ -1377,7 +1379,33 @@
     state.result.applications.slice().sort(function (a, b) { return a.lines[0] - b.lines[0]; }).forEach(function (a) {
       if ((cat.show || cat.need)(a) && keys.indexOf(a.key) === -1) keys.push(a.key);
     });
-    return keys.map(findApp).filter(Boolean);
+    var seen = {};
+    return keys.map(function (k) {
+      // A corrected damaged row can have a new key (its name or email changed): find it by its line.
+      var app = findApp(k);
+      var info = catId === 'attention' ? wiz.attIssue[k] : null;
+      if (!app && info && info.line != null) app = findAppByLine(info.line);
+      return app;
+    }).filter(function (a) { if (!a || seen[a.key]) return false; seen[a.key] = true; return true; });
+  }
+  function findAppByLine(line) {
+    var apps = state.result ? state.result.applications : [];
+    for (var i = 0; i < apps.length; i++) if (apps[i].lines.indexOf(Number(line)) !== -1) return apps[i];
+    return null;
+  }
+
+  /** What step 8 shows for a row: the live problem, or (once fixed) the problem it had. */
+  function attInfo(a) {
+    var live = attentionFix(a);
+    if (live || a.outcome === 'review') {
+      var info = { fix: live, issue: live === 'date' ? dateIssue(a) : null, readings: a.dateReadings ? a.dateReadings.slice() : null,
+        reasons: a.reviewReasons.slice(), rowGuess: a.rowGuess, statusRaw: a.statusRaw, line: a.line, next: nextStepFor(a) };
+      if (live) { wiz.attIssue[a.key] = info; if (a.line != null) wiz.attIssueByLine[a.line] = info; }
+      return { info: info, fixed: false };
+    }
+    var stored = wiz.attIssue[a.key] || (a.line != null ? wiz.attIssueByLine[a.line] : null);
+    if (stored) { wiz.attIssue[a.key] = stored; return { info: stored, fixed: true }; }
+    return { info: { fix: null, reasons: [], next: nextStepFor(a) }, fixed: true };
   }
 
   /** Next screen after `fromId` that has anyone on it (null = go to the summary). */
@@ -1498,46 +1526,56 @@
     } else if (catId === 'manager') {
       html += managerTableHtml(rows);
     } else if (catId === 'attention') {
-      var nFix = rows.filter(attentionFix).length;
+      var infos = {};
+      rows.forEach(function (a) { infos[a.key] = attInfo(a); });
+      var nFix = rows.filter(function (a) { return infos[a.key].info.fix && !infos[a.key].fixed; }).length;
+      var nFixed = rows.filter(function (a) { return infos[a.key].fixed; }).length;
       var rulesNow = currentRules();
       html = '<p class="fix-cat">' + plural(rows.length, 'candidate') + ' the tool could not judge safely, so they are <b>not</b> in the managers\' emails yet. ' +
+        (nFixed ? plural(nFixed, 'is', 'are').replace(/^(\d+) /, '$1 ') + ' fixed (marked ✓): you can still change your answer. ' : '') +
         (nFix ? nFix + ' can be fixed here: <b>leave a row blank to skip it</b>. ' : '') +
-        (rows.length > nFix ? 'For the others, the next step says what to do in Discovered.' : '') + '</p>' +
+        (rows.length > nFix + nFixed ? 'For the others, the next step says what to do in Discovered.' : '') + '</p>' +
         '<div class="fix-table-wrap"><table class="fix-table att-table"><tr><th>Candidate</th><th>Job</th><th>Status</th><th>What is wrong</th><th>Fix, or next step</th></tr>' +
         rows.map(function (a) {
           var o = state.overrides[a.key] || {};
-          var fix = attentionFix(a);
-          var issue = fix === 'date' ? dateIssue(a) : null;
+          var ai = infos[a.key], info = ai.info, fix = info.fix;
+          var issue = fix === 'date' ? info.issue : null;
           var cell;
           if (fix === 'row') {
-            var vals = state.rowEdits[a.line] || a.rowGuess;
-            cell = '<button type="button" class="att-edit-btn">Edit this row</button>' +
-              '<div class="att-edit hidden" data-line="' + esc(a.line) + '">' + ROW_FIELDS.map(function (f) {
+            var edited = state.rowEdits[info.line];
+            var vals = edited || info.rowGuess || {};
+            cell = '<button type="button" class="att-edit-btn">' + (edited ? 'Cancel edit' : 'Edit this row') + '</button>' +
+              '<div class="att-edit' + (edited ? '' : ' hidden') + '" data-line="' + esc(info.line) + '">' + ROW_FIELDS.map(function (f) {
                 return '<label><span>' + esc(f[1]) + '</span><input type="text" class="att-f" data-f="' + f[0] + '" value="' + esc(vals[f[0]] || '') + '"></label>';
-              }).join('') + '</div><div class="row-err"></div><div class="muted small">' + esc(nextStepFor(a)) + '</div>';
+              }).join('') + '</div><div class="row-err"></div><div class="muted small">' + esc(edited ? 'Your corrected values. "Cancel edit" and save to go back to the file\'s values.' : info.next) + '</div>';
           } else if (fix === 'status') {
-            var near = closestStatus(a.statusRaw);
-            var optList = function (obj) { return Object.keys(obj).map(function (k) { return '<option value="' + esc(k) + '">' + esc(obj[k].label) + '</option>'; }).join(''); };
-            cell = (near ? '<div class="att-picks"><button type="button" class="att-pick-status" data-v="' + esc(near) + '">Did you mean ' + esc(statusLabelOf(near)) + '?</button></div>' : '') +
-              '<select class="att-status" data-raw="' + esc(a.statusRaw) + '"><option value="">— leave for now —</option>' +
+            var raw = info.statusRaw, rawKey = Core.keyOf(raw);
+            var extra = settings.extraStatuses.filter(function (x) { return Core.keyOf(x.label) === rawKey; })[0];
+            var chosen = extra ? '__new' : (settings.statusAliases[rawKey] || '');
+            var near = closestStatus(raw);
+            var optList = function (obj) { return Object.keys(obj).filter(function (k) { return k !== rawKey; }).map(function (k) { return '<option value="' + esc(k) + '"' + (k === chosen ? ' selected' : '') + '>' + esc(obj[k].label) + '</option>'; }).join(''); };
+            cell = (near && near !== rawKey ? '<div class="att-picks"><button type="button" class="att-pick-status" data-v="' + esc(near) + '">Did you mean ' + esc(statusLabelOf(near)) + '?</button></div>' : '') +
+              '<select class="att-status" data-raw="' + esc(raw) + '"><option value="">— leave for now —</option>' +
               '<optgroup label="Change it to">' + optList(rulesNow.statuses) + optList(rulesNow.closedStatuses) + '</optgroup>' +
-              '<option value="__new">Keep "' + esc(a.statusRaw) + '" as a new status…</option></select>' +
-              '<div class="att-new hidden">Stuck after more than <input type="number" class="att-days" min="0" max="365" value="7"> days' +
-              '<input type="text" class="att-action" maxlength="80" placeholder="Next step, e.g. Chase the background check"></div>' +
-              '<div class="row-err"></div><div class="muted small">' + esc(nextStepFor(a)) + '</div>';
+              '<option value="__new"' + (chosen === '__new' ? ' selected' : '') + '>Keep "' + esc(raw) + '" as a new status…</option></select>' +
+              '<div class="att-new' + (chosen === '__new' ? '' : ' hidden') + '">Stuck after more than <input type="number" class="att-days" min="0" max="365" value="' + esc(extra ? extra.thresholdDays : 7) + '"> days' +
+              '<input type="text" class="att-action" maxlength="80" placeholder="Next step, e.g. Chase the background check" value="' + esc(extra ? extra.action || '' : '') + '"></div>' +
+              '<div class="row-err"></div><div class="muted small">' + esc(info.next) + '</div>';
           } else if (issue) {
-            cell = (issue === 'pick' ? '<div class="att-picks">' + a.dateReadings.map(function (iso) {
+            var readings = info.readings || [];
+            cell = (issue === 'pick' ? '<div class="att-picks">' + readings.map(function (iso) {
                 return '<button type="button" class="att-pick" data-v="' + esc(iso) + '">' + esc(readingText(iso)) + '</button>';
-              }).join(a.dateReadings.length > 1 ? ' <span class="muted small">or</span> ' : '') + '</div>' : '') +
+              }).join(readings.length > 1 ? ' <span class="muted small">or</span> ' : '') + '</div>' : '') +
               '<input type="date" class="fix-in" data-key="' + esc(a.key) + '" max="' + esc(state.reportDate) + '" value="' + esc(o.date || '') + '"' + (o.dateOk ? ' disabled' : '') + '>' +
               (issue === 'old' ? ' <label class="att-ok small"><input type="checkbox" class="fix-ok"' + (o.dateOk ? ' checked' : '') + '> Date is correct</label>' : '') +
-              '<div class="row-err"></div><div class="muted small">' + esc(nextStepFor(a)) + '</div>';
+              '<div class="row-err"></div><div class="muted small">' + esc(info.next) + '</div>';
           } else {
-            cell = '<span class="att-next">' + esc(nextStepFor(a)) + '</span>';
+            cell = '<span class="att-next">' + esc(info.next) + '</span>';
           }
-          return '<tr data-key="' + esc(a.key) + '"' + (fix ? ' data-possible' : '') + '><td><b>' + esc(a.name || '(no name)') + '</b><div class="muted small">' + esc(a.email || '(no email)') + ' · line ' + esc(a.lines.join(', ')) + '</div></td>' +
+          return '<tr data-key="' + esc(a.key) + '"' + (fix ? ' data-possible' : '') + (ai.fixed ? ' class="att-fixed"' : '') + (fix === 'row' && state.rowEdits[info.line] ? ' data-editing="1"' : '') + '>' +
+            '<td><b>' + esc(a.name || '(no name)') + '</b>' + (ai.fixed ? ' <span class="tag good">fixed ✓</span>' : '') + '<div class="muted small">' + esc(a.email || '(no email)') + ' · line ' + esc(a.lines.join(', ')) + '</div></td>' +
             '<td>' + esc(a.job || '—') + '</td><td>' + esc(a.statusLabel || a.statusRaw || '—') + '</td>' +
-            '<td class="att-why">' + a.reviewReasons.map(esc).join('<br>') + '</td><td>' + cell + '</td></tr>';
+            '<td class="att-why">' + (ai.fixed ? '<span class="muted small">Was: </span>' : '') + info.reasons.map(esc).join('<br>') + '</td><td>' + cell + '</td></tr>';
         }).join('') + '</table></div>' +
         '<p class="fix-hint">Dates cannot be after the report date (' + esc(Core.formatDate(Core.toReportDate(state.reportDate))) + '). What you type is used for this report only; the export file is not changed.</p>';
     } else {
@@ -2069,16 +2107,23 @@
             Array.prototype.forEach.call(form.querySelectorAll('.att-f'), function (i) { vals[i.getAttribute('data-f')] = i.value.trim(); });
             state.rowEdits[line] = vals;
             savedCount++;
+          } else if (state.rowEdits[line]) {
+            delete state.rowEdits[line];   // "Cancel edit" on a saved correction: back to the file's values
           }
           return;
         }
         var sel = tr.querySelector('.att-status');
         if (sel) {
           var raw = sel.getAttribute('data-raw'), rawKey = Core.keyOf(raw);
+          var hadExtra = settings.extraStatuses.some(function (x) { return Core.keyOf(x.label) === rawKey; });
+          var hadAlias = !!settings.statusAliases[rawKey];
+          // Whatever was saved before for this spelling is replaced (or, with "leave for now", removed).
+          settings.extraStatuses = settings.extraStatuses.filter(function (x) { return Core.keyOf(x.label) !== rawKey; });
+          delete settings.statusAliases[rawKey];
+          if ((hadExtra || hadAlias) && !sel.value) { settingsChanged = true; delete wiz.attText[key]; }
           if (sel.value === '__new') {
             var days = parseInt(tr.querySelector('.att-days').value, 10);
             var action = tr.querySelector('.att-action').value.trim();
-            settings.extraStatuses = settings.extraStatuses.filter(function (x) { return Core.keyOf(x.label) !== rawKey; });
             settings.extraStatuses.push({ label: raw, thresholdDays: days, action: action });
             wiz.attText[key] = 'New status "' + raw + '": stuck after ' + plural(days, 'day') + (action ? ', next step "' + action + '"' : '') + ' (remembered)';
           } else if (sel.value) {

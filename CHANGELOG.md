@@ -36,6 +36,7 @@ Each entry says what I asked for, what changed, and how it was checked. Where a 
 | 27. Needs your attention step, date rule, renames, finished managers, Gmail guide | 13 Dec, late morning | 72 |
 | 28. Fix unknown statuses and damaged rows in the tool | 13 Dec, midday | 76 |
 | 29. Paste keys for Windows and Mac | 13 Dec, midday | 76 |
+| 30. Going back to "Needs your attention" keeps your answers | 13 Dec, afternoon | 76 |
 
 ---
 
@@ -697,3 +698,25 @@ What changed:
 - The same wording replaces "Ctrl+V" and "Ctrl+C" everywhere else: the reminder on the send screen, the "Send with…" menu, the copy messages and the README.
 
 **Checked:** in Chrome, the guide shows both key pairs, fitting inside the picture (`evidence/gmail-guide.png` updated). No errors; 76 tests pass.
+
+## 30. Going back to "Needs your attention" keeps your answers
+
+**Asked for:** after answering step 8 and moving on, going back showed every row as "Check this candidate in Discovered", with no "What is wrong" and no way to change the answers.
+
+**Why it happened:** step 8 built each row from the candidate's current state. Once a candidate was fixed it was no longer in "Needs your attention", so the screen no longer knew what had been wrong or what was answered. The other steps didn't have this problem, because they build their rows from the saved answers.
+
+What changed:
+- Step 8 remembers each row's original problem: the reason, the possible dates, the status as typed, and the damaged row's best guess.
+- Going back shows the same screen. Fixed rows are tinted green and marked **fixed ✓**, "What is wrong" says "Was: …", and the controls hold your answers: the date, the chosen status or new-status details, or the corrected row values, open.
+- You can change any answer. Clearing one undoes it:
+  - a blank date removes the typed date;
+  - "leave for now" removes the remembered spelling or new status from Settings;
+  - "Cancel edit" on a corrected row goes back to the file's values.
+- A corrected row whose name or email changed is still found, by its line number.
+- If a fix brings up something new, the step chips show it. For example, a status changed to Assessment Completed with no score now appears under "5. Missing scores".
+
+**Checked in Chrome** (with `tests/fixtures/attention.csv`):
+- Answer 5 rows and save, then go back: the 5 rows are marked fixed with their answers.
+- Change Ben's date to the other reading, set Zoe's status to "leave for now", cancel Gus's edit, and save. Ben's date changes; Zoe and Gus are back in "Needs your attention"; the spelling is removed from Settings and the "On Hold" new status is kept.
+- Going back again shows the new state. No errors; 76 tests pass.
+- Evidence: `needs-attention-back.png`
