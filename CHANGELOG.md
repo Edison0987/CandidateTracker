@@ -43,6 +43,7 @@ Each entry says what I asked for, what changed, and how it was checked. Where a 
 | 34. Review of the product owner's messy file: details, dates, capitals | 13 Dec, evening | 81 |
 | 35. QA fixes: typed details keep earlier answers; Back; fill-all dates | 13 Dec, evening | 82 |
 | 36. QA round 4: answers when rows join, and the remaining round 4 checks | 13 Dec, evening | 84 |
+| 37. New first step: Missing emails & names | 13 Dec, evening | 84 |
 
 ---
 
@@ -883,3 +884,31 @@ What changed:
   - **R-01** looks for the name under "No managers assigned". That section also lists candidates whose manager you picked, so you can change it. The strict version, W-02, passes, and a Chrome check confirms Bea Lake is in Dana Wu's email with 20 Nov.
 - Earlier QA scripts: probes 81/82, round 2 probes 82/82, acceptance 38/45 (unchanged). `attack.js` went from 34 to 35/42: R-04, the shifted short row, now passes.
 - **Tests:** 84 pass. New tests cover the join cases above and the round 4 checks.
+
+## 37. New first step: Missing emails & names
+
+**Asked for:** the product owner asked why Bea Lake kept causing problems. The answer: the export has no email for her, and the email is how the tool recognises a person. Her two rows stay separate candidates until an email is typed, so answers given before that belong to two candidates and have to be sorted out when they join. The product owner chose the developer's recommendation: a new first step for missing emails and names, so rows join before any other answer is given.
+
+What changed (decision 52):
+- **Step 1, "Missing emails & names":** candidates with no email address, an email that is not one, or no name. Each row has a box to type the email or name, **Keep as is** and, for a missing name, **Remove this row**.
+  - Going back shows the same rows marked fixed ✓, with the answers.
+  - Two rows that became one candidate show as one row, and one answer covers both.
+  - A removed row stays listed so it can be put back.
+- If rows joined by a typed email disagree (Bea Lake: Interview Requested with no date, and Offer Sent on 26 Nov), they appear in step 2, Clashing details, like any other candidate.
+- **"Needs your attention"** (now step 9) keeps only the score check (below 0 or above 100) among these. "Keep as is" now covers only what its screen asks about, so keeping a score doesn't undo an email typed in step 1 (`keepId` / `keepScore` in [src/core.js](src/core.js)).
+- **Step numbers** in the tool's messages ("Pick the correct row in Fix missing details, step 2 (Clashing details)", "Add it in step 8") now follow the step order automatically. The page text no longer names a step number.
+- **Summary:** email and name answers are listed under step 1; score answers under step 9.
+- Decision 51's handling of answers when rows join stays as a safety net, for emails typed after answering other steps.
+
+**Checked:**
+- In Chrome, with the product owner's file:
+  - the window opens at step 1, listing the nameless row, Cole Lake and both Bea Lake rows;
+  - the steps are numbered 1 to 10;
+  - after answering, the summary lists the answers under the right steps, and Back shows them all.
+- In Chrome, with QA's G and R cases in both orders:
+  - **emails first:** Bea Lake's rows go to Clashing details, and picking Offer Sent gives 26 Nov, on track;
+  - **emails typed after the other steps:** the same result, and Sam Roe keeps his date and manager.
+  - No errors.
+- **Tests:** 84 pass.
+- **QA scripts:** `r4-core` 43/0/9 and `merge-keys` 8/8 + MK-06b are unchanged. QA's Chrome suite (`r4-ui.js`) types emails in "Needs your attention", where they used to be, so its scenarios F, G, Q, R, W and X stop at that point and need updating for step 1. The page itself had no errors (Z-01 passes).
+- Evidence: `fix-step1-details.png`

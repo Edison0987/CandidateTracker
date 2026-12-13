@@ -781,7 +781,9 @@
         // The candidate keeps the identity the file gave it, so answers saved for it in other
         // steps (date, score, retake, manager) still apply after an email or name is typed (QA).
         rec.keyEmail = rec.email; rec.keyName = rec.name;
-        if (ce.keep) rec.keepAsIs = true;
+        if (ce.keep) rec.keepAsIs = true;          // every check below
+        if (ce.keepId) rec.keepId = true;           // email and name only (step 1)
+        if (ce.keepScore) rec.keepScore = true;     // the score only ("Needs your attention")
         [['name', 'name', 'Name'], ['email', 'email', 'Email'], ['score', 'scoreRaw', 'Score']].forEach(function (f) {
           var v = clean(ce[f[0]] == null ? '' : String(ce[f[0]]));
           if (!v) return;
@@ -1281,6 +1283,8 @@
     app.name = bestSpelling(group, 'name', app.name);
     app.job = bestSpelling(group, 'job', app.job);
     app.keepAsIs = !!current.keepAsIs;
+    app.keepId = !!current.keepId;
+    app.keepScore = !!current.keepScore;
     app.typed = (current.typed || []).concat(current.typedFields || []);
     app.memberKeys = memberKeys;          // every row's own identity, for the answers given for it
     app.answerKey = current.origKey || app.key;   // the identity of the row that is used
@@ -1339,7 +1343,7 @@
     app.daysInStatus = null;
     app.warnings = [];
 
-    if (!app.name && app.keepAsIs) app.warnings.push('No candidate name');
+    if (!app.name && (app.keepAsIs || app.keepId)) app.warnings.push('No candidate name');
     if (app.sharedWith) app.warnings.push(app.sharedWith);
 
     // A row that couldn't be read reliably is never judged on what it seems to say.
@@ -1374,9 +1378,11 @@
 
     // Details a manager needs, checked unless the office ticked "Keep as is" (product owner, 13 Dec).
     app.detailIssues = [];
-    if (!app.malformed && !app.keepAsIs) {
-      if (!app.name) { app.detailIssues.push('name'); app.reviewReasons.push('No candidate name'); }
-      if (!app.email) {
+    var checkId = !app.malformed && !app.keepAsIs && !app.keepId;
+    var checkScore = !app.malformed && !app.keepAsIs && !app.keepScore;
+    if (checkId || checkScore) {
+      if (checkId && !app.name) { app.detailIssues.push('name'); app.reviewReasons.push('No candidate name'); }
+      if (!checkId) { /* email and name kept as they are */ } else if (!app.email) {
         app.detailIssues.push('email');
         app.reviewReasons.push('No email address, so the tool cannot tell whether other rows are the same person');
       } else if (!EMAIL_OK.test(app.email)) {
@@ -1385,7 +1391,7 @@
       }
       var sc = clean(app.scoreRaw || '');
       var scn = sc.replace(/%$/, '').replace(/,(?=\d{3}\b)/g, '').trim();   // "101%", "1,000"
-      if (/^-?\d+(\.\d+)?$/.test(scn) && (+scn < 0 || +scn > 100)) {
+      if (checkScore && /^-?\d+(\.\d+)?$/.test(scn) && (+scn < 0 || +scn > 100)) {
         app.detailIssues.push('score');
         app.reviewReasons.push('Score ' + sc + ' is not between 0 and 100');
       }

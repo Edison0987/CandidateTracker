@@ -1217,6 +1217,11 @@
   // make a candidate newly stuck, which can create a new "no manager" case; asking
   // for managers last means nobody is asked about twice.
   var FIX_CATS = [
+    // First, so rows that a typed email joins into one candidate are joined before any other
+    // answer is given for them (product owner, 13 Dec, decision 52).
+    { id: 'details', title: 'Missing emails and names', chip: 'Missing emails & names', field: 'detail', many: 'details',
+      need: function (a) { return idIssues(a).length > 0; },
+      show: function (a) { return idIssues(a).length > 0; } },
     { id: 'conflict', title: 'Clashing details', chip: 'Clashing details', field: 'clashing details choice',
       need: function (a) { return !!a.conflict; },
       show: function (a) { return !!a.conflict || !!a.resolvedConflict; } },
@@ -1246,8 +1251,13 @@
     // Dates can be fixed here; the rest get a next step for the office manager.
     { id: 'attention', title: 'Needs your attention', chip: 'Needs your attention', field: 'date', many: 'dates',
       need: function (a) { return !!attentionFix(a) && catById('attention').show(a); },
-      show: function (a) { return a.outcome === 'review' && !catById('conflict').need(a) && !catById('status').need(a) && !catById('date').need(a); } }
+      show: function (a) { return a.outcome === 'review' && !catById('details').need(a) && !catById('conflict').need(a) && !catById('status').need(a) && !catById('date').need(a); } }
   ];
+  /** Missing or broken email, missing name: step 1. (A score outside 0-100 stays in "Needs your attention".) */
+  function idIssues(a) { return (a.detailIssues || []).filter(function (d) { return d !== 'score'; }); }
+  /** "step 4 (Missing status dates)": numbers follow the order of the steps. */
+  function stepNo(id) { return 'step ' + (catIndex(id) + 1); }
+  function stepRef(id) { return stepNo(id) + ' (' + catById(id).chip + ')'; }
 
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -1268,7 +1278,7 @@
     if (a.malformed) return a.rowGuess ? 'row' : null;
     if (unknownStatus(a)) return 'status';
     if (dateIssue(a)) return 'date';
-    return a.detailIssues && a.detailIssues.length ? 'details' : null;
+    return a.detailIssues && a.detailIssues.indexOf('score') !== -1 ? 'details' : null;
   }
   function unknownStatus(a) {
     if (!a.statusKey) return false;
@@ -1308,9 +1318,10 @@
     if (issue === 'pick') return 'Check the date in Discovered and pick the right one.';
     if (issue === 'future') return 'Check the status date in Discovered and type the right one. (If many dates are in the future, check the report date.)';
     if (issue === 'old') return 'Check the date in Discovered: type the right one, or tick "Date is correct".';
-    if (a.conflict) return 'Pick the correct row in Fix missing details, step 1 (Clashing details).';
-    if (!a.statusKey) return 'Add the status in Fix missing details, step 3 (Missing status).';
-    if (!a.date && a.dateProblem) return 'Add the status date in Fix missing details, step 4 (Missing status dates).';
+    if (idIssues(a).length) return 'Type the ' + idIssues(a).join(' and ') + ' in Fix missing details, ' + stepRef('details') + ', or tick "Keep as is".';
+    if (a.conflict) return 'Pick the correct row in Fix missing details, ' + stepRef('conflict') + '.';
+    if (!a.statusKey) return 'Add the status in Fix missing details, ' + stepRef('status') + '.';
+    if (!a.date && a.dateProblem) return 'Add the status date in Fix missing details, ' + stepRef('date') + '.';
     if (unknownStatus(a)) return 'Pick the status it should be, or add it as a new status with its own day limit. Either is remembered for next time (⚙ Settings).';
     if (a.detailIssues && a.detailIssues.length) return detailNext(a.detailIssues, a.email);
     return 'Check this candidate in Discovered.';
@@ -1322,6 +1333,53 @@
       (issues.indexOf('name') !== -1 ? ', remove the row if it is a test record,' : '') + ' or tick "Keep as is" to put them in the email unchanged.';
   }
   var DETAIL_FIELDS = { email: 'Email', name: 'Name', score: 'Score' };
+  /** Boxes to type a missing or wrong email / name / score, "Keep as is", and (no name) "Remove this row". */
+  function detailsCellHtml(a, info) {
+    // Two rows given the same email are one candidate now: one answer covers both rows (QA).
+    var detLines = [info.line].concat((a.lines || []).filter(function (l) { return l !== info.line && state.cellEdits[l]; }));
+    var ce = state.cellEdits[info.line] || {};
+    var kept = ce.keep || (info.details.indexOf('score') !== -1 ? ce.keepScore : ce.keepId);
+    var removed = !!state.removedLines[info.line];
+    return (a.removedRow ? '<div class="small"><span class="tag bad">removed</span> Untick "Remove this row" and save to put it back.</div>' : '') +
+      '<div class="att-details" data-line="' + esc(info.line) + '" data-lines="' + esc(detLines.join(',')) + '">' + info.details.map(function (d) {
+        var ph = d === 'email' ? (info.emailRaw ? 'was "' + info.emailRaw + '"' : 'name@example.com') : d === 'score' ? 'was ' + info.scoreRaw : 'Full name';
+        return '<label class="att-dl"><span>' + DETAIL_FIELDS[d] + '</span><input type="' + (d === 'score' ? 'number' : d === 'email' ? 'email' : 'text') + '" class="att-d" data-f="' + d + '"' +
+          (d === 'score' ? ' min="0" max="100" step="1"' : '') + ' placeholder="' + esc(ph) + '" value="' + esc(ce[d] || '') + '"' + (kept ? ' disabled' : '') + '></label>';
+      }).join('') +
+      '<label class="att-ok small"><input type="checkbox" class="att-keep"' + (kept ? ' checked' : '') + '> Keep as is</label>' +
+      (info.details.indexOf('name') !== -1 ? ' <label class="att-ok small"><input type="checkbox" class="att-remove"' + (removed ? ' checked' : '') + '> Remove this row</label>' : '') +
+      '</div><div class="row-err"></div><div class="muted small">' + esc(info.next) + '</div>';
+  }
+  function cellEditText(ce) {
+    return Object.keys(ce).map(function (f) {
+      return f === 'keep' ? 'Kept as is' : f === 'keepId' ? 'Email and name kept as is' : f === 'keepScore' ? 'Score kept as is' : DETAIL_FIELDS[f] + ' → ' + ce[f];
+    }).join('; ');
+  }
+  /** Saves one row of boxes from detailsCellHtml; returns how many answers were given. */
+  function saveDetailsRow(det, catId, key) {
+    var dl = det.getAttribute('data-line');
+    var keep = det.querySelector('.att-keep').checked;
+    var rm = det.querySelector('.att-remove');
+    var mine = {}, n = 0;
+    Array.prototype.forEach.call(det.querySelectorAll('.att-d'), function (i) { mine[i.getAttribute('data-f')] = i.value.trim(); });
+    // "Keep as is" covers only what this screen asks about: email and name, or the score.
+    var keepFlag = 'score' in mine ? 'keepScore' : 'keepId';
+    (det.getAttribute('data-lines') || dl).split(',').forEach(function (l) {
+      // Values typed on another screen for this row (an email in step 1, a score later) are kept.
+      var next = {};
+      var prev = state.cellEdits[l] || {};
+      Object.keys(prev).forEach(function (f) { if (f !== 'keep' && f !== keepFlag && !(f in mine)) next[f] = prev[f]; });
+      if (prev.keep) next[keepFlag === 'keepId' ? 'keepScore' : 'keepId'] = true;   // an older "keep everything"
+      if (keep) next[keepFlag] = true;
+      else Object.keys(mine).forEach(function (f) { if (mine[f]) next[f] = mine[f]; });
+      if (Object.keys(next).length) state.cellEdits[l] = next; else delete state.cellEdits[l];
+    });
+    if (keep || Object.keys(mine).some(function (f) { return mine[f]; })) n++;
+    if (rm && rm.checked) { state.removedLines[dl] = true; n++; } else if (rm) delete state.removedLines[dl];
+    // Listed on the summary from state.cellEdits, by line.
+    wiz.handled[catId + '|' + key] = n ? 'details' : 'skipped';
+    return n;
+  }
   function readingText(iso) { return Core.formatDate(Core.parseDate(iso).date); }
 
   /** Every hiring manager named in the file or assigned by the user, with their candidates. */
@@ -1357,7 +1415,7 @@
     // sending: on the last screen (send the emails); sendIdx: which manager (= count when done).
     // attIssue / attIssueByLine: what was wrong with each row of "Needs your attention" when it was
     // first shown, so the screen still offers the fix (with the saved answer) after it is fixed.
-    wiz = { cat: null, history: [], keys: {}, handled: {}, summary: false, sending: false, sendIdx: 0, previews: {}, attIssue: {}, attIssueByLine: {} };
+    wiz = { cat: null, history: [], keys: {}, handled: {}, summary: false, sending: false, sendIdx: 0, previews: {}, attIssue: {}, attIssueByLine: {}, detIssue: {}, detIssueByLine: {} };
   }
   resetWizard();
 
@@ -1395,7 +1453,7 @@
     return keys.map(function (k) {
       // A corrected damaged row can have a new key (its name or email changed): find it by its line.
       var app = findApp(k);
-      var info = catId === 'attention' ? wiz.attIssue[k] : null;
+      var info = catId === 'attention' ? wiz.attIssue[k] : catId === 'details' ? wiz.detIssue[k] : null;
       if (!app && info && info.line != null) app = findAppByLine(info.line);
       // A row removed in this step stays listed (marked removed), so the removal can be undone here (QA).
       if (!app && info && info.who && state.removedLines[info.line]) {
@@ -1411,13 +1469,29 @@
     return null;
   }
 
+  /** What step 1 shows for a row: its missing or broken email / name, or (once fixed) what it was. */
+  function detInfo(a) {
+    if (a.removedRow) return { info: wiz.detIssue[a.key], fixed: true };
+    var live = idIssues(a);
+    if (live.length) {
+      var info = { details: live, line: a.line, emailRaw: a.email, next: detailNext(live, a.email),
+        reasons: a.reviewReasons.filter(function (r) { return /^No candidate name|^No email address|^Email address /.test(r); }),
+        who: { name: a.name, email: a.email, job: a.job, status: a.statusLabel || a.statusRaw, lines: a.lines.slice() } };
+      wiz.detIssue[a.key] = info;
+      if (a.line != null) wiz.detIssueByLine[a.line] = info;
+      return { info: info, fixed: false };
+    }
+    var stored = wiz.detIssue[a.key] || (a.line != null ? wiz.detIssueByLine[a.line] : null);
+    if (stored) { wiz.detIssue[a.key] = stored; return { info: stored, fixed: true }; }
+    return { info: { details: [], reasons: [], next: '' }, fixed: true };
+  }
   /** What step 8 shows for a row: the live problem, or (once fixed) the problem it had. */
   function attInfo(a) {
     var live = attentionFix(a);
     if (live || a.outcome === 'review') {
       var info = { fix: live, issue: live === 'date' ? dateIssue(a) : null, readings: a.dateReadings ? a.dateReadings.slice() : null,
         reasons: a.reviewReasons.slice(), rowGuess: a.rowGuess, statusRaw: a.statusRaw, line: a.line, next: nextStepFor(a),
-        details: live === 'details' ? a.detailIssues.slice() : null, emailRaw: a.email, scoreRaw: a.scoreRaw,
+        details: live === 'details' ? ['score'] : null, emailRaw: a.email, scoreRaw: a.scoreRaw,
         who: { name: a.name, email: a.email, job: a.job, status: a.statusLabel || a.statusRaw, lines: a.lines.slice() } };
       if (live) { wiz.attIssue[a.key] = info; if (a.line != null) wiz.attIssueByLine[a.line] = info; }
       return { info: info, fixed: false };
@@ -1545,6 +1619,22 @@
       html = emailsStepHtml(rows);
     } else if (catId === 'manager') {
       html += managerTableHtml(rows);
+    } else if (catId === 'details') {
+      var dinf = {};
+      rows.forEach(function (a) { dinf[a.key] = detInfo(a); });
+      html = '<p class="fix-cat">' + plural(rows.length, 'candidate') + ' with no email address, an email that is not one, or no name. ' +
+        'They are <b>not</b> in the managers\' emails until you fix them: look each one up in Discovered and type what is missing, or tick <b>Keep as is</b>. ' +
+        'Rows of the same person and job given the same email become one candidate.</p>' +
+        '<div class="fix-table-wrap"><table class="fix-table att-table"><tr><th>Candidate</th><th>Job</th><th>Status</th><th>What is wrong</th><th>Fix</th></tr>' +
+        rows.map(function (a) {
+          var di = dinf[a.key], info = di.info;
+          return '<tr data-key="' + esc(a.key) + '"' + (di.fixed ? ' class="att-fixed"' : '') + '>' +
+            '<td><b>' + esc(a.name || '(no name)') + '</b>' + (di.fixed && !a.removedRow ? ' <span class="tag good">fixed ✓</span>' : '') + '<div class="muted small">' + esc(a.email || '(no email)') + ' · line ' + esc(a.lines.join(', ')) + '</div></td>' +
+            '<td>' + esc(a.job || '—') + '</td><td>' + esc(a.statusLabel || a.statusRaw || '—') + '</td>' +
+            '<td class="att-why">' + (di.fixed ? '<span class="muted small">Was: </span>' : '') + info.reasons.map(esc).join('<br>') + '</td>' +
+            '<td>' + detailsCellHtml(a, info) + '</td></tr>';
+        }).join('') + '</table></div>' +
+        '<p class="fix-hint">What you type is used for this report only; the export file is not changed. Candidates who are finished (rejected, hired...) are not listed.</p>';
     } else if (catId === 'attention') {
       var infos = {};
       rows.forEach(function (a) { infos[a.key] = attInfo(a); });
@@ -1582,19 +1672,7 @@
               '<input type="text" class="att-action" maxlength="80" placeholder="Next step, e.g. Chase the background check" value="' + esc(extra ? extra.action || '' : '') + '"></div>' +
               '<div class="row-err"></div><div class="muted small">' + esc(info.next) + '</div>';
           } else if (fix === 'details') {
-            // Two rows given the same email are one candidate now: one answer covers both rows (QA).
-            var detLines = [info.line].concat((a.lines || []).filter(function (l) { return l !== info.line && state.cellEdits[l]; }));
-            var ce = state.cellEdits[info.line] || {};
-            var removed = !!state.removedLines[info.line];
-            cell = (a.removedRow ? '<div class="small"><span class="tag bad">removed</span> Untick "Remove this row" and save to put it back.</div>' : '') +
-              '<div class="att-details" data-line="' + esc(info.line) + '" data-lines="' + esc(detLines.join(',')) + '">' + info.details.map(function (d) {
-                var ph = d === 'email' ? (info.emailRaw ? 'was "' + info.emailRaw + '"' : 'name@example.com') : d === 'score' ? 'was ' + info.scoreRaw : 'Full name';
-                return '<label class="att-dl"><span>' + DETAIL_FIELDS[d] + '</span><input type="' + (d === 'score' ? 'number' : d === 'email' ? 'email' : 'text') + '" class="att-d" data-f="' + d + '"' +
-                  (d === 'score' ? ' min="0" max="100" step="1"' : '') + ' placeholder="' + esc(ph) + '" value="' + esc(ce[d] || '') + '"' + (ce.keep ? ' disabled' : '') + '></label>';
-              }).join('') +
-              '<label class="att-ok small"><input type="checkbox" class="att-keep"' + (ce.keep ? ' checked' : '') + '> Keep as is</label>' +
-              (info.details.indexOf('name') !== -1 ? ' <label class="att-ok small"><input type="checkbox" class="att-remove"' + (removed ? ' checked' : '') + '> Remove this row</label>' : '') +
-              '</div><div class="row-err"></div><div class="muted small">' + esc(info.next) + '</div>';
+            cell = detailsCellHtml(a, info);
           } else if (issue) {
             var readings = info.readings || [];
             cell = (issue === 'pick' ? '<div class="att-picks">' + readings.map(function (iso) {
@@ -1674,7 +1752,7 @@
         });
       });
     }
-    if (catId === 'attention') {
+    if (catId === 'attention' || catId === 'details') {
       Array.prototype.forEach.call($('fixBody').querySelectorAll('.att-details'), function (det) {
         var keep = det.querySelector('.att-keep'), rm = det.querySelector('.att-remove');
         function sync() {
@@ -2043,7 +2121,7 @@
       inp.classList.toggle('invalid', !!msg);
       if (msg) errors++;
     });
-    if (catId === 'attention') {
+    if (catId === 'attention' || catId === 'details') {
       Array.prototype.forEach.call(body.querySelectorAll('tr[data-key]'), function (tr) {
         var msg = '';
         var sel = tr.querySelector('.att-status');
@@ -2151,6 +2229,11 @@
         upsertManager(i.getAttribute('data-mgr'), i.value);
       });
       saveSettings();
+    } else if (catId === 'details') {
+      Array.prototype.forEach.call(body.querySelectorAll('tr[data-key]'), function (tr) {
+        var det = tr.querySelector('.att-details');
+        if (det) savedCount += saveDetailsRow(det, 'details', tr.getAttribute('data-key'));
+      });
     } else if (catId === 'attention') {
       var settingsChanged = false;
       wiz.attText = wiz.attText || {};
@@ -2170,25 +2253,7 @@
           return;
         }
         var det = tr.querySelector('.att-details');
-        if (det) {
-          var dl = det.getAttribute('data-line');
-          var keep = det.querySelector('.att-keep').checked;
-          var rm = det.querySelector('.att-remove');
-          var ce = {}, typed = [];
-          Array.prototype.forEach.call(det.querySelectorAll('.att-d'), function (i) {
-            var v = i.value.trim();
-            if (v && !keep) { ce[i.getAttribute('data-f')] = v; typed.push(DETAIL_FIELDS[i.getAttribute('data-f')] + ' → ' + v); }
-          });
-          if (keep) ce = { keep: true };
-          (det.getAttribute('data-lines') || dl).split(',').forEach(function (l) {
-            if (Object.keys(ce).length) state.cellEdits[l] = ce; else delete state.cellEdits[l];
-          });
-          if (Object.keys(ce).length) savedCount++;
-          if (rm && rm.checked) { state.removedLines[dl] = true; savedCount++; } else if (rm) delete state.removedLines[dl];
-          // Listed on the summary from state.cellEdits (the candidate may get a new key once an email is typed).
-          wiz.handled['attention|' + key] = Object.keys(ce).length || (rm && rm.checked) ? 'details' : 'skipped';
-          return;
-        }
+        if (det) { savedCount += saveDetailsRow(det, 'attention', key); return; }
         var sel = tr.querySelector('.att-status');
         if (sel) {
           var raw = sel.getAttribute('data-raw'), rawKey = Core.keyOf(raw);
@@ -2286,7 +2351,7 @@
     if (catId === 'attention') return o.dateOk ? 'Old date confirmed as correct (' + Core.formatDate(app.date) + ')' : 'Status date → ' + (app.date ? Core.formatDate(app.date) : o.date);
     return catById(catId).field;
   }
-  var MISSING_TEXT = { conflict: 'Clashing details not resolved', status: 'Status still missing', date: 'Status date still missing',
+  var MISSING_TEXT = { details: 'Email or name still missing', conflict: 'Clashing details not resolved', status: 'Status still missing', date: 'Status date still missing',
     score: 'Score still missing', manager: 'Still no hiring manager', attention: 'Still to check' };
 
   // Per hiring manager: rows in the file -> what happened to them -> what is in the email.
@@ -2299,7 +2364,7 @@
       '<div class="fix-table-wrap mgr-wrap"><table class="fix-table mgr-table"><thead><tr>' +
       '<th>Hiring manager</th>' +
       '<th class="num" title="Candidate rows with this manager in the export file">In the file</th>' +
-      '<th class="num" title="Rows you removed for this report (step 2)">Removed by you</th>' +
+      '<th class="num" title="Rows you removed for this report">Removed by you</th>' +
       '<th class="num" title="Extra rows for the same person and job, combined into one">Combined</th>' +
       '<th class="num" title="Candidates who ended up under a different manager (−), or came from another manager or from no manager (+)">Moved</th>' +
       '<th class="num" title="Hired, rejected, withdrawn...: no email line">Finished</th>' +
@@ -2378,13 +2443,16 @@
       return { line: line, app: app || { name: state.rowEdits[line].name, job: state.rowEdits[line].job } };
     });
     nSaved += edits.length;
-    var typedIn = Object.keys(state.cellEdits).map(function (line) {
-      var ce = state.cellEdits[line];
-      var app = findAppByLine(line);
-      var txt = ce.keep ? 'Kept as is (line ' + line + ')' : Object.keys(ce).map(function (f) { return DETAIL_FIELDS[f] + ' → ' + ce[f]; }).join('; ') + ' (line ' + line + ')';
-      return { line: line, app: app || { name: ce.name || '', job: '' }, text: txt };
+    // Step 1 answers (email, name) and "Needs your attention" answers (score), listed under their own step.
+    var typedIn = [], typedScore = [];
+    Object.keys(state.cellEdits).forEach(function (line) {
+      var ce = state.cellEdits[line], app = findAppByLine(line) || { name: ce.name || '', job: '' };
+      var id = {}, sc = {};
+      Object.keys(ce).forEach(function (f) { (f === 'score' || f === 'keepScore' ? sc : id)[f] = ce[f]; });
+      if (Object.keys(id).length) typedIn.push({ line: line, app: app, text: cellEditText(id) + ' (line ' + line + ')' });
+      if (Object.keys(sc).length) typedScore.push({ line: line, app: app, text: cellEditText(sc) + ' (line ' + line + ')' });
     });
-    nSaved += typedIn.length;
+    nSaved += typedIn.length + typedScore.length;
     var noAddr = managersInFile().filter(function (m) { return !m.email && m.open; }).map(function (m) { return m.name; });
 
     // Hiring manager as written on that line of the file (what the office counts in the
@@ -2433,7 +2501,7 @@
       (skipped.length ? '<span class="ms-stat warn">' + skipped.length + ' still missing</span>' : '') +
       '<span class="ms-stat' + (noAddr.length ? ' warn' : ' good') + '">' + (noAddr.length ? plural(noAddr.length, 'manager') + ' without an email address' : 'All manager emails saved') + '</span></p>';
 
-    if (!nSaved && !removed.length && !skipped.length && !combined.length && !typedIn.length) {
+    if (!nSaved && !removed.length && !skipped.length && !combined.length && !typedIn.length && !typedScore.length) {
       var left = fixRemaining(state.result, false);
       html += left.total ? '<p>You haven\'t changed anything yet. ' + plural(left.total, 'detail is', 'details are') + ' still missing (see the steps above); those candidates stay in "Needs your attention" or "No managers assigned".</p>'
         : '<p>Nothing needed changing. The lists are ready.</p>';
@@ -2457,9 +2525,13 @@
               (c.app.statusRaw ? ' <span class="muted">(' + esc(c.app.statusRaw) + ')</span>' : ''), '', mgrOfRec(c.rec));
           });
         }
-        if (cat.id === 'attention' && typedIn.length) {
-          html += group((i + 1) + '. ' + cat.chip + ': details typed in', typedIn.length);
+        if (cat.id === 'details' && typedIn.length) {
+          html += group((i + 1) + '. ' + cat.chip + ': typed in or kept', typedIn.length);
           typedIn.forEach(function (e) { html += row(e.app.name, e.app.job, esc(e.text), '', e.app.key ? mgrOfApp(e.app) : { text: '—', keys: [''] }); });
+        }
+        if (cat.id === 'attention' && typedScore.length) {
+          html += group((i + 1) + '. ' + cat.chip + ': scores typed in or kept', typedScore.length);
+          typedScore.forEach(function (e) { html += row(e.app.name, e.app.job, esc(e.text), '', e.app.key ? mgrOfApp(e.app) : { text: '—', keys: [''] }); });
         }
         if (cat.id === 'attention' && edits.length) {
           html += group((i + 1) + '. ' + cat.chip + ': rows corrected', edits.length);
@@ -2587,7 +2659,7 @@
           (m.review.length ? ' <span class="tag warn">' + m.review.length + ' to check</span>' : '') +
           (nOn ? ' <span class="tag good">' + nOn + ' on track</span>' : '') + '</div>' +
         '<div class="send-meta"><b>To:</b> ' + (rec.email ? esc(rec.email) :
-          '<span class="send-noaddr">No email address saved</span> <button type="button" class="link" id="sendAddEmail">Add it in step 7</button>') + '</div>' +
+          '<span class="send-noaddr">No email address saved</span> <button type="button" class="link" id="sendAddEmail">Add it in ' + stepNo('emails') + '</button>') + '</div>' +
         '<div class="send-meta"><b>Subject:</b> ' + esc(emailFor(m).subject) + '</div>' +
         (m.stuck.length ? '' : '<div class="fix-hint">Nobody is stuck for ' + esc(m.name) + '. The email still goes out so they know their candidates are on track.</div>') +
       '</div>' +
@@ -2631,12 +2703,12 @@
     var line = '<b>' + plural(b.inFile, 'row') + '</b> in the file' + (parts.length ? ' ' + parts.join(' ') : '') +
       (m.finishedOnly ? ' = <b>0 stuck</b>, so no email' : ' = <b>' + b.stuck + ' stuck</b> in this email');
     function how(it) {
-      return it.how === 'assigned' ? 'you assigned it in step 6' : it.how === 'job-default' ? 'your rule for ' + (it.job || 'this job')
+      return it.how === 'assigned' ? 'you assigned it in ' + stepNo('manager') : it.how === 'job-default' ? 'your rule for ' + (it.job || 'this job')
         : it.how === 'damaged' ? 'damaged row, so its manager is not trusted' : it.app && it.app.edited ? 'you corrected the row' : 'from another row of this candidate';
     }
     var OUT = { stuck: 'in the stuck list', review: 'being checked (named at the end of the email)', onTrack: 'listed under "On track"', finished: 'finished, so no line in the email' };
     function why(it) {
-      if (it.what === 'removed') return '<span class="bad">Removed by you</span> (step 2)' + (it.status ? ', status ' + esc(it.status) : '');
+      if (it.what === 'removed') return '<span class="bad">Removed by you</span>' + (it.status ? ', status ' + esc(it.status) : '');
       if (it.what === 'combined') return 'Combined into row ' + esc(it.intoRow || it.intoLine) + ' (same person and job)' + (it.status ? '; this row said ' + esc(it.status) : '');
       if (it.what === 'movedOut') return it.to ? 'Moved to <b>' + esc(it.to) + '</b> (' + esc(how(it)) + ')'
         : 'No manager now (' + esc(how(it)) + '): see "Needs your attention"';
@@ -2673,7 +2745,7 @@
     $('fixTitle').textContent = 'All done';
     var body = '<div class="fix-summary">';
     if (!items.length) {
-      body += '<p>No candidate has a hiring manager yet, so there are no emails to send. Assign managers in step 6, or on the page under "No managers assigned".</p>';
+      body += '<p>No candidate has a hiring manager yet, so there are no emails to send. Assign managers in ' + stepRef('manager') + ', or on the page under "No managers assigned".</p>';
     } else {
       body += '<p class="fix-cat ms-intro"><span class="ms-stat ' + (nSent === n ? 'good' : 'warn') + '">' + nSent + ' of ' + plural(n, 'email') + ' sent</span>' +
         (items.length > n ? '<span class="ms-stat">' + plural(items.length - n, 'manager') + ' with no email needed</span>' : '') +
@@ -2777,7 +2849,7 @@
     });
     Object.keys(state.cellEdits).forEach(function (line) {
       var ce = state.cellEdits[line], a = findAppByLine(line) || {};
-      var txt = ce.keep ? 'kept as is' : Object.keys(ce).map(function (f) { return DETAIL_FIELDS[f].toLowerCase() + ' → ' + ce[f]; }).join(', ');
+      var txt = cellEditText(ce).toLowerCase();
       items.push('<li>' + esc((a.name || ce.name || '(no name)') + (a.job ? ' (' + a.job + ')' : '') + ': line ' + line + ' ' + txt) +
         ' <button type="button" class="link corrCell" data-line="' + esc(line) + '">undo</button></li>');
     });
