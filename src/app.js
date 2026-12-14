@@ -144,13 +144,19 @@
     clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('show'); }, Math.max(2600, String(msg).length * 55));
   }
 
+  // The hidden copy boxes go in the top open window (dialog): while a window like the fix
+  // window is open, the rest of the page is locked and nothing in it can be copied.
+  function copyHost() {
+    var open = Array.prototype.filter.call(document.querySelectorAll('dialog[open]'), function (d) { return d.id !== 'sendDialog'; });
+    return open.length ? open[open.length - 1] : document.body;
+  }
   function copyText(text) {
     function fallback() {
       var ta = document.createElement('textarea');
       ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-      document.body.appendChild(ta); ta.select();
+      var host = copyHost(); host.appendChild(ta); ta.select();
       var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
-      document.body.removeChild(ta);
+      host.removeChild(ta);
       toast(ok ? 'Copied' : 'Could not copy automatically; select the text and press ' + COPY_KEYS);
     }
     if (navigator.clipboard && window.isSecureContext) {
@@ -172,11 +178,11 @@
       box.contentEditable = 'true';
       box.innerHTML = html;
       box.style.position = 'fixed'; box.style.left = '-9999px'; box.style.top = '0';
-      document.body.appendChild(box);
+      var host = copyHost(); host.appendChild(box);
       var range = document.createRange(); range.selectNodeContents(box);
       var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
       var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
-      sel.removeAllRanges(); document.body.removeChild(box);
+      sel.removeAllRanges(); host.removeChild(box);
       if (ok) toast(msg);
       else copyText(plain);
       end();
@@ -849,18 +855,19 @@
       return;
     }
     if (conf.copy) {
-      download(a.pdfName, binBytes(a.pdf.data), 'application/pdf');
+      // Copy first: the browser's download pop-up can take the focus that copying needs.
       copyRich(X.imageEmailHtml(a.model, a.pngUrl, a.size, false), a.model.body,
-        'Email copied, and the PDF is in your Downloads folder. Paste the email with ' + PASTE_KEYS + ' into a new message in any email you are signed in to, on this computer or another, and attach the PDF.' + pdfLetterNote(a));
+        'Email copied, and the PDF is in your Downloads folder. Paste the email with ' + PASTE_KEYS + ' into a new message in any email you are signed in to, on this computer or another, and attach the PDF.' + pdfLetterNote(a),
+        function () { download(a.pdfName, binBytes(a.pdf.data), 'application/pdf'); });
       return;
     }
     if (conf.web) {
-      download(a.pdfName, binBytes(a.pdf.data), 'application/pdf');
       var url = conf.web(a.model.to || '', a.model.subject);
       var guide = webGuideOn();
       copyRich(X.imageEmailHtml(a.model, a.pngUrl, a.size, false), a.model.body,
         guide ? 'Email copied' : conf.label + ' is opening with the address and subject filled in. Click in the message and paste the email (' + PASTE_KEYS + '), then attach the PDF from your Downloads folder.' + pdfLetterNote(a),
         function () {
+          download(a.pdfName, binBytes(a.pdf.data), 'application/pdf');
           var w = openCompose(url);
           if (guide) showWebGuide(conf, a, m, url, !w);
           else if (!w) toast('Your browser blocked the new window. Allow pop-ups for this page, or open ' + conf.label + ' yourself and paste (' + PASTE_KEYS + ').');
