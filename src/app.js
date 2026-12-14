@@ -2736,7 +2736,9 @@
       h += '<div class="fix-table-wrap"><table class="fix-table sum-table"><thead><tr><th class="num">Row</th><th>Candidate</th><th>Job</th><th>Why it is not in the stuck list</th></tr></thead><tbody>' +
         // Grouped in the order of the count line above, so each number can be checked at a glance.
         RECON_GROUPS.map(function (g) {
-          var list = items.filter(function (it) { return (it.moved ? 'added' : it.what) === g[0]; });
+          // A candidate added to this manager who is not stuck counts twice in the line ("+ added"
+          // and e.g. "− on track"), so it is listed under both headings.
+          var list = items.filter(function (it) { return g[0] === 'added' ? it.moved : it.what === g[0]; });
           if (!list.length) return '';
           return '<tr class="sum-group' + (g[0] === 'removed' ? ' bad' : '') + '"><td colspan="4">' + esc(g[1]) + ' <span class="muted small">(' + list.length + ')</span>' +
               ' <span class="muted small recon-what">' + esc(g[2]) + '</span></td></tr>' +
