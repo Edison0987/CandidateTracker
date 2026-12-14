@@ -947,3 +947,11 @@ What was done:
 **Checked:** in Chrome with the product owner's file, Dana Wu's screen shows Combined (2), Finished (5) and Being checked (8), matching "42 rows − 2 combined − 5 finished − 8 being checked = 27 stuck". No errors; 84 tests pass. Evidence: `send-step-per-manager.png` (updated).
 
 **Follow-up (asked for, 14 Dec):** "− 1 on track" had no group on Chris Morgan's screen. The candidate (Eli Kim) had no manager in the file and came to Chris Morgan through the rule for Electrician, so he counts twice in the line: once in "+ 15 added" and once in "− 1 on track". He was only listed under Added. A candidate added to a manager who is not stuck is now listed under **both** headings, so every number in the line has a group with the same count. Checked in Chrome for all three managers on the product owner's file (for example Chris Morgan: Added (15), Being checked (1)).
+
+## 40. Send with: a choice that needs no email account
+
+**Asked for:** on a browser where they were not signed in, every choice in "Send with…" asked the product owner to sign in to an email provider. Add a choice that needs no sign-in.
+
+**What changed:** a fifth choice, last in the list: **No email account (save it)**. It opens no window. It saves the ready email file (the table as a picture, the PDF attached) and the PDF to the Downloads folder, and copies the email (greeting and table) so it can be pasted into any email the person is signed in to, on this computer or another. The manager is marked Sent ✓ "Saved to Downloads", with undo, and the Send screen says how to send it from there. With "Remember my choice" the button reads **Save email**. The dialog's intro adds "Not signed in to any of them? Pick the last one." Decision 53.
+
+**Checked:** in headless Chrome on the sample file: the dialog lists the five choices; the new one downloads `Follow-up email - Dana Wu - 2026-12-14.eml` and `Follow-up list - Dana Wu - 2026-12-14.pdf`, opens no window and no one-time tip, copies the email (with clipboard permission granted; without it, the same "Could not copy automatically" message as the existing Copy email button), and marks Dana Wu "Sent ✓ Saved to Downloads". No errors; 84 tests pass.
