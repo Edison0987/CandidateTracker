@@ -46,6 +46,9 @@ Each entry says what I asked for, what changed, and how it was checked. Where a 
 | 37. New first step: Missing emails & names | 13 Dec, evening | 84 |
 | 38. Online: public GitHub repository and GitHub Pages | 14 Dec, early morning | 84 |
 | 39. Send screen: rows grouped by reason | 14 Dec | 84 |
+| 40. Send with: a choice that needs no email account | 14 Dec | 84 |
+| 41. Fewer steps: 10 down to 3, and the tool makes some guesses | 14 Dec | 89 |
+| 42. Guided tour | 15 Dec | 89 |
 
 ---
 
@@ -959,3 +962,43 @@ What was done:
 **Follow-up (asked for, 14 Dec):** "where's the copy option?" The copy was hidden inside the save choice. They are now two choices at the end of the list: **No email account (save it)** saves the email file and the PDF only, and **Copy the email + PDF** copies the email and saves the PDF, with no window and nothing to sign in to. They are marked "Saved to Downloads" and "Copied", and the Send screen gives the matching steps. The intro says "Pick one of the last two". Checked in headless Chrome on the sample file: six choices; save downloads the .eml and the PDF; copy downloads the PDF and copies the email; no window or tip opens; no errors.
 
 **Fix (reported 14 Dec):** "i clicked it and manually opened gmail but when I paste it nothing happens". Two causes: (1) the PDF download started before the copy, and the browser's download pop-up can take the focus that copying needs, so the browser refused the copy; (2) the backup way of copying used a hidden box outside the fix window, which the browser locks while the window is open, so the copy "succeeded" but put nothing on the clipboard, and the page still said "Email copied". Now the email is copied first and the PDF downloaded after it (also for Gmail and Outlook on the web), and the backup box is placed inside the open window. This applies to every copy button. **Checked** in headless Chrome with a real click: before, box outside the window, the clipboard still held the old text; after, Send (Copy the email + PDF) in the fix window puts the email text and the table picture on the clipboard, even with the first way of copying refused. Gmail, Outlook and save flows rerun: no errors.
+
+## 41. Fewer steps: 10 down to 3, and the tool makes some guesses
+
+**Asked for:** "lessen the 10 steps in the window … let the tool do more assumptions". I chose which guesses the tool may make and how the screens are combined ([decision 54](decisions.md)).
+
+**What changed:**
+- **The fix window has 3 steps plus the summary:** 1 **Please check**, 2 **Hiring managers**, 3 **Send emails**. Steps with nobody on them are still skipped.
+- **Please check** has one row per candidate the tool can't judge by itself. Everything to fix for that person is in their row, one item under the other, each with what is wrong and its box: missing or broken email and name, missing status, missing or unreadable date, dates that could be read two ways or are in the future or over a year old, unknown statuses, scores outside 0–100, damaged rows, and clashing rows the office chose to hold back. "Fill blank statuses", "Fill blank status dates", the month-first / day-first buttons, the search box and "Only show rows I can fix" work as before. If an answer brings up something new (for example, a typed email joins two rows), the screen shows again with a note, and saving again moves on.
+- **Hiring managers** has the candidates with no manager (grouped by job, with "Set all to" and "remember"), then every manager's email address, on one screen. The Send screen's "Add it in step 2 (Hiring managers)" opens it.
+- **The tool's own guesses:**
+  - **Clashing rows:** the furthest-along status is used (Tara Reyes: Offer Sent, not New candidate). The manager's email says "2 records found that disagree; using the furthest step, Offer Sent (24 Nov 2026). Please check". This note is now also shown for on-track candidates, in the text, the table, the picture and the PDF.
+  - **Status typos:** a status one or two letters off a known one is read as that status, with a note ("Assessment completedd" → Assessment Completed). It is strict on purpose: "Fired", "Selected" and "On Hold" are still asked about.
+  - **No score:** Assessment Completed with no score is judged as usual; the email already said "No score on file".
+- **The summary** has a new section, **What the tool assumed for you**, listing every guess with **Change** (Clashing details: pick a row, let the tool decide, or **Hold back until I check**), **Undo** (the typo is asked about on Please check) or **Add a score** (Missing scores). A line under it opens Multiple applications ("Review or delete rows"). These extra screens return to the summary when saved.
+- On the page, a candidate whose clashing rows were guessed is marked "tool used 1 of 2 rows (furthest step)".
+
+**Not changed:** the guesses are only made in the tool. `Core.analyze` makes them only with the new `guess: true` option, so the earlier tests (and QA's scripts that call the core directly) still check the old behaviour. Missing emails and names, dates with no majority reading, old dates and a manager from other rows of the same job are still asked about, as I chose.
+
+**Checked:**
+- 89 tests pass: the 84 before, plus 5 new ones in `tests/guesses.test.js` (furthest step, "hold", a picked row still wins, same-date clash with Rejected, typos that are and are not corrected, Undo, and the note for an on-track candidate in the text, table and picture/PDF model).
+- In headless Chrome with `data/sample.csv`: Please check (5 dates), Hiring managers, summary listing Rosa Lopez and Tara Reyes (furthest step) and 2 missing scores. Before this change the same file took 9 screens. "Change" opens Clashing details with the tool's guess marked; "Hold back" moves the candidate onto Please check.
+- In headless Chrome with my messy 100-row file: Please check lists 18 candidates in one table (before: steps 1, 3, 4, 8 and 9). Undo on "Assessment completedd" opens Please check with "Did you mean Assessment Completed?"; Add a score returns to the summary; Back works between the two screens; the Send screen opens. No errors in the page.
+- QA's browser scripts (`qa/round2`, `qa/round3`, `qa/round4`) were written for the 10-step window and will need updating by the QA agent.
+
+## 42. Guided tour
+
+**Asked for:** "I want the user to not need to read a README … something like an interactive tour or guide within the tool": it should start by itself on the first visit, darken the page and highlight the element, use short non-technical words, cover uploading, reviewing results and sending, have Next, Back and Skip, remember completion in localStorage, be restartable from the menu, and have 3 to 5 steps. I answered the agent's questions ([decision 55](decisions.md)).
+
+**What changed:**
+- **5 steps:** 1 Upload your weekly export → the drop area; 2 Fill in what's missing → "Fix missing details" in the menu; 3 Check the date and the results → the report date bar; 4 Send the emails → "Send them one by one" (or the "Fill them in now" box when the lists aren't made yet, with words to match); 5 Need this again? → "Take the tour" in the menu.
+- **Two parts.** On the first visit there is no file, so step 1 says how to get the export and ends with **Got it**. The tour then waits. After the first upload (once the upload log is closed) it carries on at step 2. Its **Open it** button opens the Fix missing details window, and the tour carries on at step 3 when the window closes (finished or "Finish later"). The tour does not point at anything inside the window, which explains its own screens.
+- **Look and controls:** the page around the item is darkened (four dark panels, so the highlighted item can still be clicked, for example "Choose file…"), the item has a blue ring, and a small card shows "Step N of 5", a title, one or two sentences, **Skip tour**, **← Back** and **Next →** (**Finish** on the last step). Esc skips. The page jumps to each item instead of gliding, so the ring and card are in place at once.
+- **Remembered:** Finish or Skip stores `stuckCandidates.tourDone` in this browser; the tour doesn't start by itself again. **Take the tour** is the first item in the menu and starts it again (with a file loaded, every step points at the real page).
+- **Narrow screens:** the menu opens for the two menu steps and closes after. On a wide screen with the menu hidden, it is shown for those steps without changing the saved choice.
+
+**Checked** (headless Chrome, fresh browser profile each time; no errors in the page):
+- First visit: step 1 starts by itself around the drop area; Got it hides it; uploading `data/sample.csv` and closing the log brings step 2 around "Fix missing details" with **Open it**; that opens the window; Finish later brings step 3 (date bar), then step 4 (the "Fill them in now" box, as the lists weren't made), Back, step 5 (Take the tour), Finish. The stored flag is set; after a reload the tour does not start; Take the tour starts it at step 1; Esc closes it.
+- At 420 px wide: step 1 and the card fit; step 2 opens the menu and rings "Fix missing details"; after "Skip everything left and go to the emails" and closing the window, step 4 rings "Send them one by one"; step 5 opens the menu; Finish closes it.
+- 89 tests pass (the tour is page-only; `core.js` and `export.js` are unchanged by it).
+- QA's browser scripts start with a fresh browser, so the tour now appears over the page on their first load. Their clicks still work (they click elements directly), but screenshots will show it. Setting `localStorage['stuckCandidates.tourDone'] = '1'` before loading the page turns it off.

@@ -526,8 +526,15 @@
    *   removedLines { [lineNumber]: true } rows the office manager deleted for this
    *                report (the file is not changed). They are left out of every
    *                list but still counted and shown as "removed by you".
-   *   rowChoices   { [applicationKey]: lineNumber } which of several disagreeing rows
-   *                for the same application to use (picked by the office manager).
+   *   rowChoices   { [applicationKey]: lineNumber | 'hold' } which of several disagreeing rows
+   *                for the same application to use (picked by the office manager); 'hold'
+   *                keeps that candidate out of the lists until a row is picked.
+   *   guess        true: the tool makes the guesses of decision 54 by itself (the app passes
+   *                true; the default false keeps the earlier behaviour for direct callers):
+   *                rows that clash use the furthest-along status, and a status one or two
+   *                letters off a known one is read as that status. Both are marked on the
+   *                candidate (app.autoConflict, app.statusGuess) so they can be listed and undone.
+   *   noStatusGuess { [statusKey]: true } spellings the office said not to correct.
    *   overrides    { [applicationKey]: { status?, date?, score? } } values the office
    *                manager typed in for missing fields. Used instead of the file's
    *                value; the file itself is never changed.
@@ -539,6 +546,8 @@
     var rules = options.rules || DEFAULT_RULES;
     var assignments = options.assignments || {};
     var rowChoices = options.rowChoices || {};
+    var guess = !!options.guess;
+    var noStatusGuess = options.noStatusGuess || {};
     var removedLines = options.removedLines || {};
     var jobDefaults = options.jobDefaults || {};
     var overrides = options.overrides || {};
@@ -796,6 +805,11 @@
       rec.statusKey = keyOf(rec.statusRaw);
       // A spelling the office said means a known status (e.g. "Assessment completedd").
       if (rules.aliases && rules.aliases[rec.statusKey]) rec.statusKey = rules.aliases[rec.statusKey];
+      // A typo of a known status ("Assessment completedd") is read as that status (decision 54).
+      else if (guess && rec.statusKey && !statusInfo(rec.statusKey, rules) && !noStatusGuess[rec.statusKey]) {
+        var near = typoOf(rec.statusKey, rules);
+        if (near) { rec.statusGuessFrom = rec.statusKey; rec.statusKey = near; }
+      }
       rec.origKey = appKey(rec, rec.line);   // the candidate this row was, before typed values joined it to others
       if (removedLines[rec.line]) { rec.removed = true; counts.removedRows++; result.removed.push(rec); continue; }
       records.push(rec);
@@ -861,7 +875,7 @@
 
     // ---- 3. Resolve each group to one application --------------------------
     applicationGroups.forEach(function (group) {
-      var app = resolveGroup(group, rules, result, rowChoices, overrides);
+      var app = resolveGroup(group, rules, result, rowChoices, overrides, guess);
       result.applications.push(app);
     });
     result.counts.applications = result.applications.length;
@@ -1134,6 +1148,43 @@
     return s ? s.rule.rank : null;
   }
 
+  /** Letters to add, remove or change to turn a into b. */
+  function editDistance(a, b) {
+    var prev = [], cur, i, j;
+    for (j = 0; j <= b.length; j++) prev[j] = j;
+    for (i = 1; i <= a.length; i++) {
+      cur = [i];
+      for (j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+
+  /**
+   * The known status an unknown one is a typo of, or ''. Strict on purpose: at most 2 letters
+   * off and at most 15% of the word ("Assessment completedd", "Interveiw Scheduled"), and only
+   * when one known status is clearly closest. So "Fired" is not read as Hired, nor "Selected"
+   * as Rejected: those are still asked about.
+   */
+  function typoOf(statusKey, rules) {
+    var best = '', bestD = Infinity, tie = false;
+    Object.keys(rules.statuses).concat(Object.keys(rules.closedStatuses)).forEach(function (k) {
+      var d = editDistance(statusKey, k);
+      if (d < bestD) { bestD = d; best = k; tie = false; } else if (d === bestD) tie = true;
+    });
+    if (!best || tie || bestD > 2) return '';
+    return bestD <= Math.max(statusKey.length, best.length) * 0.15 ? best : '';
+  }
+
+  /** The row furthest along the hiring steps (then the latest date, then the later line). */
+  function furthestRow(rows, rules) {
+    return rows.slice().sort(function (a, b) {
+      var ra = rankOf(a.statusKey, rules), rb = rankOf(b.statusKey, rules);
+      ra = ra === null ? -1 : ra; rb = rb === null ? -1 : rb;
+      return rb - ra || (b.date ? b.date.getTime() : -Infinity) - (a.date ? a.date.getTime() : -Infinity) || b.line - a.line;
+    })[0];
+  }
+
   /** Collapses one group of rows (same email + job) into one application. */
   /**
    * Identifies an application across runs: email + job + name. Rows with no email
@@ -1146,7 +1197,7 @@
     return 'line:' + line + '|' + keyOf(rec.name);
   }
 
-  function resolveGroup(group, rules, result, rowChoices, overrides) {
+  function resolveGroup(group, rules, result, rowChoices, overrides, guess) {
     // Rows joined into one candidate by a typed email (decision 51): a status or date the office
     // gave one of them belongs to that row, so it is put on that row before deciding which row
     // is current. (Typed for the row with the gap only: a row's own values are never replaced.)
@@ -1257,12 +1308,20 @@
         });
       var groupKey = appKey(distinct[0], allLines[0]);
       var chosenLine = groupKey && rowChoices ? rowChoices[groupKey] : null;
-      var chosen = chosenLine ? distinct.filter(function (r) { return r.line === Number(chosenLine); })[0] : null;
+      var chosen = chosenLine && chosenLine !== 'hold' ? distinct.filter(function (r) { return r.line === Number(chosenLine); })[0] : null;
       if (chosen) {
         current = chosen;
         app.reviewReasons = [];
         app.resolvedConflict = { line: chosen.line, statusRaw: chosen.statusRaw,
           dateText: chosen.date ? formatDate(chosen.date) : (chosen.dateRaw || 'no date'), rowCount: distinct.length };
+      } else if (guess && chosenLine !== 'hold') {
+        // Decision 54: the furthest-along row is used, and the email asks the manager to check.
+        var far = furthestRow(distinct, rules);
+        current = far;
+        app.clashText = app.reviewReasons[0];
+        app.reviewReasons = [];
+        app.autoConflict = { line: far.line, statusRaw: far.statusRaw,
+          dateText: far.date ? formatDate(far.date) : (far.dateRaw || 'no date'), rowCount: distinct.length };
       } else {
         app.conflict = true;
       }
@@ -1274,6 +1333,7 @@
     app.manager = current.manager || firstNonBlank(distinct, 'manager');
     app.statusRaw = current.statusRaw;
     app.statusKey = current.statusKey;
+    app.statusGuessFrom = current.statusGuessFrom || null;
     app.date = current.date;
     app.dateRaw = current.dateRaw;
     app.dateProblem = current.dateProblem;
@@ -1365,7 +1425,9 @@
       else app.warnings.push('Status is "Assessment Completed" but there is no assessment score');
     }
 
-    if (app.statusKey && keyOf(app.statusRaw) !== app.statusKey && info) {
+    if (app.statusGuessFrom && info) {
+      app.notes.push('Status "' + app.statusRaw + '" read as ' + info.rule.label + ': it looks like a typo (the tool\'s guess)');
+    } else if (app.statusKey && keyOf(app.statusRaw) !== app.statusKey && info) {
       app.notes.push('Status "' + app.statusRaw + '" read as ' + info.rule.label + ' (a spelling you saved in Settings)');
     }
     if (!app.statusKey) app.reviewReasons.push('No status');
@@ -1592,8 +1654,15 @@
       return w;
     });
     if (app.resolvedConflict) notes.unshift(plural(app.resolvedConflict.rowCount, 'record') + ' found; using ' + app.resolvedConflict.statusRaw + ' (' + app.resolvedConflict.dateText + ')');
+    if (app.autoConflict) notes.unshift(plural(app.autoConflict.rowCount, 'record') + ' found that disagree; using the furthest step, ' + app.autoConflict.statusRaw + ' (' + app.autoConflict.dateText + '). Please check');
     otherJobNotes(app).forEach(function (n) { notes.push(n); });
     return notes;
+  }
+
+  /** On-track candidates carry one note only: rows that disagree, where the tool used the furthest step (decision 54). */
+  function onTrackNotes(app) {
+    return app.autoConflict ? [plural(app.autoConflict.rowCount, 'record') + ' found that disagree; using the furthest step, ' +
+      app.autoConflict.statusRaw + ' (' + app.autoConflict.dateText + '). Please check'] : [];
   }
 
   /**
@@ -1645,6 +1714,12 @@
         } else if (app.resolvedConflict && rec.line === app.resolvedConflict.line) {
           row.kind = 'chosen'; row.chosen = true;
           row.note = 'You picked this one under "Clashing details"';
+        } else if (app.autoConflict && rec.line === app.autoConflict.line) {
+          row.kind = 'auto'; row.possible = true;
+          row.note = 'Used: the furthest step of the rows that clash (the tool\'s guess). Pick another under "Clashing details" if it is wrong';
+        } else if (app.autoConflict) {
+          row.kind = 'not-used'; row.possible = true;
+          row.note = 'Clashes with line ' + app.autoConflict.line + ' (' + (app.autoConflict.statusRaw || 'no status') + '), which the tool used as the furthest step';
         } else if (app.resolvedConflict) {
           row.kind = 'not-chosen'; row.possible = true; row.suggestDelete = true;
           row.note = 'Not picked under "Clashing details" (you picked line ' + app.resolvedConflict.line + ', ' + (app.resolvedConflict.statusRaw || 'no status') + ')';
@@ -1678,6 +1753,7 @@
   function rowHandling(app) {
     var n = app.lines.length;
     if (app.conflict) return { kind: 'conflict', text: n + ' rows for this job have clashing details; not judged until you pick the correct one' };
+    if (app.autoConflict) return { kind: 'auto', text: n + ' rows had clashing details; the tool used line ' + app.autoConflict.line + ' (' + app.autoConflict.statusRaw + ', ' + app.autoConflict.dateText + '), the furthest step' };
     if (app.resolvedConflict) return { kind: 'resolved', text: n + ' rows had clashing details; you picked line ' + app.resolvedConflict.line + ' (' + app.resolvedConflict.statusRaw + ', ' + app.resolvedConflict.dateText + ')' };
     var dup = app.notes.filter(function (x) { return /Exact duplicate rows merged/.test(x); })[0];
     var replaced = app.notes.filter(function (x) { return /replaced by the latest/.test(x); })[0];
@@ -1717,7 +1793,7 @@
     });
     var onTrack = (manager.onTrack || []).map(function (app) {
       return { name: app.name || '(no name)', job: app.job || '—', status: app.statusLabel || app.statusRaw || '—', statusDate: statusDate(app),
-        wait: plural(app.daysInStatus, 'day'), left: app.daysLeft === 0 ? 'last day' : plural(app.daysLeft, 'day') + ' left' };
+        wait: plural(app.daysInStatus, 'day'), left: app.daysLeft === 0 ? 'last day' : plural(app.daysLeft, 'day') + ' left', notes: onTrackNotes(app) };
     });
     var lines = em.body.split('\n');
     return {
@@ -1779,6 +1855,8 @@
       onTrack.forEach(function (app) {
         lines.push('- ' + (app.name || '(no name)') + ' (' + (app.job || 'no job title') + ') | ' +
           app.statusLabel + ' since ' + statusDate(app) + ', ' + app.daysInStatus + 'd, ' + timeLeft(app));
+        var otn = onTrackNotes(app);
+        if (otn.length) lines.push('  Note: ' + otn.join('; '));
       });
     }
     if (typedDates) { lines.push(''); lines.push(TYPED_NOTE); }
@@ -1822,7 +1900,8 @@
         '<tr><th ' + th + '>Candidate</th><th ' + th + '>Job</th><th ' + th + '>Status</th><th ' + th + '>Status date</th><th ' + th + '>Total wait time</th><th ' + th + '>Time left</th></tr>';
       onTrack.forEach(function (app) {
         h += '<tr>' +
-          '<td style="' + td + '">' + escHtml(app.name || '(no name)') + '</td>' +
+          '<td style="' + td + '">' + escHtml(app.name || '(no name)') +
+            (onTrackNotes(app).length ? '<br><span style="color:#9a5b00;font-size:12px;">' + escHtml(onTrackNotes(app).join('; ')) + '</span>' : '') + '</td>' +
           '<td style="' + td + '">' + escHtml(app.job || '—') + '</td>' +
           '<td style="' + td + '">' + escHtml(app.statusLabel) + '</td>' +
           '<td style="' + td + 'white-space:nowrap;">' + escHtml(statusDate(app)) + '</td>' +

@@ -110,7 +110,8 @@
   var state = {
     csvText: null, fileName: '', reportDate: '', result: null,
     overrides: {},       // { appKey: { status, date, score } } typed in by the user, this file only
-    rowChoices: {},      // { appKey: line } which of several disagreeing rows to use, this file only
+    rowChoices: {},      // { appKey: line | 'hold' } which of several disagreeing rows to use ('hold': don't guess), this file only
+    noStatusGuess: {},   // { statusKey: true } typos the office said not to correct (decision 54), this file only
     removedLines: {},    // { line: true } rows deleted under "Multiple applications for the same candidate", this file only
     rowEdits: {},        // { line: { name, email, job, manager, status, date, score } } damaged rows corrected in step 8, this file only
     cellEdits: {},       // { line: { email, name, score, keep } } missing or wrong details typed in step 8 (or "Keep as is"), this file only
@@ -392,6 +393,7 @@
   function afterLogClosed() {
     if (!state.autoWizard) return;
     state.autoWizard = false;
+    if (tourAfterUpload()) return;   // the tour carries on first, and opens the window itself
     if (state.fixStatus === 'pending') openWizard();
   }
   $('navLog').addEventListener('click', function (e) {
@@ -413,6 +415,7 @@
   // ------------------------------------------------------------- file input
   function readFile(file) {
     if (!file) return;
+    tourOnUpload();
     var showLog = logEnabled();
     if (showLog) startLog(file);
     var reader = new FileReader();
@@ -425,6 +428,7 @@
       // A new file starts fresh: corrections typed for the last file don't carry over.
       state.overrides = {};
       state.rowChoices = {};
+      state.noStatusGuess = {};
       state.removedLines = {};
       state.rowEdits = {};
       state.cellEdits = {};
@@ -543,6 +547,7 @@
         assignments: settings.assignments, jobDefaults: jobDefaults,
         overrides: state.overrides,
         rowChoices: state.rowChoices,
+        guess: true, noStatusGuess: state.noStatusGuess,   // decision 54: the tool's own guesses
         removedLines: state.removedLines,
         rowEdits: state.rowEdits,
         cellEdits: state.cellEdits
@@ -970,6 +975,7 @@
           var src = a.managerSource === 'assigned' ? ' <span class="tag">assigned by you</span>' :
             a.managerSource === 'job-default' ? ' <span class="tag">assigned by job rule</span>' : '';
           if (a.resolvedConflict) src += ' <span class="tag warn">you chose 1 of ' + a.resolvedConflict.rowCount + ' rows</span>';
+          if (a.autoConflict) src += ' <span class="tag warn">tool used 1 of ' + a.autoConflict.rowCount + ' rows (furthest step)</span>';
           if (a.corrected && a.corrected.length) src += ' <span class="tag warn">you filled in: ' + esc(a.corrected.join(', ')) + '</span>';
           return '<tr><td>' + esc(a.name || '(no name)') + src + notes.map(function (n) { return '<div class="note">' + esc(n) + '</div>'; }).join('') + '</td>' +
             '<td>' + esc(a.job) + '</td><td>' + esc(a.statusLabel) + '</td><td class="num">' + plural(a.daysInStatus, 'day') + '</td>' +
@@ -1087,6 +1093,7 @@
       rows.map(function (a) {
         var notes = a.reviewReasons.concat(a.warnings || [], a.notes);
         if (a.resolvedConflict) notes.unshift('Rows disagreed; you chose line ' + a.resolvedConflict.line + ' (' + a.resolvedConflict.statusRaw + ', ' + a.resolvedConflict.dateText + ')');
+        if (a.autoConflict) notes.unshift('Rows disagreed; the tool used line ' + a.autoConflict.line + ' (' + a.autoConflict.statusRaw + ', ' + a.autoConflict.dateText + '), the furthest step');
         if (a.corrected && a.corrected.length) notes.unshift('You filled in: ' + a.corrected.join(', ') + ' (the export file is unchanged)');
         return '<tr><td>' + esc(a.lines.join(', ')) + '</td><td>' + esc(a.name || '(no name)') + '</td><td>' + esc(a.job) + '</td>' +
           '<td>' + esc(a.assignedManager || '—') + '</td><td>' + esc(a.statusRaw) + '</td><td>' + esc(a.dateRaw) + '</td>' +
@@ -1246,9 +1253,11 @@
     { id: 'details', title: 'Missing emails and names', chip: 'Missing emails & names', field: 'detail', many: 'details',
       need: function (a) { return idIssues(a).length > 0; },
       show: function (a) { return idIssues(a).length > 0; } },
+    // The tool now uses the furthest step by itself (decision 54); only a candidate the office
+    // chose to "hold back" still needs a pick. The full list opens from the summary ("Change").
     { id: 'conflict', title: 'Clashing details', chip: 'Clashing details', field: 'clashing details choice',
       need: function (a) { return !!a.conflict; },
-      show: function (a) { return !!a.conflict || !!a.resolvedConflict; } },
+      show: function (a) { return !!a.conflict || !!a.resolvedConflict || !!a.autoConflict; } },
     { id: 'multi', title: 'Multiple applications for the same candidate', chip: 'Multiple applications', field: 'row',
       // A review screen: nothing on it holds the lists back, but everyone with more
       // than one row is listed so mistakes (copies, wrong rows) can be deleted.
@@ -1258,8 +1267,10 @@
       need: function (a) { return !a.statusKey && !a.malformed; } },
     { id: 'date', title: 'Missing status dates', chip: 'Missing status dates', field: 'status date',
       need: function (a) { return a.outcome !== 'closed' && !a.date && !!a.dateProblem && !a.dateReadings && !a.malformed; } },
+    // No score is assumed "not found" (decision 54): never holds anything back; opens from the summary.
     { id: 'score', title: 'Missing scores', chip: 'Missing scores', field: 'score entry', many: 'score entries',
-      need: function (a) { return a.statusKey === 'assessment completed' && !a.scoreRaw && !a.scoreFlag; } },
+      need: function () { return false; },
+      show: function (a) { return a.statusKey === 'assessment completed' && a.outcome !== 'closed' && !(a.original ? a.original.scoreRaw : a.scoreRaw); } },
     { id: 'manager', title: 'No managers assigned', chip: 'No managers assigned', field: 'hiring manager',
       // need: still has no manager at all (holds the lists back).
       need: function (a) { return a.outcome !== 'closed' && !a.assignedManager; },
@@ -1279,9 +1290,25 @@
   ];
   /** Missing or broken email, missing name: step 1. (A score outside 0-100 stays in "Needs your attention".) */
   function idIssues(a) { return (a.detailIssues || []).filter(function (d) { return d !== 'score'; }); }
-  /** "step 4 (Missing status dates)": numbers follow the order of the steps. */
-  function stepNo(id) { return 'step ' + (catIndex(id) + 1); }
-  function stepRef(id) { return stepNo(id) + ' (' + catById(id).chip + ')'; }
+  // The screens of the fix window (decision 54, product owner 14 Dec): everything the tool can't
+  // guess on one "Please check" screen, then "Hiring managers" (who gets them, and their email
+  // addresses), then the summary and Send emails. The other screens (Clashing details, Missing
+  // scores, Multiple applications) only open from a link, to change what the tool assumed.
+  var SCREENS = [
+    { id: 'check', title: 'Please check', chip: 'Please check', cats: ['details', 'conflict', 'status', 'date', 'attention'] },
+    { id: 'managers', title: 'Hiring managers', chip: 'Hiring managers', cats: ['manager', 'emails'] }
+  ];
+  function screenOf(id) {
+    for (var i = 0; i < SCREENS.length; i++) if (SCREENS[i].id === id || SCREENS[i].cats.indexOf(id) !== -1) return SCREENS[i];
+    return null;
+  }
+  // Screens opened only from a link, to change what the tool assumed; they return where they were opened from.
+  var EXTRA_SCREENS = ['conflict', 'score', 'multi'];
+  function isExtra(id) { return EXTRA_SCREENS.indexOf(id) !== -1; }
+  function screenIndex(id) { var s = screenOf(id); return s ? SCREENS.indexOf(s) : -1; }
+  /** "step 1 (Please check)": numbers follow the order of the screens. */
+  function stepNo(id) { return 'step ' + (screenIndex(id) + 1); }
+  function stepRef(id) { var s = screenOf(id); return s ? stepNo(id) + ' (' + s.chip + ')' : '"' + catById(id).chip + '"'; }
 
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -1439,7 +1466,7 @@
     // sending: on the last screen (send the emails); sendIdx: which manager (= count when done).
     // attIssue / attIssueByLine: what was wrong with each row of "Needs your attention" when it was
     // first shown, so the screen still offers the fix (with the saved answer) after it is fixed.
-    wiz = { cat: null, history: [], keys: {}, handled: {}, summary: false, sending: false, sendIdx: 0, previews: {}, attIssue: {}, attIssueByLine: {}, detIssue: {}, detIssueByLine: {} };
+    wiz = { cat: null, returnTo: null, checkShown: {}, checkNote: '', history: [], keys: {}, handled: {}, summary: false, sending: false, sendIdx: 0, previews: {}, attIssue: {}, attIssueByLine: {}, detIssue: {}, detIssueByLine: {} };
   }
   resetWizard();
 
@@ -1464,14 +1491,19 @@
   }
 
   /** Candidates for one screen: those listed before (so Back keeps them) plus any that now need it. */
-  function rowsFor(catId) {
+  function rowsFor(catId, onCheck) {
     // People, not applications: one row per person, listing every line of the file.
     if (catId === 'multi') return state.result.multiRow.slice();
     if (catId === 'emails') return managersInFile();
+    if (catId === 'check') return checkRows();
+    if (catId === 'managers') return rowsFor('manager').length ? rowsFor('manager') : managersInFile();
     var cat = catById(catId);
-    var keys = (wiz.keys[catId] || []).slice();
+    // On "Please check", Clashing details lists only candidates held back for a pick.
+    var pred = onCheck && catId === 'conflict' ? cat.need : (cat.show || cat.need);
+    var store = onCheck ? 'check:' + catId : catId;
+    var keys = (wiz.keys[store] || []).slice();
     state.result.applications.slice().sort(function (a, b) { return a.lines[0] - b.lines[0]; }).forEach(function (a) {
-      if ((cat.show || cat.need)(a) && keys.indexOf(a.key) === -1) keys.push(a.key);
+      if (pred(a) && keys.indexOf(a.key) === -1) keys.push(a.key);
     });
     var seen = {};
     return keys.map(function (k) {
@@ -1486,6 +1518,19 @@
       }
       return app;
     }).filter(function (a) { if (!a || seen[a.key]) return false; seen[a.key] = true; return true; });
+  }
+  /** "Please check": one row per candidate, with a part for each thing to fix. */
+  function checkParts() {
+    var parts = {};
+    SCREENS[0].cats.forEach(function (c) { parts[c] = rowsFor(c, true); });
+    return parts;
+  }
+  function checkRows() {
+    var parts = checkParts(), seen = {}, out = [];
+    SCREENS[0].cats.forEach(function (c) {
+      parts[c].forEach(function (a) { if (!seen[a.key]) { seen[a.key] = true; out.push(a); } });
+    });
+    return out.sort(function (a, b) { return (a.lines[0] || 0) - (b.lines[0] || 0); });
   }
   function findAppByLine(line) {
     var apps = state.result ? state.result.applications : [];
@@ -1528,10 +1573,24 @@
 
   /** Next screen after `fromId` that has anyone on it (null = go to the summary). */
   function nextCat(fromId) {
-    for (var i = catIndex(fromId) + 1; i < FIX_CATS.length; i++) {
-      if (rowsFor(FIX_CATS[i].id).length) return FIX_CATS[i].id;
+    for (var i = fromId ? screenIndex(fromId) + 1 : 0; i < SCREENS.length; i++) {
+      if (rowsFor(SCREENS[i].id).length) return SCREENS[i].id;
     }
     return null;
+  }
+  /** After saving a screen: an extra screen (opened from a link) goes back where it came from. */
+  function afterSave(catId) {
+    if (isExtra(catId)) {
+      var back = wiz.returnTo;
+      wiz.returnTo = null;
+      if (back && back !== 'summary' && rowsFor(back).length) { wiz.cat = back; showWizardStep(); return; }
+      if (back === 'summary' || !nextCat(null)) { wiz.cat = null; wiz.summary = true; showWizardSummary(); return; }
+      wiz.cat = nextCat(null); showWizardStep(); return;
+    }
+    var next = nextCat(catId);
+    wiz.history.push(catId);
+    if (next) { wiz.cat = next; showWizardStep(); }
+    else { wiz.cat = null; wiz.summary = true; showWizardSummary(); }
   }
 
   function openWizard() {
@@ -1550,8 +1609,13 @@
   /** Opens the fix window straight at one screen (e.g. from "Choose the right row"). */
   function openWizardAt(catId) {
     if (!state.result || state.result.fatal) return;
+    // A step that is now part of a screen opens that screen.
+    var extra = isExtra(catId);
+    if (!extra && screenOf(catId)) catId = screenOf(catId).id;
     if (!rowsFor(catId).length) { openWizard(); return; }
-    if (wiz.cat && wiz.cat !== catId && !wiz.summary) wiz.history.push(wiz.cat);
+    // An extra screen (Clashing details, Missing scores, Multiple applications) returns where it was opened from.
+    if (extra) wiz.returnTo = wiz.summary && !wiz.sending ? 'summary' : (wiz.cat && !isExtra(wiz.cat) ? wiz.cat : null);
+    else if (wiz.cat && wiz.cat !== catId && !wiz.summary) wiz.history.push(wiz.cat);
     wiz.summary = false;
     wiz.sending = false;
     wiz.cat = catId;
@@ -1567,30 +1631,28 @@
     var atEnd = currentCat === null || currentCat === 'send';
     $('fixSub').textContent = currentCat === 'send' ? 'Send each manager their list. Nothing is sent until you press Send in your email app.' : 'Fill in what the export is missing. Nothing in the export file is changed.';
     var stillMissing = atEnd ? fixRemaining(state.result, false) : {};
-    $('fixSteps').innerHTML = FIX_CATS.map(function (cat, i) {
-      var n = left[cat.id];
-      var listed = (wiz.keys[cat.id] || []).length;
-      var cls = cat.id === currentCat ? 'current' : (n === 0 ? 'clear' : '');
-      var count = cat.id === currentCat ? '(' + rowsFor(cat.id).length + ')' : (n === 0 ? '✓' : '(' + n + ')');
-      if (n === 0 && !listed && cat.id !== currentCat) count = '✓';
-      // Managers filled in by a saved rule still get a screen, so say so instead of ✓.
-      if (cat.show && n === 0 && !listed && cat.id !== currentCat) {
-        var toReview = rowsFor(cat.id).length;
-        if (toReview) { count = '(' + toReview + ' to review)'; cls = ''; }
-      }
+    // Candidates (or managers' addresses) still missing on each screen.
+    function missingOn(scr, counts) {
+      var n = 0;
+      scr.cats.forEach(function (c) { n += c === 'emails' ? missingEmailCount() : counts[c] || 0; });
+      return n;
+    }
+    // An extra screen (Clashing details...) shows as part of the step it was opened from.
+    var curScreen = !currentCat || currentCat === 'send' ? null : isExtra(currentCat) ? screenOf(wiz.returnTo) : screenOf(currentCat);
+    $('fixSteps').innerHTML = SCREENS.map(function (scr, i) {
+      var n = missingOn(scr, left);
+      var cls = scr === curScreen ? 'current' : (n === 0 ? 'clear' : '');
+      var count = scr.id === currentCat ? '(' + rowsFor(scr.id).length + ')' : (n === 0 ? '✓' : '(' + n + ')');
       // On the summary, a skipped step is not "done": say how many are still missing.
-      if (atEnd && cat.need && stillMissing[cat.id]) { count = '(' + stillMissing[cat.id] + ' missing)'; cls = ''; }
-      if (cat.id === 'emails' && cat.id !== currentCat) {
-        var miss = missingEmailCount();
-        if (miss) { count = '(' + miss + ' missing)'; cls = ''; } else { count = '✓'; cls = 'clear'; }
-      }
-      return '<span class="fix-step ' + cls + '">' + (i + 1) + '. ' + esc(cat.chip) + ' ' + count + '</span>';
+      var still = atEnd ? missingOn(scr, stillMissing) : 0;
+      if (still) { count = '(' + still + ' missing)'; cls = ''; }
+      return '<span class="fix-step ' + cls + '">' + (i + 1) + '. ' + esc(scr.chip) + ' ' + count + '</span>';
     }).join('');
     var nMgr = state.result.managers.length, nSent = state.result.managers.filter(sentFor).length;
     $('fixSteps').innerHTML += '<span class="fix-step ' + (currentCat === 'send' ? 'current' : (nMgr && nSent === nMgr ? 'clear' : '')) + '">' +
-      (FIX_CATS.length + 1) + '. Send emails' + (nSent || currentCat === 'send' ? ' (' + nSent + ' of ' + nMgr + ' sent)' : '') + '</span>';
-    var total = FIX_CATS.length + 1;
-    var done = currentCat === 'send' ? total : currentCat === null ? FIX_CATS.length : Math.max(0, catIndex(currentCat));
+      (SCREENS.length + 1) + '. Send emails' + (nSent || currentCat === 'send' ? ' (' + nSent + ' of ' + nMgr + ' sent)' : '') + '</span>';
+    var total = SCREENS.length + 1;
+    var done = currentCat === 'send' ? total : currentCat === null ? SCREENS.length : Math.max(0, SCREENS.indexOf(curScreen));
     $('fixBar').style.width = Math.round(100 * done / total) + '%';
     $('fixBar').style.background = currentCat === 'send' ? 'var(--good)' : '';
   }
@@ -1605,6 +1667,9 @@
   // ---- one screen: a table with an input per candidate ----
   function showWizardStep() {
     var catId = wiz.cat;
+    if (catId === 'check') { showCheckStep(); return; }
+    if (catId === 'managers') { showManagersStep(); return; }
+    // The extra screens, opened from a link: Clashing details, Missing scores, Multiple applications.
     var cat = catById(catId);
     var rows = rowsFor(catId);
     wiz.keys[catId] = rows.map(function (a) { return a.key; });
@@ -1612,156 +1677,42 @@
     $('fixTitle').textContent = cat.title;
     $('fixError').textContent = '';
 
-    var rules = currentRules();
-    var html = '<p class="fix-cat">' + plural(rows.length, 'candidate') + '. Fill in what you know; <b>leave a row blank to skip it</b>.</p>';
-
+    var html;
     if (catId === 'conflict') {
-      html = '<p class="fix-cat">' + plural(rows.length, 'candidate') + ' listed twice for the same job with different details. ' +
-        'Check each one in Discovered and <b>pick the correct details</b>, or leave it on "Skip for now".</p>' +
+      html = '<p class="fix-cat">' + plural(rows.length, 'candidate') + ' listed more than once for the same job, with details that disagree. ' +
+        'The tool uses the <b>furthest step</b> (marked "tool\'s guess") and the manager\'s email asks them to check. ' +
+        'If you know which row is right, pick it, or choose <b>Hold back</b> to keep the candidate out of the emails until you have checked.</p>' +
         '<div class="fix-table-wrap"><table class="fix-table"><tr><th>Candidate</th><th>Job</th><th>Which is correct?</th></tr>' +
         rows.map(function (a, idx) {
-          var chosen = state.rowChoices[a.key];
-          var rowsList = a.conflictRows || [];
-          var managersDiffer = rowsList.some(function (r) { return Core.keyOf(r.manager) !== Core.keyOf(rowsList[0].manager); });
-          var name = 'pick-' + idx;
           return '<tr data-pick="1"><td><b>' + esc(a.name || '(no name)') + '</b><div class="muted small">' + esc(a.email || '(no email)') + '</div></td>' +
-            '<td>' + esc(a.job || '—') + '</td>' +
-            '<td><div class="fix-pick" data-key="' + esc(a.key) + '">' +
-            rowsList.map(function (r) {
-              return '<label class="pick-opt"><input type="radio" name="' + name + '" value="' + r.line + '"' + (Number(chosen) === r.line ? ' checked' : '') + '> ' +
-                '<b>' + esc(r.statusRaw || '(no status)') + '</b> · ' + esc(r.dateText) +
-                (managersDiffer ? ' · ' + esc(r.manager || 'no manager') : '') +
-                ' <span class="muted small">line ' + esc(r.lines.join(', ')) + '</span></label>';
-            }).join('') +
-            '<label class="pick-opt muted"><input type="radio" name="' + name + '" value=""' + (!chosen ? ' checked' : '') + '> Skip for now</label>' +
-            '</div></td></tr>';
+            '<td>' + esc(a.job || '—') + '</td><td>' + conflictPickHtml(a, 'pick-' + idx) + '</td></tr>';
         }).join('') + '</table></div>' +
-        '<p class="fix-hint">What you pick is used for this report only, and the hiring manager\'s email notes that two records were found.</p>';
+        '<p class="fix-hint">What you pick is used for this report only, and the hiring manager\'s email notes that more than one record was found.</p>';
     } else if (catId === 'multi') {
       html = multiStepHtml(rows);
-    } else if (catId === 'emails') {
-      html = emailsStepHtml(rows);
-    } else if (catId === 'manager') {
-      html += managerTableHtml(rows);
-    } else if (catId === 'details') {
-      var dinf = {};
-      rows.forEach(function (a) { dinf[a.key] = detInfo(a); });
-      html = '<p class="fix-cat">' + plural(rows.length, 'candidate') + ' with no email address, an email that is not one, or no name. ' +
-        'They are <b>not</b> in the managers\' emails until you fix them: look each one up in Discovered and type what is missing, or tick <b>Keep as is</b>. ' +
-        'Rows of the same person and job given the same email become one candidate.</p>' +
-        '<div class="fix-table-wrap"><table class="fix-table att-table"><tr><th>Candidate</th><th>Job</th><th>Status</th><th>What is wrong</th><th>Fix</th></tr>' +
-        rows.map(function (a) {
-          var di = dinf[a.key], info = di.info;
-          return '<tr data-key="' + esc(a.key) + '"' + (di.fixed ? ' class="att-fixed"' : '') + '>' +
-            '<td><b>' + esc(a.name || '(no name)') + '</b>' + (di.fixed && !a.removedRow ? ' <span class="tag good">fixed ✓</span>' : '') + '<div class="muted small">' + esc(a.email || '(no email)') + ' · line ' + esc(a.lines.join(', ')) + '</div></td>' +
-            '<td>' + esc(a.job || '—') + '</td><td>' + esc(a.statusLabel || a.statusRaw || '—') + '</td>' +
-            '<td class="att-why">' + (di.fixed ? '<span class="muted small">Was: </span>' : '') + info.reasons.map(esc).join('<br>') + '</td>' +
-            '<td>' + detailsCellHtml(a, info) + '</td></tr>';
-        }).join('') + '</table></div>' +
-        '<p class="fix-hint">What you type is used for this report only; the export file is not changed. Candidates who are finished (rejected, hired...) are not listed.</p>';
-    } else if (catId === 'attention') {
-      var infos = {};
-      rows.forEach(function (a) { infos[a.key] = attInfo(a); });
-      var nFix = rows.filter(function (a) { return infos[a.key].info.fix && !infos[a.key].fixed; }).length;
-      var nFixed = rows.filter(function (a) { return infos[a.key].fixed; }).length;
-      var rulesNow = currentRules();
-      html = '<p class="fix-cat">' + plural(rows.length, 'candidate') + ' the tool could not judge safely, so they are <b>not</b> in the managers\' emails yet. ' +
-        (nFixed ? plural(nFixed, 'is', 'are').replace(/^(\d+) /, '$1 ') + ' fixed (marked ✓): you can still change your answer. ' : '') +
-        (nFix ? nFix + ' can be fixed here: <b>leave a row blank to skip it</b>. ' : '') +
-        (rows.length > nFix + nFixed ? 'For the others, the next step says what to do in Discovered.' : '') + '</p>' +
-        '<div class="fix-table-wrap"><table class="fix-table att-table"><tr><th>Candidate</th><th>Job</th><th>Status</th><th>What is wrong</th><th>Fix, or next step</th></tr>' +
-        rows.map(function (a) {
-          var o = state.overrides[a.key] || {};
-          var ai = infos[a.key], info = ai.info, fix = info.fix;
-          var issue = fix === 'date' ? info.issue : null;
-          var cell;
-          if (fix === 'row') {
-            var edited = state.rowEdits[info.line];
-            var vals = edited || info.rowGuess || {};
-            cell = '<button type="button" class="att-edit-btn">' + (edited ? 'Cancel edit' : 'Edit this row') + '</button>' +
-              '<div class="att-edit' + (edited ? '' : ' hidden') + '" data-line="' + esc(info.line) + '">' + ROW_FIELDS.map(function (f) {
-                return '<label><span>' + esc(f[1]) + '</span><input type="text" class="att-f" data-f="' + f[0] + '" value="' + esc(vals[f[0]] || '') + '"></label>';
-              }).join('') + '</div><div class="row-err"></div><div class="muted small">' + esc(edited ? 'Your corrected values. "Cancel edit" and save to go back to the file\'s values.' : info.next) + '</div>';
-          } else if (fix === 'status') {
-            var raw = info.statusRaw, rawKey = Core.keyOf(raw);
-            var extra = settings.extraStatuses.filter(function (x) { return Core.keyOf(x.label) === rawKey; })[0];
-            var chosen = extra ? '__new' : (settings.statusAliases[rawKey] || '');
-            var near = closestStatus(raw);
-            var optList = function (obj) { return Object.keys(obj).filter(function (k) { return k !== rawKey; }).map(function (k) { return '<option value="' + esc(k) + '"' + (k === chosen ? ' selected' : '') + '>' + esc(obj[k].label) + '</option>'; }).join(''); };
-            cell = (near && near !== rawKey ? '<div class="att-picks"><button type="button" class="att-pick-status" data-v="' + esc(near) + '">Did you mean ' + esc(statusLabelOf(near)) + '?</button></div>' : '') +
-              '<select class="att-status" data-raw="' + esc(raw) + '"><option value="">— leave for now —</option>' +
-              '<optgroup label="Change it to">' + optList(rulesNow.statuses) + optList(rulesNow.closedStatuses) + '</optgroup>' +
-              '<option value="__new"' + (chosen === '__new' ? ' selected' : '') + '>Keep "' + esc(raw) + '" as a new status…</option></select>' +
-              '<div class="att-new' + (chosen === '__new' ? '' : ' hidden') + '">Stuck after more than <input type="number" class="att-days" min="0" max="365" value="' + esc(extra ? extra.thresholdDays : 7) + '"> days' +
-              '<input type="text" class="att-action" maxlength="80" placeholder="Next step, e.g. Chase the background check" value="' + esc(extra ? extra.action || '' : '') + '"></div>' +
-              '<div class="row-err"></div><div class="muted small">' + esc(info.next) + '</div>';
-          } else if (fix === 'details') {
-            cell = detailsCellHtml(a, info);
-          } else if (issue) {
-            var readings = info.readings || [];
-            cell = (issue === 'pick' ? '<div class="att-picks">' + readings.map(function (iso) {
-                return '<button type="button" class="att-pick" data-v="' + esc(iso) + '">' + esc(readingText(iso)) + '</button>';
-              }).join(readings.length > 1 ? ' <span class="muted small">or</span> ' : '') + '</div>' : '') +
-              '<input type="date" class="fix-in" data-key="' + esc(a.key) + '" max="' + esc(state.reportDate) + '" value="' + esc(o.date || '') + '"' + (o.dateOk ? ' disabled' : '') + '>' +
-              (issue === 'old' ? ' <label class="att-ok small"><input type="checkbox" class="fix-ok"' + (o.dateOk ? ' checked' : '') + '> Date is correct</label>' : '') +
-              '<div class="row-err"></div><div class="muted small">' + esc(info.next) + '</div>';
-          } else {
-            cell = '<span class="att-next">' + esc(info.next) + '</span>';
-          }
-          return '<tr data-key="' + esc(a.key) + '"' + (fix ? ' data-possible' : '') + (ai.fixed ? ' class="att-fixed"' : '') + (fix === 'row' && state.rowEdits[info.line] ? ' data-editing="1"' : '') + '>' +
-            '<td><b>' + esc(a.name || '(no name)') + '</b>' + (ai.fixed ? ' <span class="tag good">fixed ✓</span>' : '') + '<div class="muted small">' + esc(a.email || '(no email)') + ' · line ' + esc(a.lines.join(', ')) + '</div></td>' +
-            '<td>' + esc(a.job || '—') + '</td><td>' + esc(a.statusLabel || a.statusRaw || '—') + '</td>' +
-            '<td class="att-why">' + (ai.fixed ? '<span class="muted small">Was: </span>' : '') + info.reasons.map(esc).join('<br>') + '</td><td>' + cell + '</td></tr>';
-        }).join('') + '</table></div>' +
-        '<p class="fix-hint">Dates cannot be after the report date (' + esc(Core.formatDate(Core.toReportDate(state.reportDate))) + '). What you type is used for this report only; the export file is not changed.</p>';
     } else {
-      var head = catId === 'status' ? 'Status' : catId === 'date' ? 'Date they moved into this status' : 'Score (0–100), or why there is none';
-      html += '<div class="fix-table-wrap"><table class="fix-table"><tr><th>Candidate</th><th>Job</th>' +
-        (catId !== 'status' ? '<th>Status</th>' : '') + (catId === 'status' ? '<th>Status date</th>' : '') +
-        '<th>' + esc(head) + '</th></tr>' +
+      html = '<p class="fix-cat">' + plural(rows.length, 'candidate') + ' with "Assessment Completed" but no score in the export. ' +
+        'The tool judges them as usual, and the manager\'s email says "No score on file". If you find a score in Discovered, type it. ' +
+        'Choose <b>Retake needed</b> to put the candidate on the manager\'s list straight away with the next step "Arrange a retake".</p>' +
+        '<div class="fix-table-wrap"><table class="fix-table"><tr><th>Candidate</th><th>Job</th><th>Status</th><th>Score (0–100), or why there is none</th></tr>' +
         rows.map(function (a) {
           var o = state.overrides[a.key] || {};
-          var cell;
-          if (catId === 'status') {
-            var opts = Object.keys(rules.statuses).map(function (k) { return [k, rules.statuses[k].label]; })
-              .concat(Object.keys(rules.closedStatuses).map(function (k) { return [k, rules.closedStatuses[k].label]; }));
-            cell = '<select class="fix-in" data-key="' + esc(a.key) + '"><option value="">— skip —</option>' +
-              opts.map(function (p) { return '<option value="' + esc(p[0]) + '"' + (Core.keyOf(o.status) === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') + '</select>';
-          } else if (catId === 'date') {
-            cell = '<input type="date" class="fix-in" data-key="' + esc(a.key) + '" max="' + esc(state.reportDate) + '" value="' + esc(o.date || '') + '">';
-          } else {
-            var fl = o.scoreFlag || '';
-            cell = '<div class="score-cell"><input type="number" class="fix-in" data-key="' + esc(a.key) + '" min="0" max="100" step="1" inputmode="numeric" placeholder="score" value="' + esc(o.score || '') + '"' + (fl ? ' disabled' : '') + '>' +
-              '<select class="score-flag" data-key="' + esc(a.key) + '"><option value="">or…</option>' +
-              '<option value="notfound"' + (fl === 'notfound' ? ' selected' : '') + '>Score not found</option>' +
-              '<option value="retake"' + (fl === 'retake' ? ' selected' : '') + '>Retake needed</option></select></div>' +
-              '<input type="text" class="score-note' + (fl ? '' : ' hidden') + '" data-key="' + esc(a.key) + '" maxlength="80" placeholder="Reason (optional), e.g. test crashed" value="' + esc(o.scoreNote || '') + '">';
-          }
+          var fl = o.scoreFlag || '';
+          var cell = '<div class="score-cell"><input type="number" class="fix-in" data-key="' + esc(a.key) + '" min="0" max="100" step="1" inputmode="numeric" placeholder="score" value="' + esc(o.score || '') + '"' + (fl ? ' disabled' : '') + '>' +
+            '<select class="score-flag" data-key="' + esc(a.key) + '"><option value="">or…</option>' +
+            '<option value="notfound"' + (fl === 'notfound' ? ' selected' : '') + '>Score not found</option>' +
+            '<option value="retake"' + (fl === 'retake' ? ' selected' : '') + '>Retake needed</option></select></div>' +
+            '<input type="text" class="score-note' + (fl ? '' : ' hidden') + '" data-key="' + esc(a.key) + '" maxlength="80" placeholder="Reason (optional), e.g. test crashed" value="' + esc(o.scoreNote || '') + '">';
           return '<tr data-key="' + esc(a.key) + '"><td><b>' + esc(a.name || '(no name)') + '</b><div class="muted small">' + esc(a.email || '(no email)') + ' · line ' + esc(a.lines.join(', ')) + '</div></td>' +
-            '<td>' + esc(a.job || '—') + '</td>' +
-            (catId !== 'status' ? '<td>' + esc(a.statusLabel || a.statusRaw || '—') + '</td>' : '') +
-            (catId === 'status' ? '<td>' + esc(dateText(a)) + '</td>' : '') +
+            '<td>' + esc(a.job || '—') + '</td><td>' + esc(a.statusLabel || a.statusRaw || '—') + '</td>' +
             '<td>' + cell + '<div class="row-err"></div></td></tr>';
         }).join('') + '</table></div>';
-      if (catId === 'date') html += '<p class="fix-hint">Dates cannot be after the report date (' + esc(Core.formatDate(Core.toReportDate(state.reportDate))) + '). Check each candidate in Discovered.</p>';
-      if (catId === 'score') html += '<p class="fix-hint">The status says the assessment is completed, but the export has no score. Look the scores up in Discovered. ' +
-        'If there is no score, choose <b>Score not found</b> (the manager\'s email says so). If the assessment should be taken again, choose <b>Retake needed</b>: the candidate goes on the manager\'s list with the next step "Arrange a retake".</p>';
-      if (catId === 'status') html += '<p class="fix-hint">The status decides which follow-up applies. Check each candidate in Discovered.</p>';
     }
-    html += '<div style="margin-top:10px"><button type="button" class="link" id="fixSkipAll">Skip everything left and go to the emails</button></div>';
     // Tools for long lists: find a candidate, and fill every blank (visible) row at once.
     html = html.replace('</p>', '</p>' + fixToolsHtml(catId, rows.length));
     $('fixBody').innerHTML = html;
     wireFixTools(catId);
-
-    $('fixBack').classList.remove('hidden');
-    $('fixBack').disabled = !wiz.history.length;
-    $('fixSkip').classList.add('hidden');
-    $('fixSave').classList.remove('hidden');
-    $('fixSave').textContent = nextCat(catId) ? 'Save and continue →' : 'Save and finish →';
-    $('fixCreate').classList.add('hidden');
-    $('fixSkipAll').addEventListener('click', function () { goToSend(); });
-    if (catId === 'manager') wireManagerTable(rows);
+    wizardButtons(wiz.returnTo === 'summary' ? 'Save and go back →' : 'Save and continue →');
     if (catId === 'multi') wireMultiStep();
     if (catId === 'score') {
       Array.prototype.forEach.call($('fixBody').querySelectorAll('select.score-flag'), function (sel) {
@@ -1776,21 +1727,222 @@
         });
       });
     }
-    if (catId === 'attention' || catId === 'details') {
-      Array.prototype.forEach.call($('fixBody').querySelectorAll('.att-details'), function (det) {
-        var keep = det.querySelector('.att-keep'), rm = det.querySelector('.att-remove');
-        function sync() {
-          Array.prototype.forEach.call(det.querySelectorAll('.att-d'), function (i) { i.disabled = keep.checked || !!(rm && rm.checked); });
-        }
-        keep.addEventListener('change', function () { if (keep.checked && rm) rm.checked = false; sync(); });
-        if (rm) rm.addEventListener('change', function () { if (rm.checked) keep.checked = false; sync(); });
-        sync();
+    var first = $('fixBody').querySelector('.fix-in');
+    if (first) setTimeout(function () { first.focus(); }, 0);
+  }
+
+  /** The footer buttons of a screen with boxes to fill in. */
+  function wizardButtons(saveText) {
+    $('fixBack').classList.remove('hidden');
+    $('fixBack').disabled = !(wiz.history.length || (isExtra(wiz.cat) && wiz.returnTo));
+    $('fixSkip').classList.add('hidden');
+    $('fixSave').classList.remove('hidden');
+    $('fixSave').textContent = saveText;
+    $('fixCreate').classList.add('hidden');
+  }
+  function skipAllHtml() {
+    return '<div style="margin-top:10px"><button type="button" class="link" id="fixSkipAll">Skip everything left and go to the emails</button></div>';
+  }
+
+  /** Radio buttons for the rows of one candidate that disagree. */
+  function conflictPickHtml(a, name) {
+    var chosen = state.rowChoices[a.key];
+    var rowsList = a.conflictRows || [];
+    var managersDiffer = rowsList.some(function (r) { return Core.keyOf(r.manager) !== Core.keyOf(rowsList[0].manager); });
+    var guessLine = a.autoConflict ? a.autoConflict.line : null;
+    return '<div class="fix-pick" data-key="' + esc(a.key) + '">' +
+      rowsList.map(function (r) {
+        return '<label class="pick-opt"><input type="radio" name="' + name + '" value="' + r.line + '"' + (chosen !== 'hold' && Number(chosen) === r.line ? ' checked' : '') + '> ' +
+          '<b>' + esc(r.statusRaw || '(no status)') + '</b> · ' + esc(r.dateText) +
+          (managersDiffer ? ' · ' + esc(r.manager || 'no manager') : '') +
+          ' <span class="muted small">line ' + esc(r.lines.join(', ')) + '</span>' +
+          (r.line === guessLine ? ' <span class="tag">tool\'s guess</span>' : '') + '</label>';
+      }).join('') +
+      '<label class="pick-opt muted"><input type="radio" name="' + name + '" value=""' + (!chosen ? ' checked' : '') + '> Let the tool decide (the furthest step)</label>' +
+      '<label class="pick-opt muted"><input type="radio" name="' + name + '" value="hold"' + (chosen === 'hold' ? ' checked' : '') + '> Hold back until I check</label>' +
+      '</div>';
+  }
+
+  /** The fix for a candidate in "Needs your attention": edit a damaged row, fix a status or a date, or a next step. */
+  function attentionCellHtml(a, info) {
+    var o = state.overrides[a.key] || {};
+    var fix = info.fix;
+    var issue = fix === 'date' ? info.issue : null;
+    if (fix === 'row') {
+      var edited = state.rowEdits[info.line];
+      var vals = edited || info.rowGuess || {};
+      return '<button type="button" class="att-edit-btn">' + (edited ? 'Cancel edit' : 'Edit this row') + '</button>' +
+        '<div class="att-edit' + (edited ? '' : ' hidden') + '" data-line="' + esc(info.line) + '">' + ROW_FIELDS.map(function (f) {
+          return '<label><span>' + esc(f[1]) + '</span><input type="text" class="att-f" data-f="' + f[0] + '" value="' + esc(vals[f[0]] || '') + '"></label>';
+        }).join('') + '</div><div class="row-err"></div><div class="muted small">' + esc(edited ? 'Your corrected values. "Cancel edit" and save to go back to the file\'s values.' : info.next) + '</div>';
+    }
+    if (fix === 'status') {
+      var rulesNow = currentRules();
+      var raw = info.statusRaw, rawKey = Core.keyOf(raw);
+      var extra = settings.extraStatuses.filter(function (x) { return Core.keyOf(x.label) === rawKey; })[0];
+      var chosen = extra ? '__new' : (settings.statusAliases[rawKey] || '');
+      var near = closestStatus(raw);
+      var optList = function (obj) { return Object.keys(obj).filter(function (k) { return k !== rawKey; }).map(function (k) { return '<option value="' + esc(k) + '"' + (k === chosen ? ' selected' : '') + '>' + esc(obj[k].label) + '</option>'; }).join(''); };
+      return (near && near !== rawKey ? '<div class="att-picks"><button type="button" class="att-pick-status" data-v="' + esc(near) + '">Did you mean ' + esc(statusLabelOf(near)) + '?</button></div>' : '') +
+        '<select class="att-status" data-raw="' + esc(raw) + '"><option value="">— leave for now —</option>' +
+        '<optgroup label="Change it to">' + optList(rulesNow.statuses) + optList(rulesNow.closedStatuses) + '</optgroup>' +
+        '<option value="__new"' + (chosen === '__new' ? ' selected' : '') + '>Keep "' + esc(raw) + '" as a new status…</option></select>' +
+        '<div class="att-new' + (chosen === '__new' ? '' : ' hidden') + '">Stuck after more than <input type="number" class="att-days" min="0" max="365" value="' + esc(extra ? extra.thresholdDays : 7) + '"> days' +
+        '<input type="text" class="att-action" maxlength="80" placeholder="Next step, e.g. Chase the background check" value="' + esc(extra ? extra.action || '' : '') + '"></div>' +
+        '<div class="row-err"></div><div class="muted small">' + esc(info.next) + '</div>';
+    }
+    if (fix === 'details') return detailsCellHtml(a, info);
+    if (issue) {
+      var readings = info.readings || [];
+      return (issue === 'pick' ? '<div class="att-picks">' + readings.map(function (iso) {
+          return '<button type="button" class="att-pick" data-v="' + esc(iso) + '">' + esc(readingText(iso)) + '</button>';
+        }).join(readings.length > 1 ? ' <span class="muted small">or</span> ' : '') + '</div>' : '') +
+        '<input type="date" class="fix-in" data-key="' + esc(a.key) + '" max="' + esc(state.reportDate) + '" value="' + esc(o.date || '') + '"' + (o.dateOk ? ' disabled' : '') + '>' +
+        (issue === 'old' ? ' <label class="att-ok small"><input type="checkbox" class="fix-ok"' + (o.dateOk ? ' checked' : '') + '> Date is correct</label>' : '') +
+        '<div class="row-err"></div><div class="muted small">' + esc(info.next) + '</div>';
+    }
+    return '<span class="att-next">' + esc(info.next) + '</span>';
+  }
+
+  /**
+   * One thing to check for one candidate on "Please check": what is wrong, and the boxes to fix it.
+   * Returns { html, fixed (answered already), canFix (has a box), sig (what was offered) }.
+   */
+  function checkPartHtml(part, a, idx) {
+    var o = state.overrides[a.key] || {};
+    var why = [], cell = '', fixed = false, canFix = true, sig = part, attrs = '';
+    if (part === 'details') {
+      var di = detInfo(a);
+      fixed = di.fixed; why = di.info.reasons;
+      cell = detailsCellHtml(a, di.info);
+    } else if (part === 'conflict') {
+      fixed = !a.conflict;
+      why = a.reviewReasons.filter(function (r) { return /backwards|Conflicting rows|different hiring managers/.test(r); });
+      if (!why.length) why = ['Rows for this job disagree'];
+      cell = conflictPickHtml(a, 'pick-' + idx);
+    } else if (part === 'status') {
+      fixed = !!o.status; why = ['No status in the export'];
+      var rules = currentRules();
+      var opts = Object.keys(rules.statuses).map(function (k) { return [k, rules.statuses[k].label]; })
+        .concat(Object.keys(rules.closedStatuses).map(function (k) { return [k, rules.closedStatuses[k].label]; }));
+      cell = '<label class="pc-label">Status <select class="fix-in" data-key="' + esc(a.key) + '"><option value="">— skip —</option>' +
+        opts.map(function (p) { return '<option value="' + esc(p[0]) + '"' + (Core.keyOf(o.status) === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') + '</select></label>' +
+        '<div class="row-err"></div>';
+    } else if (part === 'date') {
+      fixed = !!o.date;
+      var orig = (a.original || {}).dateRaw;
+      why = [orig ? 'Status date "' + orig + '" could not be read' : 'No status date in the export'];
+      cell = '<label class="pc-label">Date they moved into this status <input type="date" class="fix-in" data-key="' + esc(a.key) + '" max="' + esc(state.reportDate) + '" value="' + esc(o.date || '') + '"></label>' +
+        '<div class="row-err"></div>';
+    } else {
+      var ai = attInfo(a), info = ai.info;
+      fixed = ai.fixed; why = info.reasons; canFix = !!info.fix;
+      sig = 'attention:' + (info.fix || '') + ':' + (info.issue || '');
+      if (info.fix === 'row' && state.rowEdits[info.line]) attrs = ' data-editing="1"';
+      cell = attentionCellHtml(a, info);
+    }
+    var html = '<div class="pc-part' + (fixed ? ' pc-fixed' : '') + '" data-part="' + part + '" data-key="' + esc(a.key) + '"' + attrs + '>' +
+      '<div class="pc-why">' + (fixed ? '<span class="tag good">fixed ✓</span> <span class="muted small">Was: </span>' : '') + why.map(esc).join('<br>') + '</div>' +
+      cell + '</div>';
+    return { html: html, fixed: fixed, canFix: canFix, sig: sig };
+  }
+
+  /** "Please check": every candidate the tool can't judge by itself, one row each, every fix in that row. */
+  function showCheckStep() {
+    var parts = checkParts();
+    SCREENS[0].cats.forEach(function (c) { wiz.keys['check:' + c] = parts[c].map(function (a) { return a.key; }); });
+    var rows = checkRows();
+    wiz.keys.check = rows.map(function (a) { return a.key; });
+    renderWizardChrome('check');
+    $('fixTitle').textContent = 'Please check';
+    $('fixError').textContent = wiz.checkNote || '';
+    wiz.checkNote = '';
+    var inPart = {};
+    SCREENS[0].cats.forEach(function (c) { parts[c].forEach(function (a) { (inPart[a.key] = inPart[a.key] || []).push(c); }); });
+    wiz.checkShown = {};
+    var nOpen = 0, nFixed = 0, nNext = 0;
+    var body = rows.map(function (a, idx) {
+      var ps = inPart[a.key].map(function (c) { return checkPartHtml(c, a, idx); });
+      wiz.checkShown[a.key] = ps.map(function (p) { return p.sig; });
+      var allFixed = ps.every(function (p) { return p.fixed; });
+      var open = ps.some(function (p) { return !p.fixed && p.canFix; });
+      if (allFixed) nFixed++; else if (open) nOpen++; else nNext++;
+      return '<tr data-key="' + esc(a.key) + '"' + (open ? ' data-possible' : '') + (allFixed ? ' class="att-fixed"' : '') + '>' +
+        '<td><b>' + esc(a.name || '(no name)') + '</b>' + (allFixed && !a.removedRow ? ' <span class="tag good">fixed ✓</span>' : '') +
+        '<div class="muted small">' + esc(a.email || '(no email)') + ' · line ' + esc((a.lines || []).join(', ')) + '</div></td>' +
+        '<td>' + esc(a.job || '—') + '</td><td>' + esc(a.statusLabel || a.statusRaw || '—') + '</td>' +
+        '<td class="pc-cell">' + ps.map(function (p) { return p.html; }).join('') + '</td></tr>';
+    }).join('');
+    var html = '<p class="fix-cat">' + plural(rows.length, 'candidate') + ' the tool could not judge by itself, so they are <b>not</b> in the managers\' emails yet. ' +
+      (nOpen ? 'Look them up in Discovered and fill in what you know; <b>leave a box blank to skip it</b>. ' : '') +
+      (nFixed ? nFixed + ' fixed (marked ✓): you can still change your answer. ' : '') +
+      (nNext ? 'For ' + plural(nNext, 'other') + ', the next step says what to do.' : '') + '</p>' +
+      fixToolsHtml('check', rows.length) +
+      '<div class="fix-table-wrap"><table class="fix-table att-table"><tr><th>Candidate</th><th>Job</th><th>Status</th><th>What to check, and the fix</th></tr>' +
+      body + '</table></div>' +
+      '<p class="fix-hint">Dates cannot be after the report date (' + esc(Core.formatDate(Core.toReportDate(state.reportDate))) + '). ' +
+      'What you type is used for this report only; the export file is not changed. Candidates who are finished (rejected, hired...) are not listed.</p>' +
+      skipAllHtml();
+    $('fixBody').innerHTML = html;
+    wireFixTools('check');
+    wireDetailBoxes();
+    wizardButtons(nextCat('check') ? 'Save and continue →' : 'Save and finish →');
+    $('fixSkipAll').addEventListener('click', function () { goToSend(); });
+    var first = $('fixBody').querySelector('.fix-in, .att-d');
+    if (first) setTimeout(function () { first.focus(); }, 0);
+  }
+  /** "Keep as is" and "Remove this row" switch the boxes of a missing email or name off. */
+  function wireDetailBoxes() {
+    Array.prototype.forEach.call($('fixBody').querySelectorAll('.att-details'), function (det) {
+      var keep = det.querySelector('.att-keep'), rm = det.querySelector('.att-remove');
+      function sync() {
+        Array.prototype.forEach.call(det.querySelectorAll('.att-d'), function (i) { i.disabled = keep.checked || !!(rm && rm.checked); });
+      }
+      keep.addEventListener('change', function () { if (keep.checked && rm) rm.checked = false; sync(); });
+      if (rm) rm.addEventListener('change', function () { if (rm.checked) keep.checked = false; sync(); });
+      sync();
+    });
+  }
+  /** Candidates on "Please check" with something new to fix since the screen was drawn (after saving). */
+  function newOnCheck() {
+    var parts = checkParts(), n = 0, counted = {};
+    SCREENS[0].cats.forEach(function (c) {
+      parts[c].forEach(function (a) {
+        if (counted[a.key]) return;
+        var live = c === 'details' ? idIssues(a).length > 0 : c === 'attention' ? !!attentionFix(a) : catById(c).need(a);
+        if (!live) return;
+        var sig = c === 'attention' ? 'attention:' + attentionFix(a) + ':' + (attentionFix(a) === 'date' ? dateIssue(a) : '') : c;
+        if ((wiz.checkShown[a.key] || []).indexOf(sig) === -1) { counted[a.key] = true; n++; }
       });
+    });
+    return n;
+  }
+
+  /** "Hiring managers": who gets the candidates with no manager, and every manager's email address. */
+  function showManagersStep() {
+    var unassigned = rowsFor('manager');
+    wiz.keys.manager = unassigned.map(function (a) { return a.key; });
+    var mgrs = managersInFile();
+    renderWizardChrome('managers');
+    $('fixTitle').textContent = 'Hiring managers';
+    $('fixError').textContent = '';
+    var html = '';
+    if (unassigned.length) {
+      html += '<h4 class="sum-head">Who gets these candidates?</h4>' +
+        '<p class="fix-cat">' + plural(unassigned.length, 'candidate') + ' with no hiring manager in the export, grouped by job. ' +
+        'Choose a manager for each, or use <b>Set all to</b> for a whole job; leave it on "skip" to decide later. They are not in any email until they have a manager.</p>' +
+        fixToolsHtml('managers', unassigned.length + mgrs.length) +
+        '<div id="mgrPart">' + managerTableHtml(unassigned) + '</div>';
     }
-    if (catId === 'emails') {
-      var om = $('fixOnlyMissing');
-      if (om) om.addEventListener('change', function () { $('fixFilter').dispatchEvent(new Event('input')); });
-    }
+    html += '<div id="emPart">' + (mgrs.length ? '<h4 class="sum-head">Email addresses</h4>' +
+      emailsStepHtml(mgrs).replace('</p>', '</p>' + (unassigned.length ? '' : fixToolsHtml('managers', mgrs.length))) : '') + '</div>' + skipAllHtml();
+    $('fixBody').innerHTML = html;
+    wireFixTools('managers');
+    if (unassigned.length) wireManagerTable();
+    var om = $('fixOnlyMissing');
+    if (om) om.addEventListener('change', function () { $('fixFilter').dispatchEvent(new Event('input')); });
+    wizardButtons(nextCat('managers') ? 'Save and continue →' : 'Save and finish →');
+    $('fixSkipAll').addEventListener('click', function () { goToSend(); });
     var first = $('fixBody').querySelector('.fix-in');
     if (first) setTimeout(function () { first.focus(); }, 0);
   }
@@ -1799,21 +1951,20 @@
   function fixToolsHtml(catId, n) {
     var rules = currentRules();
     var bulk = '';
-    if (catId === 'date') {
-      bulk = '<span class="fix-bulk">Fill blank rows with <input type="date" id="fixBulk" max="' + esc(state.reportDate) + '"> <button type="button" id="fixBulkApply">Fill</button></span>';
-    } else if (catId === 'status') {
+    if (catId === 'managers') {
+      bulk = '<label class="fix-bulk"><input type="checkbox" id="fixOnlyMissing"> Only show what is missing</label>';
+    }
+    if (catId === 'check') {
+      // "Fill blank ..." only for the kinds of box on the screen (wiz.keys was set just before).
+      var nStatus = (wiz.keys['check:status'] || []).length, nDate = (wiz.keys['check:date'] || []).length;
       var opts = Object.keys(rules.statuses).map(function (k) { return [k, rules.statuses[k].label]; })
         .concat(Object.keys(rules.closedStatuses).map(function (k) { return [k, rules.closedStatuses[k].label]; }));
-      bulk = '<span class="fix-bulk">Fill blank rows with <select id="fixBulk"><option value="">choose…</option>' +
-        opts.map(function (p) { return '<option value="' + esc(p[0]) + '">' + esc(p[1]) + '</option>'; }).join('') +
-        '</select> <button type="button" id="fixBulkApply">Fill</button></span>';
-    }
-    if (catId === 'emails') {
-      bulk = '<label class="fix-bulk"><input type="checkbox" id="fixOnlyMissing"> Only show missing addresses</label>';
-    }
-    if (catId === 'attention') {
-      var nPick = rowsFor('attention').filter(function (a) { return dateIssue(a) === 'pick'; }).length;
+      var nPick = rowsFor('attention', true).filter(function (a) { return dateIssue(a) === 'pick'; }).length;
       bulk = '<label class="fix-bulk"><input type="checkbox" id="fixOnlyPossible"> Only show rows I can fix</label>' +
+        (nStatus > 1 ? '<span class="fix-bulk">Fill blank statuses with <select id="fixBulkStatus"><option value="">choose…</option>' +
+          opts.map(function (p) { return '<option value="' + esc(p[0]) + '">' + esc(p[1]) + '</option>'; }).join('') +
+          '</select> <button type="button" class="fixBulkApply" data-part="status">Fill</button></span>' : '') +
+        (nDate > 1 ? '<span class="fix-bulk">Fill blank status dates with <input type="date" id="fixBulkDate" max="' + esc(state.reportDate) + '"> <button type="button" class="fixBulkApply" data-part="date">Fill</button></span>' : '') +
         // The file has no majority (decision 47), so there is no "usual" reading: offer both (QA).
         (nPick ? '<span class="fix-pickall">Fill all ' + nPick + ' blank dates: <button type="button" class="fixPickAll" data-i="0" title="e.g. 05/11/2026 = 11 May 2026">month-first (US)</button> ' +
           '<button type="button" class="fixPickAll" data-i="1" title="e.g. 05/11/2026 = 5 Nov 2026">day-first (UK)</button></span>' : '');
@@ -1823,10 +1974,10 @@
       bulk = '<label class="fix-bulk"><input type="checkbox" id="fixOnlyPossible"> Only show possible errors</label>' +
         (nSuggest ? '<button type="button" id="fixDeleteSuggested">Delete all suggested (' + nSuggest + ')</button>' : '');
     }
-    var noun = catId === 'emails' ? 'manager' : 'candidate';
+    var noun = catId === 'managers' ? 'row' : 'candidate';
     var many = catId === 'multi' ? 'people' : null;
     if (catId === 'multi') noun = 'person';
-    return '<div class="fix-tools"><input type="search" id="fixFilter" placeholder="' + (catId === 'emails' ? 'Find a manager…' : 'Find a candidate (name, email or job)…') + '" autocomplete="off">' +
+    return '<div class="fix-tools"><input type="search" id="fixFilter" placeholder="' + (catId === 'managers' ? 'Find a candidate, job or manager…' : 'Find a candidate (name, email or job)…') + '" autocomplete="off">' +
       '<span class="muted small" id="fixShown">' + plural(n, noun, many) + '</span>' + bulk + '</div>';
   }
 
@@ -1849,7 +2000,7 @@
         var any = Array.prototype.some.call(body.querySelectorAll('tr[data-key][data-job="' + cssEsc(job) + '"]'), function (tr) { return !tr.classList.contains('hidden'); });
         g.classList.toggle('hidden', !any);
       });
-      $('fixShown').textContent = q || onlyPossible ? shown + ' of ' + candidateRows().length + ' shown (the rest are kept, just hidden)' : plural(candidateRows().length, catId === 'emails' ? 'manager' : catId === 'multi' ? 'person' : 'candidate', catId === 'multi' ? 'people' : null);
+      $('fixShown').textContent = q || onlyPossible ? shown + ' of ' + candidateRows().length + ' shown (the rest are kept, just hidden)' : plural(candidateRows().length, catId === 'managers' ? 'row' : catId === 'multi' ? 'person' : 'candidate', catId === 'multi' ? 'people' : null);
     });
     filter.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
     Array.prototype.forEach.call(body.querySelectorAll('.fixPickAll'), function (pickAll) {
@@ -1858,7 +2009,7 @@
         candidateRows().forEach(function (tr) {
           if (tr.classList.contains('hidden')) return;
           var picks = tr.querySelectorAll('.att-pick');   // [month-first, day-first]
-          var inp = tr.querySelector('.fix-in');
+          var inp = picks.length ? picks[0].closest('.pc-part, td').querySelector('.fix-in') : null;
           if (picks.length === 2 && inp && !inp.value && !inp.disabled) { inp.value = picks[idx].getAttribute('data-v'); filled++; }
         });
         toast(filled ? 'Filled ' + plural(filled, 'date') + ' ' + (idx ? 'day-first' : 'month-first') + '. Check them, then save' : 'No blank dates to fill');
@@ -1866,13 +2017,13 @@
     });
     Array.prototype.forEach.call(body.querySelectorAll('.att-pick'), function (b) {
       b.addEventListener('click', function () {
-        var inp = b.closest('td').querySelector('.fix-in');
+        var inp = b.closest('.pc-part, td').querySelector('.fix-in');
         if (inp && !inp.disabled) { inp.value = b.getAttribute('data-v'); inp.classList.remove('invalid'); }
       });
     });
     Array.prototype.forEach.call(body.querySelectorAll('.att-edit-btn'), function (b) {
       b.addEventListener('click', function () {
-        var tr = b.closest('tr'), form = tr.querySelector('.att-edit');
+        var tr = b.closest('.pc-part, tr'), form = tr.querySelector('.att-edit');
         var open = form.classList.toggle('hidden') === false;
         if (open) tr.setAttribute('data-editing', '1'); else tr.removeAttribute('data-editing');
         b.textContent = open ? 'Cancel edit' : 'Edit this row';
@@ -1881,33 +2032,36 @@
     });
     Array.prototype.forEach.call(body.querySelectorAll('.att-status'), function (sel) {
       sel.addEventListener('change', function () {
-        sel.closest('td').querySelector('.att-new').classList.toggle('hidden', sel.value !== '__new');
+        sel.closest('.pc-part, td').querySelector('.att-new').classList.toggle('hidden', sel.value !== '__new');
       });
     });
     Array.prototype.forEach.call(body.querySelectorAll('.att-pick-status'), function (b) {
       b.addEventListener('click', function () {
-        var sel = b.closest('td').querySelector('.att-status');
+        var sel = b.closest('.pc-part, td').querySelector('.att-status');
         sel.value = b.getAttribute('data-v');
         sel.dispatchEvent(new Event('change'));
       });
     });
     Array.prototype.forEach.call(body.querySelectorAll('.fix-ok'), function (c) {
       c.addEventListener('change', function () {
-        var inp = c.closest('td').querySelector('.fix-in');
+        var inp = c.closest('.pc-part, td').querySelector('.fix-in');
         if (inp) { inp.disabled = c.checked; if (c.checked) inp.value = ''; }
       });
     });
-    var apply = $('fixBulkApply');
-    if (apply) apply.addEventListener('click', function () {
-      var v = $('fixBulk').value;
-      if (!v) { toast(catId === 'date' ? 'Pick a date first' : 'Choose a status first'); return; }
-      var filled = 0;
-      candidateRows().forEach(function (tr) {
-        if (tr.classList.contains('hidden')) return;
-        var inp = tr.querySelector('.fix-in');
-        if (inp && !inp.value) { inp.value = v; filled++; }
+    // "Please check": fill every blank status, or every blank status date, in the rows shown.
+    Array.prototype.forEach.call(body.querySelectorAll('.fixBulkApply'), function (apply) {
+      apply.addEventListener('click', function () {
+        var part = apply.getAttribute('data-part');
+        var v = $(part === 'date' ? 'fixBulkDate' : 'fixBulkStatus').value;
+        if (!v) { toast(part === 'date' ? 'Pick a date first' : 'Choose a status first'); return; }
+        var filled = 0;
+        candidateRows().forEach(function (tr) {
+          if (tr.classList.contains('hidden')) return;
+          var inp = tr.querySelector('.pc-part[data-part="' + part + '"] .fix-in');
+          if (inp && !inp.value) { inp.value = v; filled++; }
+        });
+        toast(filled ? 'Filled ' + plural(filled, 'blank row') + '. Check them, then save' : 'No blank rows to fill');
       });
-      toast(filled ? 'Filled ' + plural(filled, 'blank row') + '. Check them, then save' : 'No blank rows to fill');
     });
   }
 
@@ -1933,7 +2087,7 @@
       g.apps.forEach(function (a) {
         var current = settings.assignments[a.key] || saved || '';
         var from = settings.assignments[a.key] ? 'chosen by you earlier' : saved ? 'from your saved rule' : '';
-        html += '<tr data-key="' + esc(a.key) + '" data-job="' + esc(k) + '"><td><b>' + esc(a.name || '(no name)') + '</b><div class="muted small">' + esc(a.email || '(no email)') + ' · line ' + esc(a.lines.join(', ')) + '</div></td>' +
+        html += '<tr data-key="' + esc(a.key) + '" data-job="' + esc(k) + '"' + (current ? '' : ' data-possible="1"') + '><td><b>' + esc(a.name || '(no name)') + '</b><div class="muted small">' + esc(a.email || '(no email)') + ' · line ' + esc(a.lines.join(', ')) + '</div></td>' +
           '<td>' + esc(a.statusLabel || a.statusRaw || '—') + '</td>' +
           '<td><select class="fix-in" data-key="' + esc(a.key) + '">' + managerOptions(current).replace('Choose a manager…', '— skip —') + '</select>' +
           (from ? '<div class="muted small">' + esc(from) + '</div>' : '') + '<div class="row-err"></div></td></tr>';
@@ -1957,12 +2111,13 @@
     if (!box) return;
     var typed = {};
     Array.prototype.forEach.call(box.querySelectorAll('input[data-mgr]'), function (i) { typed[i.getAttribute('data-mgr')] = i.value; });
-    var names = [];
+    var names = [], listed = {};
+    Array.prototype.forEach.call($('fixBody').querySelectorAll('.em-in'), function (i) { listed[Core.keyOf(i.getAttribute('data-mgr'))] = true; });
     Array.prototype.forEach.call($('fixBody').querySelectorAll('select.fix-in'), function (s) {
-      if (s.value && s.value !== '__new' && names.indexOf(s.value) === -1) names.push(s.value);
+      if (s.value && s.value !== '__new' && names.indexOf(s.value) === -1 && !listed[Core.keyOf(s.value)]) names.push(s.value);
     });
     if (!names.length) { box.innerHTML = ''; return; }
-    box.innerHTML = '<h4>Email addresses <span class="muted small">(optional, used in the "To" line)</span></h4>' +
+    box.innerHTML = '<h4>Email addresses for the managers you chose <span class="muted small">(optional, used in the "To" line)</span></h4>' +
       names.map(function (n) {
         var rec = findManager(n);
         var v = typed.hasOwnProperty(n) ? typed[n] : (rec ? rec.email : '');
@@ -2120,15 +2275,10 @@
   }
 
   // ---- save the whole screen ----
-  function wizardSave() {
-    if (wiz.summary || !wiz.cat) return;
-    var catId = wiz.cat;
-    var body = $('fixBody');
+  /** Checks the boxes inside one element (a row, or one fix on "Please check"); returns how many are wrong. */
+  function validateEl(el, catId) {
     var errors = 0;
-    var inputs = Array.prototype.slice.call(body.querySelectorAll('.fix-in'));
-
-    // Validate every row first; nothing is saved if any row is wrong.
-    inputs.forEach(function (inp) {
+    Array.prototype.forEach.call(el.querySelectorAll('.fix-in'), function (inp) {
       var msg = '';
       var v = String(inp.value || '').trim();
       if (v && (catId === 'date' || catId === 'attention')) {
@@ -2140,64 +2290,227 @@
         var n = Number(v);
         if (!/^\d+(\.\d+)?$/.test(v) || n < 0 || n > 100) msg = 'Enter 0 to 100';
       }
-      var err = inp.parentNode.querySelector('.row-err');
+      var holder = inp.closest('.pc-part') || inp.closest('td') || inp.parentNode;
+      var err = holder.querySelector('.row-err');
       if (err) err.textContent = msg;
       inp.classList.toggle('invalid', !!msg);
       if (msg) errors++;
     });
     if (catId === 'attention' || catId === 'details') {
-      Array.prototype.forEach.call(body.querySelectorAll('tr[data-key]'), function (tr) {
-        var msg = '';
-        var sel = tr.querySelector('.att-status');
-        if (sel && sel.value === '__new') {
-          var dv = String(tr.querySelector('.att-days').value || '').trim();
-          if (!/^\d+$/.test(dv) || +dv > 365) msg = 'Enter the number of days (0 to 365)';
-        }
-        Array.prototype.forEach.call(tr.querySelectorAll('.att-d'), function (i) {
-          var v = i.value.trim(), f = i.getAttribute('data-f'), bad = '';
-          if (v && f === 'email' && !EMAIL_RE.test(v)) bad = 'Not an email address';
-          if (v && f === 'score' && (!/^\d+(\.\d+)?$/.test(v) || +v > 100)) bad = 'Enter a score from 0 to 100';
-          i.classList.toggle('invalid', !!bad);
-          if (bad) msg = bad;
-        });
-        if (tr.getAttribute('data-editing')) {
-          var nm = tr.querySelector('.att-f[data-f="name"]').value.trim();
-          var st = tr.querySelector('.att-f[data-f="status"]').value.trim();
-          var dt = tr.querySelector('.att-f[data-f="date"]').value.trim();
-          if (!nm || !st || !dt) msg = 'Name, status and status date are needed';
-          else if (!Core.parseDate(dt).date) msg = 'The status date is not a date the tool can read';
-        }
-        if (!msg) return;
-        var err = tr.querySelector('.row-err');
-        if (err) err.textContent = msg;
-        errors++;
+      var msg = '';
+      var sel = el.querySelector('.att-status');
+      if (sel && sel.value === '__new') {
+        var dv = String(el.querySelector('.att-days').value || '').trim();
+        if (!/^\d+$/.test(dv) || +dv > 365) msg = 'Enter the number of days (0 to 365)';
+      }
+      Array.prototype.forEach.call(el.querySelectorAll('.att-d'), function (i) {
+        var v = i.value.trim(), f = i.getAttribute('data-f'), bad = '';
+        if (v && f === 'email' && !EMAIL_RE.test(v)) bad = 'Not an email address';
+        if (v && f === 'score' && (!/^\d+(\.\d+)?$/.test(v) || +v > 100)) bad = 'Enter a score from 0 to 100';
+        i.classList.toggle('invalid', !!bad);
+        if (bad) msg = bad;
       });
+      if (el.getAttribute('data-editing')) {
+        var nm = el.querySelector('.att-f[data-f="name"]').value.trim();
+        var st = el.querySelector('.att-f[data-f="status"]').value.trim();
+        var dt = el.querySelector('.att-f[data-f="date"]').value.trim();
+        if (!nm || !st || !dt) msg = 'Name, status and status date are needed';
+        else if (!Core.parseDate(dt).date) msg = 'The status date is not a date the tool can read';
+      }
+      if (msg) {
+        var e2 = el.querySelector('.row-err');
+        if (e2) e2.textContent = msg;
+        errors++;
+      }
     }
-    if (errors) {
-      $('fixError').textContent = plural(errors, 'row needs', 'rows need') + ' fixing (marked in red), or clear them to skip.';
+    return errors;
+  }
+  function showSaveErrors(errors) {
+    $('fixError').textContent = plural(errors, 'row needs', 'rows need') + ' fixing (marked in red), or clear them to skip.';
+  }
+
+  /** Saves a status or a date typed for one candidate; returns 1 if one was given. */
+  function saveFieldEl(catId, el) {
+    var inp = el.querySelector('.fix-in');
+    if (!inp) return 0;
+    var key = inp.getAttribute('data-key');
+    var v = String(inp.value || '').trim();
+    var o = state.overrides[key] || {};
+    var field = catId === 'status' ? 'status' : 'date';
+    var n = 0;
+    if (v) { o[field] = v; wiz.handled[catId + '|' + key] = 'saved'; n = 1; }
+    else { delete o[field]; wiz.handled[catId + '|' + key] = 'skipped'; }
+    if (Object.keys(o).length) state.overrides[key] = o; else delete state.overrides[key];
+    return n;
+  }
+  /** Saves the row picked for a candidate whose rows disagree (or "let the tool decide", or "hold back"). */
+  function saveConflictEl(el) {
+    var box = el.classList.contains('fix-pick') ? el : el.querySelector('.fix-pick');
+    if (!box) return 0;
+    var key = box.getAttribute('data-key');
+    var picked = box.querySelector('input[type=radio]:checked');
+    var v = picked ? picked.value : '';
+    if (!v) { delete state.rowChoices[key]; wiz.handled['conflict|' + key] = 'skipped'; return 0; }
+    state.rowChoices[key] = v === 'hold' ? 'hold' : Number(v);
+    wiz.handled['conflict|' + key] = v === 'hold' ? 'skipped' : 'saved';
+    return v === 'hold' ? 0 : 1;
+  }
+  /** Saves one candidate's fix from "Needs your attention"; returns { n, settings } (settings: Settings changed). */
+  function saveAttentionEl(el, key) {
+    wiz.attText = wiz.attText || {};
+    var form = el.querySelector('.att-edit');
+    if (form) {
+      var line = form.getAttribute('data-line');
+      if (el.getAttribute('data-editing')) {
+        var vals = {};
+        Array.prototype.forEach.call(form.querySelectorAll('.att-f'), function (i) { vals[i.getAttribute('data-f')] = i.value.trim(); });
+        state.rowEdits[line] = vals;
+        return { n: 1 };
+      }
+      if (state.rowEdits[line]) delete state.rowEdits[line];   // "Cancel edit" on a saved correction: back to the file's values
+      return { n: 0 };
+    }
+    var det = el.querySelector('.att-details');
+    if (det) return { n: saveDetailsRow(det, 'attention', key) };
+    var sel = el.querySelector('.att-status');
+    if (sel) {
+      var changed = false;
+      var raw = sel.getAttribute('data-raw'), rawKey = Core.keyOf(raw);
+      var hadExtra = settings.extraStatuses.some(function (x) { return Core.keyOf(x.label) === rawKey; });
+      var hadAlias = !!settings.statusAliases[rawKey];
+      // Whatever was saved before for this spelling is replaced (or, with "leave for now", removed).
+      settings.extraStatuses = settings.extraStatuses.filter(function (x) { return Core.keyOf(x.label) !== rawKey; });
+      delete settings.statusAliases[rawKey];
+      if ((hadExtra || hadAlias) && !sel.value) { changed = true; delete wiz.attText[key]; }
+      if (sel.value === '__new') {
+        var days = parseInt(el.querySelector('.att-days').value, 10);
+        var action = el.querySelector('.att-action').value.trim();
+        settings.extraStatuses.push({ label: raw, thresholdDays: days, action: action });
+        wiz.attText[key] = 'New status "' + raw + '": stuck after ' + plural(days, 'day') + (action ? ', next step "' + action + '"' : '') + ' (remembered)';
+      } else if (sel.value) {
+        settings.statusAliases[rawKey] = sel.value;
+        wiz.attText[key] = 'Status "' + raw + '" → ' + statusLabelOf(sel.value) + ' (spelling remembered)';
+      }
+      if (sel.value) { wiz.handled['attention|' + key] = 'saved'; return { n: 1, settings: true }; }
+      wiz.handled['attention|' + key] = 'skipped';
+      return { n: 0, settings: changed };
+    }
+    var inp = el.querySelector('input.fix-in');
+    if (!inp) return { n: 0 };   // next step only: nothing to save
+    var v = String(inp.value || '').trim();
+    var ok = el.querySelector('input.fix-ok');
+    var o = state.overrides[key] || {};
+    delete o.date; delete o.dateOk;
+    if (v) o.date = v; else if (ok && ok.checked) o.dateOk = true;
+    var n = o.date || o.dateOk ? 1 : 0;
+    wiz.handled['attention|' + key] = n ? 'saved' : 'skipped';
+    if (Object.keys(o).length) state.overrides[key] = o; else delete state.overrides[key];
+    return { n: n };
+  }
+
+  /** "Please check": every fix on the screen is checked, then saved together. */
+  function saveCheck() {
+    var body = $('fixBody');
+    var parts = Array.prototype.slice.call(body.querySelectorAll('.pc-part'));
+    var errors = 0;
+    parts.forEach(function (p) { errors += validateEl(p, p.getAttribute('data-part')); });
+    if (errors) { showSaveErrors(errors); return; }
+    var saved = 0, settingsChanged = false;
+    parts.forEach(function (p) {
+      var part = p.getAttribute('data-part'), key = p.getAttribute('data-key');
+      if (part === 'details') { var det = p.querySelector('.att-details'); if (det) saved += saveDetailsRow(det, 'details', key); }
+      else if (part === 'conflict') saved += saveConflictEl(p);
+      else if (part === 'status' || part === 'date') saved += saveFieldEl(part, p);
+      else { var r = saveAttentionEl(p, key); saved += r.n; if (r.settings) settingsChanged = true; }
+    });
+    if (settingsChanged) saveSettings();
+    render();   // recompute with the new values (lists stay held back)
+    toast(saved ? 'Saved ' + plural(saved, 'answer') : 'Nothing filled in');
+    // An answer can bring up something else to check (a typed status shows the date is in the future...).
+    var fresh = newOnCheck();
+    if (fresh) {
+      wiz.checkNote = 'Your answers brought up ' + plural(fresh, 'more thing') + ' to check, shown below. Fill it in, or save again to skip it.';
+      showCheckStep();
       return;
     }
+    afterSave('check');
+  }
+
+  /** Who gets the candidates with no manager (remember-for-job rules first, then one-off picks). */
+  function saveManagerPicks(body) {
+    var savedCount = 0;
+    var groups = wiz.mgrGroups || {};
+    Object.keys(groups).forEach(function (job) {
+      var grpRow = body.querySelector('tr.grp[data-job="' + cssEsc(job) + '"]');
+      var remember = grpRow && grpRow.querySelector('.grp-remember');
+      var picks = Array.prototype.map.call(body.querySelectorAll('tr[data-key][data-job="' + cssEsc(job) + '"] select.fix-in'), function (s) { return s.value; })
+        .filter(function (v) { return v && v !== '__new'; });
+      var grpSel = grpRow && grpRow.querySelector('.grp-sel');
+      // The job-wide manager: the "set all" choice, or the single pick when everyone got the same one.
+      var jobManager = grpSel && grpSel.value && grpSel.value !== '__new' ? grpSel.value :
+        (picks.length && picks.every(function (p) { return p === picks[0]; }) ? picks[0] : '');
+      if (job && remember && remember.checked && jobManager) {
+        settings.jobDefaults[job] = { job: groups[job].job, manager: findManager(jobManager) ? findManager(jobManager).name : jobManager };
+      } else if (job && remember && !remember.checked && settings.jobDefaults[job]) {
+        delete settings.jobDefaults[job];
+      }
+      groups[job].apps.forEach(function (a) {
+        var s = body.querySelector('select.fix-in[data-key="' + cssEsc(a.key) + '"]');
+        var v = s ? s.value : '';
+        var coveredByJob = job && remember && remember.checked && jobManager && v === jobManager;
+        if (v && v !== '__new' && !coveredByJob) settings.assignments[a.key] = v;
+        else if (!v || coveredByJob) delete settings.assignments[a.key];
+        if (v && v !== '__new') { wiz.handled['manager|' + a.key] = 'saved'; savedCount++; }
+        else wiz.handled['manager|' + a.key] = 'skipped';
+      });
+    });
+    Array.prototype.forEach.call(body.querySelectorAll('#fixEmails input[data-mgr]'), function (i) {
+      if (!String(i.value || '').trim() && !findManager(i.getAttribute('data-mgr'))) return;   // QA R4-13
+      upsertManager(i.getAttribute('data-mgr'), i.value);
+    });
+    return savedCount;
+  }
+  /** Saves the managers' email addresses typed or changed; returns { added, changed }. */
+  function saveManagerEmails(inputs) {
+    var added = 0, changed = 0;
+    inputs.forEach(function (inp) {
+      var name = inp.getAttribute('data-mgr');
+      var v = String(inp.value || '').trim();
+      var rec = findManager(name);
+      var old = rec ? rec.email || '' : '';
+      if (v === old && rec) return;
+      if (!v && !rec) return;   // a blank box adds nothing to Settings (QA R4-13)
+      if (!old && v) added++; else if (v !== old) changed++;
+      upsertManager(name, v);
+    });
+    return { added: added, changed: changed };
+  }
+  function saveManagers() {
+    var mgrPart = $('mgrPart'), emPart = $('emPart');
+    var errors = emPart ? validateEl(emPart, 'emails') : 0;
+    var fe = $('fixEmails');
+    if (fe) errors += validateEl(fe, 'emails');
+    if (errors) { showSaveErrors(errors); return; }
+    var picked = mgrPart ? saveManagerPicks(mgrPart) : 0;
+    var em = emPart ? saveManagerEmails(Array.prototype.slice.call(emPart.querySelectorAll('.em-in'))) : { added: 0, changed: 0 };
+    saveSettings();
+    render();
+    var said = [picked ? plural(picked, 'manager') + ' chosen' : '', em.added ? plural(em.added, 'address', 'addresses') + ' added' : '', em.changed ? em.changed + ' changed' : ''].filter(Boolean);
+    toast(said.length ? said.join(', ') : 'No changes');
+    afterSave('managers');
+  }
+
+  function wizardSave() {
+    if (wiz.summary || !wiz.cat) return;
+    var catId = wiz.cat;
+    if (catId === 'check') { saveCheck(); return; }
+    if (catId === 'managers') { saveManagers(); return; }
+    var body = $('fixBody');
+    var errors = 0;
+    Array.prototype.forEach.call(body.querySelectorAll('tr[data-key]'), function (tr) { errors += validateEl(tr, catId); });
+    if (errors) { showSaveErrors(errors); return; }
 
     var savedCount = 0;
-    if (catId === 'emails') {
-      var added = 0, changed = 0;
-      inputs.forEach(function (inp) {
-        var name = inp.getAttribute('data-mgr');
-        var v = String(inp.value || '').trim();
-        var rec = findManager(name);
-        var old = rec ? rec.email || '' : '';
-        if (v === old && rec) return;
-        if (!v && !rec) return;   // a blank box adds nothing to Settings (QA R4-13)
-        if (!old && v) added++; else if (v !== old) changed++;
-        upsertManager(name, v);
-      });
-      render();
-      toast(added || changed ? [added ? plural(added, 'address', 'addresses') + ' added' : '', changed ? changed + ' changed' : ''].filter(Boolean).join(', ') : 'No changes');
-      var nxe = nextCat(catId);
-      wiz.history.push(catId);
-      if (nxe) { wiz.cat = nxe; showWizardStep(); } else { wiz.cat = null; wiz.summary = true; showWizardSummary(); }
-      return;
-    }
     if (catId === 'multi') {
       var before = Object.keys(state.removedLines).length;
       Array.prototype.forEach.call(body.querySelectorAll('.multi-line'), function (box) {
@@ -2208,108 +2521,11 @@
       var after = Object.keys(state.removedLines).length;
       render();
       toast(after ? plural(after, 'row') + ' removed from this report' + (after !== before ? '' : ' (no change)') : 'All rows kept');
-      var nx = nextCat(catId);
-      wiz.history.push(catId);
-      if (nx) { wiz.cat = nx; showWizardStep(); } else { wiz.cat = null; wiz.summary = true; showWizardSummary(); }
+      afterSave(catId);
       return;
     }
     if (catId === 'conflict') {
-      Array.prototype.forEach.call(body.querySelectorAll('.fix-pick'), function (box) {
-        var key = box.getAttribute('data-key');
-        var picked = box.querySelector('input[type=radio]:checked');
-        var v = picked ? picked.value : '';
-        if (v) { state.rowChoices[key] = Number(v); wiz.handled['conflict|' + key] = 'saved'; savedCount++; }
-        else { delete state.rowChoices[key]; wiz.handled['conflict|' + key] = 'skipped'; }
-      });
-    } else if (catId === 'manager') {
-      // Remember-for-job choices first, then one-off picks that differ from them.
-      var groups = wiz.mgrGroups || {};
-      Object.keys(groups).forEach(function (job) {
-        var grpRow = body.querySelector('tr.grp[data-job="' + job + '"]');
-        var remember = grpRow && grpRow.querySelector('.grp-remember');
-        var picks = Array.prototype.map.call(body.querySelectorAll('tr[data-key][data-job="' + job + '"] select.fix-in'), function (s) { return s.value; })
-          .filter(function (v) { return v && v !== '__new'; });
-        var grpSel = grpRow && grpRow.querySelector('.grp-sel');
-        // The job-wide manager: the "set all" choice, or the single pick when everyone got the same one.
-        var jobManager = grpSel && grpSel.value && grpSel.value !== '__new' ? grpSel.value :
-          (picks.length && picks.every(function (p) { return p === picks[0]; }) ? picks[0] : '');
-        if (job && remember && remember.checked && jobManager) {
-          settings.jobDefaults[job] = { job: groups[job].job, manager: findManager(jobManager) ? findManager(jobManager).name : jobManager };
-        } else if (job && remember && !remember.checked && settings.jobDefaults[job]) {
-          delete settings.jobDefaults[job];
-        }
-        groups[job].apps.forEach(function (a) {
-          var s = body.querySelector('select.fix-in[data-key="' + cssEsc(a.key) + '"]');
-          var v = s ? s.value : '';
-          var coveredByJob = job && remember && remember.checked && jobManager && v === jobManager;
-          if (v && v !== '__new' && !coveredByJob) settings.assignments[a.key] = v;
-          else if (!v || coveredByJob) delete settings.assignments[a.key];
-          if (v && v !== '__new') { wiz.handled['manager|' + a.key] = 'saved'; savedCount++; }
-          else wiz.handled['manager|' + a.key] = 'skipped';
-        });
-      });
-      Array.prototype.forEach.call(body.querySelectorAll('#fixEmails input[data-mgr]'), function (i) {
-        if (!String(i.value || '').trim() && !findManager(i.getAttribute('data-mgr'))) return;   // QA R4-13
-        upsertManager(i.getAttribute('data-mgr'), i.value);
-      });
-      saveSettings();
-    } else if (catId === 'details') {
-      Array.prototype.forEach.call(body.querySelectorAll('tr[data-key]'), function (tr) {
-        var det = tr.querySelector('.att-details');
-        if (det) savedCount += saveDetailsRow(det, 'details', tr.getAttribute('data-key'));
-      });
-    } else if (catId === 'attention') {
-      var settingsChanged = false;
-      wiz.attText = wiz.attText || {};
-      Array.prototype.forEach.call(body.querySelectorAll('tr[data-key]'), function (tr) {
-        var key = tr.getAttribute('data-key');
-        var form = tr.querySelector('.att-edit');
-        if (form) {
-          var line = form.getAttribute('data-line');
-          if (tr.getAttribute('data-editing')) {
-            var vals = {};
-            Array.prototype.forEach.call(form.querySelectorAll('.att-f'), function (i) { vals[i.getAttribute('data-f')] = i.value.trim(); });
-            state.rowEdits[line] = vals;
-            savedCount++;
-          } else if (state.rowEdits[line]) {
-            delete state.rowEdits[line];   // "Cancel edit" on a saved correction: back to the file's values
-          }
-          return;
-        }
-        var det = tr.querySelector('.att-details');
-        if (det) { savedCount += saveDetailsRow(det, 'attention', key); return; }
-        var sel = tr.querySelector('.att-status');
-        if (sel) {
-          var raw = sel.getAttribute('data-raw'), rawKey = Core.keyOf(raw);
-          var hadExtra = settings.extraStatuses.some(function (x) { return Core.keyOf(x.label) === rawKey; });
-          var hadAlias = !!settings.statusAliases[rawKey];
-          // Whatever was saved before for this spelling is replaced (or, with "leave for now", removed).
-          settings.extraStatuses = settings.extraStatuses.filter(function (x) { return Core.keyOf(x.label) !== rawKey; });
-          delete settings.statusAliases[rawKey];
-          if ((hadExtra || hadAlias) && !sel.value) { settingsChanged = true; delete wiz.attText[key]; }
-          if (sel.value === '__new') {
-            var days = parseInt(tr.querySelector('.att-days').value, 10);
-            var action = tr.querySelector('.att-action').value.trim();
-            settings.extraStatuses.push({ label: raw, thresholdDays: days, action: action });
-            wiz.attText[key] = 'New status "' + raw + '": stuck after ' + plural(days, 'day') + (action ? ', next step "' + action + '"' : '') + ' (remembered)';
-          } else if (sel.value) {
-            settings.statusAliases[rawKey] = sel.value;
-            wiz.attText[key] = 'Status "' + raw + '" → ' + statusLabelOf(sel.value) + ' (spelling remembered)';
-          }
-          if (sel.value) { settingsChanged = true; wiz.handled['attention|' + key] = 'saved'; savedCount++; } else wiz.handled['attention|' + key] = 'skipped';
-          return;
-        }
-        var inp = tr.querySelector('input.fix-in');
-        if (!inp) return;   // next step only: nothing to save
-        var v = String(inp.value || '').trim();
-        var ok = tr.querySelector('input.fix-ok');
-        var o = state.overrides[key] || {};
-        delete o.date; delete o.dateOk;
-        if (v) o.date = v; else if (ok && ok.checked) o.dateOk = true;
-        if (o.date || o.dateOk) { wiz.handled['attention|' + key] = 'saved'; savedCount++; } else wiz.handled['attention|' + key] = 'skipped';
-        if (Object.keys(o).length) state.overrides[key] = o; else delete state.overrides[key];
-      });
-      if (settingsChanged) saveSettings();
+      Array.prototype.forEach.call(body.querySelectorAll('.fix-pick'), function (box) { savedCount += saveConflictEl(box); });
     } else if (catId === 'score') {
       Array.prototype.forEach.call(body.querySelectorAll('tr[data-key]'), function (tr) {
         var key = tr.getAttribute('data-key');
@@ -2323,24 +2539,10 @@
         if (flag || v) { wiz.handled['score|' + key] = 'saved'; savedCount++; } else wiz.handled['score|' + key] = 'skipped';
         if (Object.keys(o).length) state.overrides[key] = o; else delete state.overrides[key];
       });
-    } else {
-      var field = { status: 'status', date: 'date', score: 'score' }[catId];
-      inputs.forEach(function (inp) {
-        var key = inp.getAttribute('data-key');
-        var v = String(inp.value || '').trim();
-        var o = state.overrides[key] || {};
-        if (v) { o[field] = v; wiz.handled[catId + '|' + key] = 'saved'; savedCount++; }
-        else { delete o[field]; wiz.handled[catId + '|' + key] = 'skipped'; }
-        if (Object.keys(o).length) state.overrides[key] = o; else delete state.overrides[key];
-      });
     }
-
     render();   // recompute with the new values (lists stay held back)
     if (savedCount) toast('Saved ' + plural(savedCount, catById(catId).field, catById(catId).many));
-    var next = nextCat(catId);
-    wiz.history.push(catId);
-    if (next) { wiz.cat = next; showWizardStep(); }
-    else { wiz.cat = null; wiz.summary = true; showWizardSummary(); }
+    afterSave(catId);
   }
 
   // CSS.escape fallback for attribute selectors (keys contain "@" and "|").
@@ -2349,6 +2551,13 @@
   }
 
   function wizardBack() {
+    // An extra screen goes back to where it was opened from.
+    if (isExtra(wiz.cat) && wiz.returnTo) {
+      var back = wiz.returnTo;
+      wiz.returnTo = null;
+      if (back === 'summary') { wiz.cat = null; wiz.summary = true; showWizardSummary(); return; }
+      wiz.cat = back; showWizardStep(); return;
+    }
     if (!wiz.history.length) return;
     wiz.summary = false;
     wiz.cat = wiz.history.pop();
@@ -2443,6 +2652,57 @@
     });
   }
 
+  /** What the tool assumed by itself (decision 54), each with a way to change it. */
+  function assumedHtml() {
+    var conflicts = [], typos = [], scores = [];
+    state.result.applications.forEach(function (a) {
+      if (a.autoConflict) {
+        var rowsText = (a.conflictRows || []).map(function (r) { return (r.statusRaw || 'no status') + ' on ' + r.dateText; }).join(', then ');
+        conflicts.push({ a: a, text: 'Rows disagree (' + rowsText + '). Used ' + (a.autoConflict.statusRaw || 'no status') + ' (' + a.autoConflict.dateText + '), the furthest step' +
+          (a.outcome === 'closed' ? ': finished, so not in any email' : '; the email asks the manager to check'),
+          btn: '<button type="button" class="link asm-open" data-cat="conflict">Change</button>' });
+      }
+      if (a.statusGuessFrom) {
+        typos.push({ a: a, text: 'Status "' + a.statusRaw + '" read as ' + (a.statusLabel || '') + ' (it looks like a typo)',
+          btn: '<button type="button" class="link asm-typo" data-k="' + esc(a.statusGuessFrom) + '">Undo</button>' });
+      }
+      if (catById('score').show(a) && !a.scoreRaw && !a.scoreFlag) {
+        scores.push({ a: a, text: 'No score in the export: judged as usual, and the email says "No score on file"',
+          btn: '<button type="button" class="link asm-open" data-cat="score">Add a score</button>' });
+      }
+    });
+    var items = conflicts.concat(typos, scores);
+    var nMulti = state.result.multiRow.length;
+    if (!items.length && !nMulti) return '';
+    var h = '<h4 class="sum-head">What the tool assumed for you</h4>' +
+      '<p class="fix-cat">So you have less to fill in, the tool decided these by itself. Check them, and change any that are wrong.</p>';
+    if (items.length) {
+      h += '<div class="fix-table-wrap"><table class="fix-table sum-table"><thead><tr><th>Candidate</th><th>Job</th><th>What the tool assumed</th><th></th></tr></thead><tbody>' +
+        items.map(function (it) {
+          return '<tr><td><b>' + esc(it.a.name || '(no name)') + '</b></td><td>' + esc(it.a.job || '—') + '</td><td>' + esc(it.text) + '</td><td>' + it.btn + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    if (nMulti) {
+      h += '<p class="small">' + plural(nMulti, 'person has', 'people have') + ' more than one row. Exact copies and older rows were combined by the tool (listed under "What you changed"). ' +
+        '<button type="button" class="link asm-open" data-cat="multi">Review or delete rows</button></p>';
+    }
+    return h;
+  }
+  function wireAssumed() {
+    Array.prototype.forEach.call($('fixBody').querySelectorAll('.asm-open'), function (b) {
+      b.addEventListener('click', function () { openWizardAt(b.getAttribute('data-cat')); });
+    });
+    Array.prototype.forEach.call($('fixBody').querySelectorAll('.asm-typo'), function (b) {
+      b.addEventListener('click', function () {
+        // Not corrected any more: the status is asked about on "Please check".
+        state.noStatusGuess[b.getAttribute('data-k')] = true;
+        render();
+        toast('Undone. That status is now asked about under Please check');
+        openWizardAt('check');
+      });
+    });
+  }
+
   function showWizardSummary() {
     wiz.sending = false;
     renderWizardChrome(null);
@@ -2518,6 +2778,7 @@
     html += '<h4 class="sum-head">This week\'s results, with your changes</h4><div class="stats sum-stats">' + $('stats').innerHTML + '</div>' +
       '<div class="small muted sum-reconcile' + ($('reconcile').classList.contains('note') ? ' note' : '') + '">' + esc($('reconcile').textContent) + '</div>' +
       breakdownHtml(breakdown) +
+      assumedHtml() +
       '<h4 class="sum-head">What you changed</h4>';
     html += '<p class="fix-cat ms-intro">' +
       '<span class="ms-stat good">' + plural(nSaved, 'detail') + ' filled in</span>' +
@@ -2534,10 +2795,10 @@
         breakdown.map(function (m) { return '<option value="' + esc(m.key) + '">' + esc(m.key ? m.name : 'no manager in the file') + '</option>'; }).join('') +
         '</select></label> <span id="sumMgrCount" class="muted small"></span></div>';
       html += '<div class="fix-table-wrap"><table class="fix-table sum-table" id="sumTable"><thead><tr><th>Candidate</th><th>Job</th><th>Hiring manager (in the file)</th><th>What changed</th></tr></thead><tbody>';
-      FIX_CATS.forEach(function (cat, i) {
+      FIX_CATS.forEach(function (cat) {
         var items = byCat[cat.id] || [];
         if (cat.id === 'multi' && removed.length) {
-          html += group((i + 1) + '. ' + cat.chip + ': rows removed', removed.length, 'bad');
+          html += group(cat.chip + ': rows removed', removed.length, 'bad');
           removed.forEach(function (rec) {
             html += row(rec.name, rec.job, 'Removed line ' + rec.line + ' <span class="muted">(' + esc(rec.statusRaw || 'no status') + ')</span>', 'sum-removed', mgrOfRec(rec));
           });
@@ -2550,22 +2811,22 @@
           });
         }
         if (cat.id === 'details' && typedIn.length) {
-          html += group((i + 1) + '. ' + cat.chip + ': typed in or kept', typedIn.length);
+          html += group(cat.chip + ': typed in or kept', typedIn.length);
           typedIn.forEach(function (e) { html += row(e.app.name, e.app.job, esc(e.text), '', e.app.key ? mgrOfApp(e.app) : { text: '—', keys: [''] }); });
         }
         if (cat.id === 'attention' && typedScore.length) {
-          html += group((i + 1) + '. ' + cat.chip + ': scores typed in or kept', typedScore.length);
+          html += group(cat.chip + ': scores typed in or kept', typedScore.length);
           typedScore.forEach(function (e) { html += row(e.app.name, e.app.job, esc(e.text), '', e.app.key ? mgrOfApp(e.app) : { text: '—', keys: [''] }); });
         }
         if (cat.id === 'attention' && edits.length) {
-          html += group((i + 1) + '. ' + cat.chip + ': rows corrected', edits.length);
+          html += group(cat.chip + ': rows corrected', edits.length);
           edits.forEach(function (e) {
             var m = e.app.key ? mgrOfApp(e.app) : { text: (state.rowEdits[e.line].manager || '—') + ' (corrected by you)', keys: [Core.managerKey(state.rowEdits[e.line].manager || '')] };
             html += row(e.app.name, e.app.job, 'Corrected the values on line ' + esc(e.line), '', m);
           });
         }
         if (!items.length) return;
-        html += group((i + 1) + '. ' + cat.chip, items.length);
+        html += group(cat.chip, items.length);
         items.forEach(function (it) { html += row(it.app.name, it.app.job, esc(it.text), '', mgrOfApp(it.app)); });
       });
       if (skipped.length) {
@@ -2579,6 +2840,7 @@
     html += '<p class="fix-hint">Nothing in the export file is changed. You can undo any of this under "Details you filled in" on the page.</p></div>';
     $('fixBody').innerHTML = html;
     wireSummaryFilter();
+    wireAssumed();
     $('fixBack').classList.toggle('hidden', !wiz.history.length);
     $('fixBack').disabled = false;
     $('fixSkip').classList.add('hidden');
@@ -2685,7 +2947,7 @@
           (m.review.length ? ' <span class="tag warn">' + m.review.length + ' to check</span>' : '') +
           (nOn ? ' <span class="tag good">' + nOn + ' on track</span>' : '') + '</div>' +
         '<div class="send-meta"><b>To:</b> ' + (rec.email ? esc(rec.email) :
-          '<span class="send-noaddr">No email address saved</span> <button type="button" class="link" id="sendAddEmail">Add it in ' + stepNo('emails') + '</button>') + '</div>' +
+          '<span class="send-noaddr">No email address saved</span> <button type="button" class="link" id="sendAddEmail">Add it in ' + stepRef('emails') + '</button>') + '</div>' +
         '<div class="send-meta"><b>Subject:</b> ' + esc(emailFor(m).subject) + '</div>' +
         (m.stuck.length ? '' : '<div class="fix-hint">Nobody is stuck for ' + esc(m.name) + '. The email still goes out so they know their candidates are on track.</div>') +
       '</div>' +
@@ -2708,7 +2970,7 @@
     });
     if ($('sendChange')) $('sendChange').addEventListener('click', function () { openSendDialog(m); });
     if ($('sendUndo')) $('sendUndo').addEventListener('click', function () { unmarkSent(m); });
-    if ($('sendAddEmail')) $('sendAddEmail').addEventListener('click', function () { openWizardAt('emails'); });
+    if ($('sendAddEmail')) $('sendAddEmail').addEventListener('click', function () { openWizardAt('managers'); });
     setTimeout(function () { (sent ? $('fixCreate') : $('sendNow')).focus(); }, 0);
   }
 
@@ -3075,6 +3337,173 @@
   else if (narrowQuery.addListener) narrowQuery.addListener(updateMenuBtn);
   try { document.body.classList.toggle('sidebar-hidden', localStorage.getItem(SIDEBAR_KEY) === '1'); } catch (e) { /* default: shown */ }
   updateMenuBtn();
+
+  // ------------------------------------------------------------------- tour
+  // A short guided tour (decision 55, product owner 15 Dec), so nobody needs the README. It starts
+  // by itself on the first visit and comes in two parts: the upload area first; after the first
+  // upload it carries on with what's missing, the results and sending. Skip or Finish marks it as
+  // done in this browser; "Take the tour" in the menu starts it again.
+  var TOUR_KEY = 'stuckCandidates.tourDone';
+  // step: on show (-1 = none); waiting: 'upload' (after step 1) | 'wizard' (fix window open) | null;
+  // afterUpload: this run continued after an upload, so "Fill in what's missing" opens the window.
+  var tour = { step: -1, waiting: null, afterUpload: false, unhid: false };
+  function visible(el) { return !!el && el.getClientRects().length > 0 && !el.closest('.hidden'); }
+  var TOUR_STEPS = [
+    { title: 'Upload your weekly export',
+      target: function () { return $('drop'); },
+      text: function () {
+        return state.result ? 'Each Monday, export last week\'s applicants from Discovered as a CSV file and drop it here, or click Choose file. The file stays on this computer.'
+          : 'Export last week\'s applicants from Discovered as a CSV file. Then drag it here, or click Choose file. The file stays on this computer: it is not sent anywhere.';
+      },
+      next: function () { return state.result ? 'Next →' : 'Got it'; } },
+    { title: 'Fill in what\'s missing',
+      target: function () { return $('navFix'); },
+      text: function () {
+        if (tour.afterUpload && state.fixStatus === 'pending') {
+          return 'The tool works out most things by itself. A short window now asks only about what it can\'t, such as a missing date or who manages a job. Leave anything you don\'t know blank: you can come back to it here.';
+        }
+        return 'If something is missing from the file, such as a date or who manages a job, click here. A short window asks only about what the tool can\'t work out by itself.';
+      },
+      next: function () { return tour.afterUpload && state.fixStatus === 'pending' ? 'Open it →' : 'Next →'; } },
+    { title: 'Check the date and the results',
+      target: function () { return $('datebar'); },
+      text: function () {
+        return 'Days are counted up to this date: today, unless you change it. If your export is older, pick the day you exported it. ' +
+          (state.result && !state.result.fatal ? 'The boxes below show how many candidates are stuck, on track or need your attention.' : 'Once a file is uploaded, the boxes below show who is stuck.');
+      } },
+    { title: 'Send the emails',
+      target: function () { return visible($('sendGuide')) && !state.result.fatal && state.fixStatus !== 'pending' ? $('sendGuide') : visible($('fixGate')) ? $('fixGate') : $('emailsWrap'); },
+      text: function () {
+        if (state.fixStatus === 'pending' && visible($('fixGate'))) {
+          return 'The emails are made once the questions are done. Click "Fill them in now" to finish them, or skip to make the lists anyway. Then each hiring manager gets one email with their list.';
+        }
+        return 'Each hiring manager gets one email with their list. Click here to go through them one at a time: you see each email first, and nothing is sent until you press Send in your email app.';
+      } },
+    { title: 'Need this again?',
+      target: function () { return $('navTour'); },
+      text: function () { return 'Click "Take the tour" any time to see these steps again.'; },
+      next: function () { return 'Finish'; } }
+  ];
+
+  function tourDone() { try { return localStorage.getItem(TOUR_KEY) === '1'; } catch (e) { return false; } }
+  function tourStart() {
+    tour.waiting = null;
+    tour.afterUpload = false;
+    showTourStep(0);
+  }
+  function tourEnd() {
+    hideTour();
+    tour.waiting = null;
+    try { localStorage.setItem(TOUR_KEY, '1'); } catch (e) { /* not remembered; it starts again next visit */ }
+  }
+  function hideTour() {
+    tour.step = -1;
+    $('tour').classList.add('hidden');
+    if (tour.unhid) { document.body.classList.add('sidebar-hidden'); tour.unhid = false; updateMenuBtn(); }
+    if (isNarrow()) { document.body.classList.remove('menu-open'); updateMenuBtn(); }
+  }
+  function showTourStep(i) {
+    var s = TOUR_STEPS[i];
+    // Steps 2-4 point at the results, which only exist after an upload.
+    if (i > 0 && (!state.result || state.result.fatal) && i < TOUR_STEPS.length - 1) i = TOUR_STEPS.length - 1, s = TOUR_STEPS[i];
+    tour.step = i;
+    showView('report');
+    var el = s.target();
+    // Menu items: show the menu for this step (without changing the saved choice).
+    var inMenu = !!(el && el.closest('#sidebar'));
+    if (inMenu && isNarrow()) { document.body.classList.add('menu-open'); updateMenuBtn(); }
+    else if (isNarrow()) { document.body.classList.remove('menu-open'); updateMenuBtn(); }
+    if (inMenu && !isNarrow() && document.body.classList.contains('sidebar-hidden')) { document.body.classList.remove('sidebar-hidden'); tour.unhid = true; updateMenuBtn(); }
+    else if (!inMenu && tour.unhid) { document.body.classList.add('sidebar-hidden'); tour.unhid = false; updateMenuBtn(); }
+    $('tourCount').textContent = 'Step ' + (i + 1) + ' of ' + TOUR_STEPS.length;
+    $('tourTitle').textContent = s.title;
+    $('tourText').textContent = s.text();
+    $('tourNext').textContent = s.next ? s.next() : 'Next →';
+    $('tourBack').disabled = i === 0;
+    $('tour').classList.remove('hidden');
+    // Jump, don't glide (the page scrolls smoothly otherwise), so the highlight and card are in place at once.
+    if (el && !inMenu) el.scrollIntoView({ block: 'center', behavior: 'instant' });
+    placeTour();
+    setTimeout(placeTour, 60);   // after the scroll and any menu change have settled
+    setTimeout(function () { $('tourNext').focus(); }, 0);
+  }
+  /** Darkens everything but the element, rings it, and puts the card next to it. */
+  function placeTour() {
+    if (tour.step < 0) return;
+    var el = TOUR_STEPS[tour.step].target();
+    var W = window.innerWidth, H = window.innerHeight, pad = 6;
+    var r = el && visible(el) ? el.getBoundingClientRect() : null;
+    var box = r ? { l: Math.max(0, r.left - pad), t: Math.max(0, r.top - pad), r: Math.min(W, r.right + pad), b: Math.min(H, r.bottom + pad) }
+      : { l: W / 2, t: H / 2, r: W / 2, b: H / 2 };
+    var sh = $('tour').querySelectorAll('.tour-shade');
+    function at(n, l, t, w, h) { var st = sh[n].style; st.left = l + 'px'; st.top = t + 'px'; st.width = Math.max(0, w) + 'px'; st.height = Math.max(0, h) + 'px'; }
+    at(0, 0, 0, W, box.t);                          // above
+    at(1, 0, box.b, W, H - box.b);                  // below
+    at(2, 0, box.t, box.l, box.b - box.t);          // left
+    at(3, box.r, box.t, W - box.r, box.b - box.t);  // right
+    var ring = $('tour').querySelector('.tour-ring').style;
+    ring.display = r ? '' : 'none';
+    ring.left = box.l + 'px'; ring.top = box.t + 'px'; ring.width = (box.r - box.l) + 'px'; ring.height = (box.b - box.t) + 'px';
+    var card = $('tour').querySelector('.tour-card');
+    var cw = card.offsetWidth, ch = card.offsetHeight, gap = 14, left, top;
+    if (!r) { left = (W - cw) / 2; top = (H - ch) / 2; }
+    else if (box.r + gap + cw <= W - 12 && box.r - box.l < W / 2) { left = box.r + gap; top = box.t; }     // to the right (menu items)
+    else if (box.b + gap + ch <= H - 12) { left = box.l; top = box.b + gap; }                              // below
+    else if (box.t - gap - ch >= 12) { left = box.l; top = box.t - gap - ch; }                            // above
+    else { left = (W - cw) / 2; top = H - ch - 12; }
+    card.style.left = Math.max(12, Math.min(left, W - cw - 12)) + 'px';
+    card.style.top = Math.max(12, Math.min(top, H - ch - 12)) + 'px';
+  }
+  window.addEventListener('resize', placeTour);
+  window.addEventListener('scroll', placeTour, true);
+
+  $('tourNext').addEventListener('click', function () {
+    var i = tour.step;
+    if (i === 0 && (!state.result || state.result.fatal)) {
+      // Part 1 ends here: the tour carries on after the first upload.
+      hideTour();
+      tour.waiting = 'upload';
+      return;
+    }
+    if (i === 1 && tour.afterUpload && state.fixStatus === 'pending') {
+      hideTour();
+      tour.waiting = 'wizard';
+      openWizard();
+      return;
+    }
+    if (i === TOUR_STEPS.length - 1) { tourEnd(); toast('That\'s it. "Take the tour" in the menu shows these steps again'); return; }
+    showTourStep(i + 1);
+  });
+  $('tourBack').addEventListener('click', function () { if (tour.step > 0) showTourStep(tour.step - 1); });
+  $('tourSkip').addEventListener('click', tourEnd);
+  document.addEventListener('keydown', function (e) {
+    if (tour.step < 0) return;
+    if (e.key === 'Escape') { e.preventDefault(); tourEnd(); }
+  });
+  $('navTour').addEventListener('click', function (e) {
+    e.preventDefault();
+    tourStart();
+  });
+  /** A file was chosen while the tour was on show: step aside until it has been read. */
+  function tourOnUpload() {
+    if (tour.step >= 0 || tour.waiting === 'upload') { hideTour(); tour.waiting = 'upload'; }
+  }
+  /** After the upload (and its log): carry on with part 2. Returns true if the tour took over. */
+  function tourAfterUpload() {
+    if (tour.waiting !== 'upload' || !state.result || state.result.fatal) return false;
+    tour.waiting = null;
+    tour.afterUpload = true;
+    setTimeout(function () { showTourStep(1); }, 150);
+    return true;
+  }
+  // When the fix window closes, the tour carries on with the results.
+  $('fixDialog').addEventListener('close', function () {
+    if (tour.waiting !== 'wizard') return;
+    tour.waiting = null;
+    setTimeout(function () { showTourStep(2); }, 250);
+  });
+  // First visit in this browser: start by itself.
+  if (!tourDone()) setTimeout(tourStart, 400);
 
   render();
 })();

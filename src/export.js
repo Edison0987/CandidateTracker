@@ -53,7 +53,9 @@
         cols: [{ label: 'Candidate', w: 0.27 }, { label: 'Job', w: 0.2 }, { label: 'Status', w: 0.18 }, { label: 'Status date', w: 0.12 },
           { label: 'Total wait time', w: 0.11 }, { label: 'Time left', w: 0.12 }],
         rows: ot.map(function (r) {
-          return [[{ text: r.name }], [{ text: r.job }], [{ text: r.status }], [{ text: r.statusDate }], [{ text: r.wait }], [{ text: r.left, color: 'green' }]];
+          var cand = [{ text: r.name }];
+          if (r.notes && r.notes.length) cand.push({ text: r.notes.join('; '), size: 'small', color: 'amber' });
+          return [cand, [{ text: r.job }], [{ text: r.status }], [{ text: r.statusDate }], [{ text: r.wait }], [{ text: r.left, color: 'green' }]];
         }) });
       if (model.onTrack.length > ot.length) items.push({ type: 'para', text: 'Showing ' + ot.length + ' of ' + model.onTrack.length + ' on track. The full list is in the attached PDF.', color: 'muted', size: 'small' });
     }
@@ -229,7 +231,7 @@
     function check(t) { t = String(t || ''); if (!seen[t] && pdfSafe(t) !== t) { seen[t] = true; out.push({ text: t, shown: pdfSafe(t) }); } }
     check(model.managerName);
     model.stuck.forEach(function (r) { check(r.name); check(r.job); (r.notes || []).forEach(check); });
-    model.onTrack.forEach(function (r) { check(r.name); check(r.job); });
+    model.onTrack.forEach(function (r) { check(r.name); check(r.job); (r.notes || []).forEach(check); });
     check(model.reviewLine);
     return out;
   }
