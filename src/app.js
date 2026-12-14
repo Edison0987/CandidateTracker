@@ -2688,6 +2688,16 @@
 
   // Under the preview: how this manager's rows in the file become this email, and every
   // row that is not in the stuck list (with its spreadsheet row number), to check against the file.
+  // [what, heading, short explanation]: the order of the count line on the Send screen.
+  var RECON_GROUPS = [
+    ['removed', 'Removed by you', 'left out of this report'],
+    ['combined', 'Combined', 'extra rows for the same person and job'],
+    ['movedOut', 'Moved to someone else', 'now under another manager, or no manager'],
+    ['added', 'Added', 'not under this manager in the file'],
+    ['finished', 'Finished', 'hired, rejected, withdrawn: no line in the email'],
+    ['review', 'Being checked', 'named at the end of the email'],
+    ['onTrack', 'On track', 'listed under "On track" in the email']
+  ];
   function sendReconcileHtml(m) {
     var b = Core.managerBreakdown(state.result).filter(function (x) { return x.key === m.key; })[0];
     if (!b) return '';
@@ -2724,9 +2734,16 @@
       (items.length ? ' <span class="link-like">Show the ' + plural(items.length, 'row') + ' not in the stuck list</span>' : '') + '</summary>';
     if (items.length) {
       h += '<div class="fix-table-wrap"><table class="fix-table sum-table"><thead><tr><th class="num">Row</th><th>Candidate</th><th>Job</th><th>Why it is not in the stuck list</th></tr></thead><tbody>' +
-        items.map(function (it) {
-          return '<tr><td class="num">' + esc(it.row || it.line) + (anyDiff && it.row !== it.line ? '<div class="muted small">line ' + esc(it.line) + '</div>' : '') + '</td>' +
-            '<td><b>' + esc(it.name || '(no name)') + '</b></td><td>' + esc(it.job || '—') + '</td><td>' + why(it) + '</td></tr>';
+        // Grouped in the order of the count line above, so each number can be checked at a glance.
+        RECON_GROUPS.map(function (g) {
+          var list = items.filter(function (it) { return (it.moved ? 'added' : it.what) === g[0]; });
+          if (!list.length) return '';
+          return '<tr class="sum-group' + (g[0] === 'removed' ? ' bad' : '') + '"><td colspan="4">' + esc(g[1]) + ' <span class="muted small">(' + list.length + ')</span>' +
+              ' <span class="muted small recon-what">' + esc(g[2]) + '</span></td></tr>' +
+            list.map(function (it) {
+              return '<tr><td class="num">' + esc(it.row || it.line) + (anyDiff && it.row !== it.line ? '<div class="muted small">line ' + esc(it.line) + '</div>' : '') + '</td>' +
+                '<td><b>' + esc(it.name || '(no name)') + '</b></td><td>' + esc(it.job || '—') + '</td><td>' + why(it) + '</td></tr>';
+            }).join('');
         }).join('') + '</tbody></table></div>';
     }
     h += '<p class="small muted">Row numbers are as in Excel or Google Sheets (the heading is row 1).' +

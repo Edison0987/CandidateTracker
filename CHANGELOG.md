@@ -45,6 +45,7 @@ Each entry says what I asked for, what changed, and how it was checked. Where a 
 | 36. QA round 4: answers when rows join, and the remaining round 4 checks | 13 Dec, evening | 84 |
 | 37. New first step: Missing emails & names | 13 Dec, evening | 84 |
 | 38. Online: public GitHub repository and GitHub Pages | 14 Dec, early morning | 84 |
+| 39. Send screen: rows grouped by reason | 14 Dec | 84 |
 
 ---
 
@@ -936,3 +937,11 @@ What was done:
 **Checked:**
 - The live page, its three scripts and `data/sample.csv` load (HTTP 200), and a browser screenshot shows the upload screen.
 - The live `index.html`, `core.js`, `export.js` and `app.js` are byte-for-byte the committed files that passed the 84 tests.
+
+## 39. Send screen: rows grouped by reason
+
+**Asked for:** in "From the file to this email", the combined and finished rows were mixed together, sorted by row number. Group them so each number in the count line can be checked at once.
+
+**What changed:** the list is now grouped under headings in the same order as the count line: Removed by you, Combined, Moved to someone else, Added, Finished, Being checked, On track. Each heading shows its count and a short explanation (e.g. "Combined (2): extra rows for the same person and job"). Rows stay sorted by row number inside each group, and empty groups are not shown.
+
+**Checked:** in Chrome with the product owner's file, Dana Wu's screen shows Combined (2), Finished (5) and Being checked (8), matching "42 rows − 2 combined − 5 finished − 8 being checked = 27 stuck". No errors; 84 tests pass. Evidence: `send-step-per-manager.png` (updated).
