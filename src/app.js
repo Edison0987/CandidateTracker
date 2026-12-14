@@ -803,8 +803,8 @@
   // Web email: open its compose window with To and Subject filled in, with the email
   // (greeting + table picture) already copied, and the PDF downloaded to drag in.
   // Desktop apps: the ready email file (picture in the body, PDF attached).
-  // No email account: nothing opens and nothing asks to sign in. The ready email file and the
-  // PDF go to Downloads and the email is copied, to send from any email, on any device.
+  // Two choices with nothing to sign in to and no window: "save it" puts the ready email file
+  // and the PDF in Downloads; "copy" copies the email and downloads the PDF, to paste anywhere.
   var SEND_KEY = 'stuckCandidates.sendWith';
   var EML_TIP_KEY = 'stuckCandidates.emlTipShown';
   var SEND_APPS = {
@@ -812,7 +812,8 @@
     outlookweb: { label: 'Outlook on the web', web: function (to, subject) { return 'https://outlook.office.com/mail/deeplink/compose?to=' + encodeURIComponent(to) + '&subject=' + encodeURIComponent(subject); } },
     outlook: { label: 'Outlook (desktop app)' },
     applemail: { label: 'Apple Mail' },
-    save: { label: 'No email account (save it)', button: 'Save email', short: 'Saved to Downloads', save: true }
+    save: { label: 'No email account (save it)', button: 'Save email', short: 'Saved to Downloads', save: true },
+    copy: { label: 'Copy the email + PDF', button: 'Copy email + PDF', short: 'Copied', copy: true }
   };
   function sendChoice() { try { var v = localStorage.getItem(SEND_KEY); return SEND_APPS[v] ? v : ''; } catch (e) { return ''; } }
   function sendLabel() { var c = sendChoice(); return c ? (SEND_APPS[c].button || 'Send with ' + SEND_APPS[c].label.replace(' (desktop app)', '')) : 'Send email…'; }
@@ -843,9 +844,14 @@
     if (conf.save) {
       download('Follow-up email - ' + m.name + ' - ' + state.reportDate + '.eml',
         X.buildEml(a.model, a.pngBin, a.size, a.pdf.data, a.pdfName, window.btoa.bind(window)), 'message/rfc822');
-      copyRich(X.imageEmailHtml(a.model, a.pngUrl, a.size, false), a.model.body,
-        'Saved to your Downloads folder: the ready email file and the PDF. The email is also copied: paste it with ' + PASTE_KEYS + ' into a new message in any email you are signed in to, on this computer or another, and attach the PDF.' + pdfLetterNote(a));
       setTimeout(function () { download(a.pdfName, binBytes(a.pdf.data), 'application/pdf'); }, 400);
+      toast('Saved to your Downloads folder: the ready email file (the table and the PDF are in it) and the PDF. Open the email file in an email app to send it, or attach the PDF to an email anywhere.' + pdfLetterNote(a));
+      return;
+    }
+    if (conf.copy) {
+      download(a.pdfName, binBytes(a.pdf.data), 'application/pdf');
+      copyRich(X.imageEmailHtml(a.model, a.pngUrl, a.size, false), a.model.body,
+        'Email copied, and the PDF is in your Downloads folder. Paste the email with ' + PASTE_KEYS + ' into a new message in any email you are signed in to, on this computer or another, and attach the PDF.' + pdfLetterNote(a));
       return;
     }
     if (conf.web) {
@@ -2619,7 +2625,8 @@
   var SENT_HOW = {
     web: 'In the email window: click in the message, paste the email (' + PASTE_KEYS + ', or right-click and choose Paste), attach the PDF from your Downloads folder (paperclip), then press Send there.',
     desktop: 'The email opens in your email app with the table and the PDF already in it (if it does not, click the download). Press Send there.',
-    save: 'The ready email file and the PDF are in your Downloads folder, and the email is copied. To send it, open a new message in any email you are signed in to (on this computer or another), paste the email with ' + PASTE_KEYS + ', attach the PDF and press Send. Or open the email file in an email app.'
+    save: 'The ready email file and the PDF are in your Downloads folder. To send it, open the email file in an email app (the table and the PDF are already in it) and press Send there, or attach the PDF to an email anywhere.',
+    copy: 'The email is copied and the PDF is in your Downloads folder. Open a new message in any email you are signed in to (on this computer or another), paste the email with ' + PASTE_KEYS + ', attach the PDF and press Send.'
   };
 
   /** Everyone on the send screens: managers to email, then those with nothing to send. */
@@ -2681,7 +2688,7 @@
         (sent ? '<span class="sent-mark"><span class="tag good">Sent ✓</span> <span class="muted small">' + esc(sentText(sent)) + '</span> <button type="button" class="link" id="sendUndo">undo</button></span>'
               : '<span class="muted small">Not sent yet</span>') +
       '</div>' +
-      (sent ? '<p class="send-how">' + esc(SEND_APPS[sent.app].save ? SENT_HOW.save : SEND_APPS[sent.app].web ? SENT_HOW.web : SENT_HOW.desktop) + '</p>' : '') +
+      (sent ? '<p class="send-how">' + esc(SEND_APPS[sent.app].save ? SENT_HOW.save : SEND_APPS[sent.app].copy ? SENT_HOW.copy : SEND_APPS[sent.app].web ? SENT_HOW.web : SENT_HOW.desktop) + '</p>' : '') +
       '<div class="send-preview" aria-label="Email preview">' + sendPreview(m) + '</div>' +
       sendReconcileHtml(m) +
       '<p class="fix-hint">Clicking Send marks the email as sent: the tool cannot see your email app, so use undo if you did not send it. Sent marks are for this report only.</p>' +

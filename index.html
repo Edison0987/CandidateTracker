@@ -476,13 +476,14 @@
 
 <dialog id="sendDialog" aria-labelledby="sendTitle">
   <h3 id="sendTitle">Send with…</h3>
-  <p class="muted small" style="margin:4px 0 12px">Pick the email app you use. The message opens with the address and subject filled in. Not signed in to any of them? Pick the last one.</p>
+  <p class="muted small" style="margin:4px 0 12px">Pick the email app you use. The message opens with the address and subject filled in. Not signed in to any of them? Pick one of the last two.</p>
   <div class="send-apps">
     <button type="button" data-app="gmail"><b>Gmail</b><span>Opens Gmail. You paste the email (Ctrl+V or ⌘V) and attach the PDF; the steps are shown.</span></button>
     <button type="button" data-app="outlookweb"><b>Outlook on the web</b><span>Opens Outlook in the browser. You paste the email (Ctrl+V or ⌘V) and attach the PDF; the steps are shown.</span></button>
     <button type="button" data-app="outlook"><b>Outlook (desktop app)</b><span>Opens a ready message with the table and the PDF already attached.</span></button>
     <button type="button" data-app="applemail"><b>Apple Mail</b><span>Mac: opens a ready message with the table and the PDF already attached.</span></button>
-    <button type="button" data-app="save"><b>No email account (save it)</b><span>Nothing to sign in to. Saves the ready email and the PDF to your Downloads folder and copies the email, so you can send it from any email, on this computer or another.</span></button>
+    <button type="button" data-app="save"><b>No email account (save it)</b><span>Nothing to sign in to. Saves the ready email (with the table and the PDF in it) and the PDF to your Downloads folder, to open in an email app later.</span></button>
+    <button type="button" data-app="copy"><b>Copy the email + PDF</b><span>Nothing to sign in to. Copies the email and saves the PDF to your Downloads folder, so you can paste it (Ctrl+V or ⌘V) into any email, on this computer or another.</span></button>
   </div>
   <div class="log-foot" style="padding:12px 0 0;border:0">
     <label class="small"><input type="checkbox" id="sendRemember" checked> Remember my choice</label>
