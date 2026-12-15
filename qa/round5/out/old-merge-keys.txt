@@ -1,0 +1,37 @@
+PASS MK-01 Single row: retake (step 5) then email typed (step 8): retake kept
+      keys before typing: {"2":"line:2|bea lake"}
+      expected: retake
+      actual:   Bea Lake|lines 2|Assessment Completed|2026-11-28|stuck|mgr=Dana Wu|scoreFlag=retake|key=line:2|bea lake|[]
+PASS MK-02 Single row: step 4 date + step 6 one-off manager, then email typed: both kept
+      keys before typing: {"2":"line:2|bea lake"}
+      expected: dated 20 Nov, Dana Wu
+      actual:   Bea Lake|lines 2|Interview Scheduled|2026-11-20|stuck|mgr=Dana Wu|scoreFlag=-|key=line:2|bea lake|[]
+PASS MK-03 Two Bea Lake rows; "Retake needed" set on the LATEST row (line 3) in step 5; same email typed on both: retake kept
+      keys before typing: {"2":"line:2|bea lake","3":"line:3|bea lake"}
+      expected: 1 candidate, Assessment Completed, retake
+      actual:   Bea Lake|lines 2,3|Assessment Completed|2026-11-28|stuck|mgr=Dana Wu|scoreFlag=retake|key=line:2|bea lake|[]
+PASS MK-04 Two Bea Lake rows; step 6 one-off manager set for the LATEST row (line 3, no manager in file); same email typed: manager kept
+      keys before typing: {"2":"line:2|bea lake","3":"line:3|bea lake"}
+      expected: 1 candidate under Mike Torres
+      actual:   Bea Lake|lines 2,3|Interview Requested|2026-11-20|stuck|mgr=Mike Torres|scoreFlag=-|key=line:2|bea lake|[]
+PASS MK-05 Two Bea Lake rows; score 55 typed in step 5 for the OLDER row (line 2); same email typed: the score must not be applied to line 3's different status
+      keys before typing: {"2":"line:2|bea lake","3":"line:3|bea lake"}
+      expected: INFO: shows where line 2's score ends up
+      actual:   Bea Lake|lines 2,3|Assessment Completed|2026-11-28|stuck|mgr=Dana Wu|scoreFlag=-|key=line:2|bea lake|[]
+PASS MK-06 Two Bea Lake rows; step 4 date typed for the OLDER row (line 2, no date); line 3 dated 26 Nov; same email typed: line 3's own date must not be replaced
+      keys before typing: {"2":"line:2|bea lake","3":"line:3|bea lake"}
+      expected: Offer Sent keeps 26 Nov (or the clash is shown)
+      actual:   Bea Lake|lines 2,3|Offer Sent|2026-11-26|on-track|mgr=Dana Wu|scoreFlag=-|key=line:2|bea lake|[]
+PASS MK-07 Row with no email (line 3, retake in step 5) typed with the email of an existing row of the same person (line 2): retake kept
+      keys before typing: {"2":"bea@x.com|plumber|bea lake","3":"line:3|bea lake"}
+      expected: 1 candidate, retake
+      actual:   Bea Lake|lines 2,3|Assessment Completed|2026-11-28|stuck|mgr=Dana Wu|scoreFlag=retake|key=line:2|bea lake|[]
+PASS MK-08 Same as MK-07 but the answer was given to the row that HAS the email (line 2, step 6 manager): kept after line 3 joins
+      keys before typing: {"2":"bea@x.com|electrician|bea lake","3":"line:3|bea lake"}
+      expected: 1 candidate under Mike Torres
+      actual:   Bea Lake|lines 2,3|Interview Requested|2026-11-28|on-track|mgr=Mike Torres|scoreFlag=-|key=line:2|bea lake|[]
+
+TOTAL 8 {"PASS":8}  core.js c238b23818b8
+PASS MK-06b Then line 3 (Offer Sent, 26 Nov) picked in step 1: the email must use 26 Nov
+      expected: Offer Sent, 26 Nov, 5 days
+      actual:   Offer Sent|2026-11-26|days=5|on-track|notes=["Earlier status rows for this application were replaced by the latest one (Interview Requested on 15 Nov 2026, then Offer Sent on 26 Nov 2026)","Email typed by you for this report (the file has none)"]

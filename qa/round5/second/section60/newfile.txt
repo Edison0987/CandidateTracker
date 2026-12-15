@@ -1,0 +1,15 @@
+﻿first Hiring managers line:2|ada
+first summary [
+  'Dana Wu\t1\t0\t0\t+1\t0\t0\t0\t2',
+  'Ada\tTech\tMissing: a valid email address. Counted as stuck; left to Dana Wu, and the email asks for it\tFill it in myself',
+  'Ada\tTech\tDana Wu (added by you)\tHiring manager → Dana Wu'
+] [ {}, {} ]
+second Hiring managers line:2|ada 
+second send [
+  '1 stuck candidate has no hiring manager, so nobody will be told about them.',
+  'To: dana@example.com',
+  'Subject: Follow-up needed: 1 candidate (as of 15 Dec 2026)'
+]
+download Follow-up email - Dana Wu - 2026-12-15.eml
+[]
+download Follow-up list - Dana Wu - 2026-12-15.pdf

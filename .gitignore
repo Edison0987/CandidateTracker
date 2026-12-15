@@ -1,3 +1,12 @@
 node_modules/
 *.zip
 .claude/settings.local.json
+# QA round 5 scratch: browser profiles, raw downloads under random or repeated names.
+# The reports, scripts, outputs, screenshots and the named .eml files they link to are kept.
+qa/round5/**/scratch-*/
+qa/round5/**/developer-run/
+qa/round5/**/developer-retry/
+qa/round5/**/profile/
+qa/round5/**/downloads/
+qa/round5/**/Follow-up*
+qa/round5/**/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-*

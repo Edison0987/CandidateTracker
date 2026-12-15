@@ -1,0 +1,23 @@
+﻿[
+  "2 candidates need you: Alex Lee, Alex Lee. These candidates are in no manager's list until fixed. Fix them",
+  'Alex Lee\tTech\tDana Wu\tEmail → alex@example.com (line 2)',
+  'Alex Lee\tTech\tDana Wu\tEmail or name still missing'
+]
+[
+  'Chris',
+  'Chris 1 stuck',
+  'Subject: Follow-up needed: 1 candidate (as of 1 Dec 2026)',
+  'Hi Chris,'
+]
+download Follow-up email - Chris - 2026-12-01.eml
+Hi Chris,
+
+1 candidate needs a next step, most overdue first (as of 1 Dec 2026). If a status is out of date, just let me know.
+
+1. Alex Lee (Driver) | Offer Sent since 1 Nov 2026, 30d, 23d overdue | Chase the offer decision
+
+Thanks,
+
+The list is in the attached PDF.
+
+download Follow-up list - Chris - 2026-12-01.pdf

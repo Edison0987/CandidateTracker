@@ -1,0 +1,523 @@
+  }
+  $('mgrForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = $('mgrName').value.trim();
+    if (!name) { $('mgrName').focus(); return; }
+    $('mgrDialog').close();
+    finishNewManager(name, $('mgrEmail').value);
+    toast('Added ' + name);
+  });
+  $('mgrCancel').addEventListener('click', function () { $('mgrDialog').close(); finishNewManager(null); });
+  // Esc key closes the dialog without the Cancel button.
+  $('mgrDialog').addEventListener('cancel', function () { finishNewManager(null); });
+  $('addMgrBtn').addEventListener('click', function () { askNewManager(null, function () { render(); }); });
+
+  // ------------------------------------------------------- fix missing details
+  // A dialog with one screen per kind of missing detail. Each screen lists every
+  // candidate in that group as a table with an input on each row, so the office
+  // manager can fill in many at once. Blank rows are skipped.
+  //
+  // Order: rows that disagree first (the chosen row decides status and date), then
+  // status, dates, scores, and hiring manager last. Filling in a status or date can
+  // make a candidate newly stuck, which can create a new "no manager" case; asking
+  // for managers last means nobody is asked about twice.
+  var FIX_CATS = [
+    // First, so rows that a typed email joins into one candidate are joined before any other
+    // answer is given for them (product owner, 13 Dec, decision 52).
+    { id: 'details', title: 'Missing emails and names', chip: 'Missing emails & names', field: 'detail', many: 'details',
+      need: function (a) { return idIssues(a).length > 0; },
+      show: function (a) { return idIssues(a).length > 0; } },
+    // The tool now uses the furthest step by itself (decision 54); only a candidate the office
+    // chose to "hold back" still needs a pick. The full list opens from the summary ("Change").
+    { id: 'conflict', title: 'Clashing details', chip: 'Clashing details', field: 'clashing details choice',
+      need: function (a) { return !!a.conflict; },
+      show: function (a) { return !!a.conflict || !!a.resolvedConflict || !!a.autoConflict; } },
+    { id: 'multi', title: 'Multiple applications for the same candidate', chip: 'Multiple applications', field: 'row',
+      // A review screen: nothing on it holds the lists back, but everyone with more
+      // than one row is listed so mistakes (copies, wrong rows) can be deleted.
+      need: function () { return false; },
+      show: function () { return false; } },
+    { id: 'status', title: 'Missing status', chip: 'Missing status', field: 'status',
+      need: function (a) { return !a.statusKey && !a.malformed; } },
+    { id: 'date', title: 'Missing status dates', chip: 'Missing status dates', field: 'status date',
+      need: function (a) { return a.outcome !== 'closed' && !a.date && !!a.dateProblem && !a.dateReadings && !a.malformed; } },
+    // No score is assumed "not found" (decision 54): never holds anything back; opens from the summary.
+    { id: 'score', title: 'Missing scores', chip: 'Missing scores', field: 'score entry', many: 'score entries',
+      need: function () { return false; },
+      show: function (a) { return a.statusKey === 'assessment completed' && a.outcome !== 'closed' && !(a.original ? a.original.scoreRaw : a.scoreRaw); } },
+    { id: 'manager', title: 'No managers assigned', chip: 'No managers assigned', field: 'hiring manager',
+      // need: still has no manager at all (holds the lists back).
+      need: function (a) { return a.outcome !== 'closed' && !a.assignedManager; },
+      // show: the export left the manager blank, even if a saved rule has filled it in,
+      // so those automatic assignments can be seen and changed here.
+      show: function (a) { return a.outcome !== 'closed' && !a.manager; } },
+    { id: 'emails', title: 'No manager email', chip: 'No manager email', field: 'email address',
+      // A check screen: every manager in the file (or assigned by you), and whether
+      // their email address is saved. Missing addresses never hold the lists back.
+      need: function () { return false; },
+      show: function () { return false; } },
+    // Everyone still in "Needs your attention" that the steps above don't cover.
+    // Dates can be fixed here; the rest get a next step for the office manager.
+    { id: 'attention', title: 'Needs your attention', chip: 'Needs your attention', field: 'date', many: 'dates',
+      need: function (a) { return !!attentionFix(a) && catById('attention').show(a); },
+      show: function (a) {
+        if (a.outcome !== 'review' && !attentionFix(a)) return false;
+        return !['details', 'conflict', 'status', 'date'].some(function (c) { return catById(c).need(a) && officeFills(c, a); });
+      } }
+  ];
+  // ---- who fills in what is missing (decision 68) ----
+  // Kinds of missing detail a hiring manager can clear up. The office chooses per kind; what it
+  // does not fill in, or leaves blank, is asked in the manager's email.
+  var KINDS = [
+    { id: 'date', one: 'has no clear status date', many: 'have no clear status date' },
+    { id: 'status', one: 'has no status', many: 'have no status' },
+    { id: 'email', one: 'has a missing or broken email address', many: 'have a missing or broken email address' },
+    { id: 'name', one: 'has no name', many: 'have no name' },
+    { id: 'score', one: 'has a score that is not between 0 and 100', many: 'have a score that is not between 0 and 100' },
+    { id: 'old', one: 'has a status date more than a year old', many: 'have a status date more than a year old' }
+  ];
+  /** The kinds one candidate misses ([] when finished, or when only the office can fix the row). */
+  function kindsOf(a) {
+    if (a.outcome !== 'stuck') return [];
+    var k = [], issue = dateIssue(a);
+    if (catById('date').need(a) || issue === 'pick' || issue === 'future') k.push('date');
+    if (issue === 'old') k.push('old');
+    if (catById('status').need(a)) k.push('status');
+    return k.concat(a.detailIssues || []);   // name, email, score
+  }
+  var KIND_SHORT = { date: 'a clear status date', status: 'the status', email: 'a valid email address', name: 'the name', score: 'a valid score', old: 'a recent status date (the one in the file is over a year old)' };
+  function officeFillsKind(kind) { return state.passOn[kind] === 'fill'; }
+  /** Candidates with something to choose about. */
+  function choiceApps() { return state.result.applications.filter(function (a) { return kindsOf(a).length; }); }
+  /** Is this part of "Please check" for the office? Yes if it chose to fill in that kind, or if nobody else can fix it. */
+  function officeFills(catId, a) {
+    if (a.outcome === 'review' || catId === 'conflict') return true;
+    if (catId === 'date' || catId === 'status') return officeFillsKind(catId);
+    if (catId === 'details') {
+      var ids = idIssues(a), stored = wiz.detIssue[a.key] || (a.line != null ? wiz.detIssueByLine[a.line] : null);
+      return (ids.length ? ids : stored ? stored.details : []).some(officeFillsKind);
+    }
+    if (attentionFix(a)) return true;   // only says so for a kind the office fills in
+    var info = wiz.attIssue[a.key] || (a.line != null ? wiz.attIssueByLine[a.line] : null);
+    return !info || info.fix === 'status' || info.fix === 'row' || officeFillsKind(info.fix === 'details' ? 'score' : info.issue === 'old' ? 'old' : 'date');
+  }
+  /** Missing or broken email, missing name: step 1. (A score outside 0-100 stays in "Needs your attention".) */
+  function idIssues(a) { return (a.detailIssues || []).filter(function (d) { return d !== 'score'; }); }
+  // The screens of the fix window (decision 54, product owner 14 Dec): everything the tool can't
+  // guess on one "Please check" screen, then "Hiring managers" (who gets them, and their email
+  // addresses), then the summary and Send emails. The other screens (Clashing details, Missing
+  // scores, Multiple applications) only open from a link, to change what the tool assumed.
+  var SCREENS = [
+    { id: 'check', title: 'Please check', chip: 'Please check', cats: ['details', 'conflict', 'status', 'date', 'attention'] },
+    { id: 'managers', title: 'Hiring managers', chip: 'Hiring managers', cats: ['manager', 'emails'] }
+  ];
+  function screenOf(id) {
+    for (var i = 0; i < SCREENS.length; i++) if (SCREENS[i].id === id || SCREENS[i].cats.indexOf(id) !== -1) return SCREENS[i];
+    return null;
+  }
+  // Screens opened only from a link, to change what the tool assumed; they return where they were opened from.
+  var EXTRA_SCREENS = ['conflict', 'score', 'multi'];
+  function isExtra(id) { return EXTRA_SCREENS.indexOf(id) !== -1; }
+  function screenIndex(id) { var s = screenOf(id); return s ? SCREENS.indexOf(s) : -1; }
+  /** "step 1 (Please check)": numbers follow the order of the screens. */
+  function stepNo(id) { return 'step ' + (screenIndex(id) + 1); }
+  function stepRef(id) { var s = screenOf(id); return s ? stepNo(id) + ' (' + s.chip + ')' : '"' + catById(id).chip + '"'; }
+
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  // ---- "Needs your attention": what is wrong, and what the office manager should do ----
+  /** A date problem that can be fixed in the fix window: 'pick' (read either way, or the
+   *  wrong way round for this file), 'future', 'old'; null for anything else. */
+  function dateIssue(a) {
+    if ((a.outcome !== 'review' && !a.undated) || a.malformed) return null;
+    if (a.dateIssue && a.dateIssue.kind === 'old') return 'old';
+    if (a.dateReadings && a.dateReadings.length) return 'pick';
+    if (a.dateIssue && a.dateIssue.kind === 'future') return 'future';
+    if (a.date && a.reviewReasons.some(function (r) { return /more than a year before the report date/.test(r); })) return 'old';
+    return null;
+  }
+  /** What can be fixed in step 8: 'row' (damaged row: edit its values), 'status' (unknown
+   *  status: pick the right one or add it), 'date', or null (next step only). */
+  function attentionFix(a) {
+    if (a.outcome !== 'review' && !a.undated && !a.passedOn) return null;
+    if (a.malformed) return a.rowGuess ? 'row' : null;
+    if (unknownStatus(a)) return 'status';
+    // A kind that is asked of the hiring manager is not for the office to fix.
+    var issue = dateIssue(a), all = a.outcome === 'review';
+    // (A very old date the office typed itself is always asked about: is it right?)
+    var typedOld = issue === 'old' && (a.corrected || []).indexOf('status date') !== -1;
+    if (issue && (all || typedOld || officeFillsKind(issue === 'old' ? 'old' : 'date'))) return 'date';
+    return a.detailIssues && a.detailIssues.indexOf('score') !== -1 && (all || officeFillsKind('score')) ? 'details' : null;
+  }
+  function unknownStatus(a) {
+    if (!a.statusKey) return false;
+    var rules = currentRules();
+    return !rules.statuses[a.statusKey] && !rules.closedStatuses[a.statusKey];
+  }
+  /** The known status that looks most like what was typed ("Assessment completedd"), or ''. */
+  function closestStatus(raw) {
+    var rules = currentRules();
+    var t = Core.keyOf(raw), best = '', bestD = Infinity;
+    function dist(a, b) {
+      var prev = [], cur, i, j;
+      for (j = 0; j <= b.length; j++) prev[j] = j;
+      for (i = 1; i <= a.length; i++) {
+        cur = [i];
+        for (j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        prev = cur;
+      }
+      return prev[b.length];
+    }
+    Object.keys(rules.statuses).concat(Object.keys(rules.closedStatuses)).forEach(function (k) {
+      var d = dist(t, k);
+      if (d < bestD) { bestD = d; best = k; }
+    });
+    return best && bestD <= Math.max(2, Math.round(t.length * 0.3)) ? best : '';
+  }
+  function statusLabelOf(k) {
+    var rules = currentRules();
+    return (rules.statuses[k] || rules.closedStatuses[k] || { label: k }).label;
+  }
+  var ROW_FIELDS = [['name', 'Name'], ['email', 'Email'], ['job', 'Job'], ['manager', 'Hiring manager'], ['status', 'Status'], ['date', 'Status date'], ['score', 'Score']];
+
+  function nextStepFor(a) {
+    if (a.malformed && a.rowGuess) return 'Click "Edit this row", check the values against Discovered (the tool has filled in its best guess) and save. This report only.';
+    if (a.malformed) return 'This row of the export is damaged (often a stray quote mark or an unquoted comma), so its values may be in the wrong columns. Fix it in the file or in Discovered, then upload again.';
+    var issue = dateIssue(a);
+    if (issue === 'pick') return 'Check the date in Discovered and pick the right one.';
+    if (issue === 'future') return 'Check the status date in Discovered and type the right one. (If many dates are in the future, check the report date.)';
+    if (issue === 'old') return 'Check the date in Discovered: type the right one, or tick "Date is correct".';
+    if (idIssues(a).length) return 'Type the ' + idIssues(a).join(' and ') + ' in Fix missing details, ' + stepRef('details') + ', or tick "Keep as is".';
+    if (a.conflict) return 'Pick the correct row in Fix missing details, ' + stepRef('conflict') + '.';
+    if (!a.statusKey) return 'Add the status in Fix missing details, ' + stepRef('status') + '.';
+    if (!a.date && a.dateProblem) return 'Add the status date in Fix missing details, ' + stepRef('date') + '.';
+    if (unknownStatus(a)) return 'Pick the status it should be, or add it as a new status with its own day limit. Either is remembered for next time (⚙ Settings).';
+    if (a.detailIssues && a.detailIssues.length) return detailNext(a.detailIssues, a.email);
+    return 'Check this candidate in Discovered.';
+  }
+  /** Next step for a missing or wrong email, name or score. */
+  function detailNext(issues, email) {
+    var what = issues.map(function (d) { return d === 'email' ? (email ? 'the right email' : 'the email') : d === 'name' ? 'the name' : 'the right score (0 to 100)'; });
+    return 'Look up ' + what.join(', ').replace(/, ([^,]*)$/, ' and $1') + ' in Discovered and type ' + (what.length > 1 ? 'them' : 'it') +
+      (issues.indexOf('name') !== -1 ? ', remove the row if it is a test record,' : '') + ' or tick "Keep as is" to put them in the email unchanged.';
+  }
+  var DETAIL_FIELDS = { email: 'Email', name: 'Name', score: 'Score' };
+  /** Boxes to type a missing or wrong email / name / score, "Keep as is", and (no name) "Remove this row". */
+  function detailsCellHtml(a, info) {
+    // Two rows given the same email are one candidate now: one answer covers both rows (QA).
+    var detLines = [info.line].concat((a.lines || []).filter(function (l) { return l !== info.line && state.cellEdits[l]; }));
+    var ce = state.cellEdits[info.line] || {};
+    var kept = ce.keep || (info.details.indexOf('score') !== -1 ? ce.keepScore : ce.keepId);
+    var removed = !!state.removedLines[info.line];
+    return (a.removedRow ? '<div class="small"><span class="tag bad">removed</span> Untick "Remove this row" and save to put it back.</div>' : '') +
+      '<div class="att-details" data-line="' + esc(info.line) + '" data-lines="' + esc(detLines.join(',')) + '">' + info.details.map(function (d) {
+        var ph = d === 'email' ? (info.emailRaw ? 'was "' + info.emailRaw + '"' : 'name@example.com') : d === 'score' ? 'was ' + info.scoreRaw : 'Full name';
+        return '<label class="att-dl"><span>' + DETAIL_FIELDS[d] + '</span><input type="' + (d === 'score' ? 'number' : d === 'email' ? 'email' : 'text') + '" class="att-d" data-f="' + d + '"' +
+          (d === 'score' ? ' min="0" max="100" step="1"' : '') + ' placeholder="' + esc(ph) + '" value="' + esc(ce[d] || '') + '"' + (kept ? ' disabled' : '') + '></label>';
+      }).join('') +
+      '<label class="att-ok small"><input type="checkbox" class="att-keep"' + (kept ? ' checked' : '') + '> Keep as is</label>' +
+      (info.details.indexOf('name') !== -1 ? ' <label class="att-ok small"><input type="checkbox" class="att-remove"' + (removed ? ' checked' : '') + '> Remove this row</label>' : '') +
+      '</div><div class="row-err"></div><div class="muted small">' + esc(info.next) + '</div>';
+  }
+  function cellEditText(ce) {
+    return Object.keys(ce).map(function (f) {
+      return f === 'keep' ? 'Kept as is' : f === 'keepId' ? 'Email and name kept as is' : f === 'keepScore' ? 'Score kept as is' : DETAIL_FIELDS[f] + ' → ' + ce[f];
+    }).join('; ');
+  }
+  /** Saves one row of boxes from detailsCellHtml; returns how many answers were given. */
+  function saveDetailsRow(det, catId, key) {
+    var dl = det.getAttribute('data-line');
+    var keep = det.querySelector('.att-keep').checked;
+    var rm = det.querySelector('.att-remove');
+    var mine = {}, n = 0;
+    Array.prototype.forEach.call(det.querySelectorAll('.att-d'), function (i) { mine[i.getAttribute('data-f')] = i.value.trim(); });
+    // "Keep as is" covers only what this screen asks about: email and name, or the score.
+    var keepFlag = 'score' in mine ? 'keepScore' : 'keepId';
+    (det.getAttribute('data-lines') || dl).split(',').forEach(function (l) {
+      // Values typed on another screen for this row (an email in step 1, a score later) are kept.
+      var next = {};
+      var prev = state.cellEdits[l] || {};
+      Object.keys(prev).forEach(function (f) { if (f !== 'keep' && f !== keepFlag && !(f in mine)) next[f] = prev[f]; });
+      if (prev.keep) next[keepFlag === 'keepId' ? 'keepScore' : 'keepId'] = true;   // an older "keep everything"
+      if (keep) next[keepFlag] = true;
+      else Object.keys(mine).forEach(function (f) { if (mine[f]) next[f] = mine[f]; });
+      if (Object.keys(next).length) state.cellEdits[l] = next; else delete state.cellEdits[l];
+    });
+    if (keep || Object.keys(mine).some(function (f) { return mine[f]; })) n++;
+    if (rm && rm.checked) { state.removedLines[dl] = true; n++; } else if (rm) delete state.removedLines[dl];
+    // Listed on the summary from state.cellEdits, by line.
+    wiz.handled[catId + '|' + key] = n ? 'details' : 'skipped';
+    return n;
+  }
+  function readingText(iso) { return Core.formatDate(Core.parseDate(iso).date); }
+
+  /** Every hiring manager named in the file or assigned by the user, with their candidates. */
+  function managersInFile() {
+    var by = {};
+    var order = [];
+    state.result.applications.forEach(function (a) {
+      var name = a.assignedManager || a.manager;
+      if (!name) return;
+      var k = Core.keyOf(name);
+      if (!by[k]) { by[k] = { key: k, name: name, open: 0, stuck: 0, finished: 0, fromFile: false }; order.push(k); }
+      var m = by[k];
+      if (a.manager && Core.keyOf(a.manager) === k) m.fromFile = true;
+      if (a.outcome === 'closed') m.finished++; else m.open++;
+      if (a.outcome === 'stuck') m.stuck++;
+    });
+    return order.map(function (k) {
+      var m = by[k];
+      var rec = findManager(m.name);
+      m.email = rec ? rec.email || '' : '';
+      return m;
+    }).sort(function (a, b) { return (a.email ? 1 : 0) - (b.email ? 1 : 0) || a.name.localeCompare(b.name); });
+  }
+  function missingEmailCount() {
+    return state.result ? managersInFile().filter(function (m) { return !m.email && m.open; }).length : 0;
+  }
+
+  var wiz;
+  function resetWizard() {
+    // cat: id of the screen on show (null = not started); history: screens visited, for Back;
+    // keys: candidates listed on each screen (kept so Back shows the same rows);
+    // handled: 'cat|key' -> 'saved' | 'skipped'; summary: on the final screen.
+    // sending: on the last screen (send the emails); sendIdx: which manager (= count when done).
+    // attIssue / attIssueByLine: what was wrong with each row of "Needs your attention" when it was
+    // first shown, so the screen still offers the fix (with the saved answer) after it is fixed.
+    wiz = { cat: null, returnTo: null, checkShown: {}, checkNote: '', history: [], keys: {}, handled: {}, summary: false, sending: false, sendIdx: 0, previews: {}, attIssue: {}, attIssueByLine: {}, detIssue: {}, detIssueByLine: {} };
+  }
+  resetWizard();
+
+  function catById(id) { return FIX_CATS.filter(function (c) { return c.id === id; })[0]; }
+  function catIndex(id) { for (var i = 0; i < FIX_CATS.length; i++) if (FIX_CATS[i].id === id) return i; return -1; }
+  function findApp(key) {
+    var apps = state.result ? state.result.applications : [];
+    for (var i = 0; i < apps.length; i++) if (apps[i].key === key) return apps[i];
+    return null;
+  }
+
+  /** Missing details still to fill in, per group (optionally ignoring skipped/saved ones). */
+  function fixRemaining(r, excludeHandled) {
+    var out = { total: 0 };
+    FIX_CATS.forEach(function (cat) {
+      var n = r.applications.filter(function (a) {
+        return cat.need(a) && (SCREENS[0].cats.indexOf(cat.id) === -1 || officeFills(cat.id, a)) && !(excludeHandled && wiz.handled[cat.id + '|' + a.key]);
+      }).length;
+      out[cat.id] = n; out.total += n;
+    });
+    return out;
+  }
+
+  /** Candidates for one screen: those listed before (so Back keeps them) plus any that now need it. */
+  function rowsFor(catId, onCheck) {
+    // People, not applications: one row per person, listing every line of the file.
+    if (catId === 'multi') return state.result.multiRow.slice();
+    if (catId === 'emails') return managersInFile();
+    if (catId === 'check') return checkRows();
+    if (catId === 'managers') return rowsFor('manager').length ? rowsFor('manager') : managersInFile();
+    var cat = catById(catId);
+    // On "Please check", Clashing details lists only candidates held back for a pick.
+    var pred = onCheck && catId === 'conflict' ? cat.need : (cat.show || cat.need);
+    var store = onCheck ? 'check:' + catId : catId;
+    var keys = (wiz.keys[store] || []).slice();
+    state.result.applications.slice().sort(function (a, b) { return a.lines[0] - b.lines[0]; }).forEach(function (a) {
+      if (pred(a) && keys.indexOf(a.key) === -1) keys.push(a.key);
+    });
+    var seen = {};
+    return keys.map(function (k) {
+      // A corrected damaged row can have a new key (its name or email changed): find it by its line.
+      var app = findApp(k);
+      var info = catId === 'attention' ? wiz.attIssue[k] : catId === 'details' ? wiz.detIssue[k] : null;
+      if (!app && info && info.line != null) app = findAppByLine(info.line);
+      // A row removed in this step stays listed (marked removed), so the removal can be undone here (QA).
+      if (!app && info && info.who && state.removedLines[info.line]) {
+        app = { key: k, removedRow: true, name: info.who.name, email: info.who.email, job: info.who.job, statusLabel: info.who.status,
+          lines: info.who.lines, line: info.line, outcome: 'review', reviewReasons: info.reasons, detailIssues: info.details || [] };
+      }
+      return app;
+    }).filter(function (a) { if (!a || seen[a.key] || (onCheck && !officeFills(catId, a))) return false; seen[a.key] = true; return true; });
+  }
+  /** Is there anything on this screen? "Please check" starts with the choice of who fills in what. */
+  function screenHas(id) { return id === 'check' ? choiceApps().length > 0 || checkRows().length > 0 : rowsFor(id).length > 0; }
+  /** "Please check": one row per candidate, with a part for each thing to fix. */
+  function checkParts() {
+    var parts = {};
+    SCREENS[0].cats.forEach(function (c) { parts[c] = rowsFor(c, true); });
+    return parts;
+  }
+  function checkRows() {
+    var parts = checkParts(), seen = {}, out = [];
+    SCREENS[0].cats.forEach(function (c) {
+      parts[c].forEach(function (a) { if (!seen[a.key]) { seen[a.key] = true; out.push(a); } });
+    });
+    return out.sort(function (a, b) { return (a.lines[0] || 0) - (b.lines[0] || 0); });
+  }
+  function findAppByLine(line) {
+    var apps = state.result ? state.result.applications : [];
+    for (var i = 0; i < apps.length; i++) if (apps[i].lines.indexOf(Number(line)) !== -1) return apps[i];
+    return null;
+  }
+
+  /** What step 1 shows for a row: its missing or broken email / name, or (once fixed) what it was. */
+  function detInfo(a) {
+    if (a.removedRow) return { info: wiz.detIssue[a.key], fixed: true };
+    var live = idIssues(a);
+    if (live.length) {
+      var info = { details: live, line: a.line, emailRaw: a.email, next: detailNext(live, a.email),
+        reasons: a.reviewReasons.filter(function (r) { return /^No candidate name|^No email address|^Email address /.test(r); }),
+        who: { name: a.name, email: a.email, job: a.job, status: a.statusLabel || a.statusRaw, lines: a.lines.slice() } };
+      wiz.detIssue[a.key] = info;
+      if (a.line != null) wiz.detIssueByLine[a.line] = info;
+      return { info: info, fixed: false };
+    }
+    var stored = wiz.detIssue[a.key] || (a.line != null ? wiz.detIssueByLine[a.line] : null);
+    if (stored) { wiz.detIssue[a.key] = stored; return { info: stored, fixed: true }; }
+    return { info: { details: [], reasons: [], next: '' }, fixed: true };
+  }
+  /** What step 8 shows for a row: the live problem, or (once fixed) the problem it had. */
+  function attInfo(a) {
+    var live = attentionFix(a);
+    if (live || a.outcome === 'review') {
+      var info = { fix: live, issue: live === 'date' ? dateIssue(a) : null, readings: a.dateReadings ? a.dateReadings.slice() : null,
+        reasons: a.outcome === 'stuck' ? (live === 'date' ? [a.dateIssue.text] : a.reviewReasons.filter(function (r) { return /^Score /.test(r); })) : a.reviewReasons.slice(), rowGuess: a.rowGuess, statusRaw: a.statusRaw, line: a.line, next: nextStepFor(a),
+        details: live === 'details' ? ['score'] : null, emailRaw: a.email, scoreRaw: a.scoreRaw,
+        who: { name: a.name, email: a.email, job: a.job, status: a.statusLabel || a.statusRaw, lines: a.lines.slice() } };
+      if (live) { wiz.attIssue[a.key] = info; if (a.line != null) wiz.attIssueByLine[a.line] = info; }
+      return { info: info, fixed: false };
+    }
+    if (a.removedRow) return { info: wiz.attIssue[a.key], fixed: true };
+    var stored = wiz.attIssue[a.key] || (a.line != null ? wiz.attIssueByLine[a.line] : null);
+    if (stored) { wiz.attIssue[a.key] = stored; return { info: stored, fixed: true }; }
+    return { info: { fix: null, reasons: [], next: nextStepFor(a) }, fixed: true };
+  }
+
+  /** Next screen after `fromId` that has anyone on it (null = go to the summary). */
+  function nextCat(fromId) {
+    for (var i = fromId ? screenIndex(fromId) + 1 : 0; i < SCREENS.length; i++) {
+      if (screenHas(SCREENS[i].id)) return SCREENS[i].id;
+    }
+    return null;
+  }
+  /** After saving a screen: an extra screen (opened from a link) goes back where it came from. */
+  function afterSave(catId) {
+    if (isExtra(catId)) {
+      var back = wiz.returnTo;
+      wiz.returnTo = null;
+      if (back && back !== 'summary' && screenHas(back)) { wiz.cat = back; showWizardStep(); return; }
+      if (back === 'summary' || !nextCat(null)) { wiz.cat = null; wiz.summary = true; showWizardSummary(); return; }
+      wiz.cat = nextCat(null); showWizardStep(); return;
+    }
+    var next = nextCat(catId);
+    wiz.history.push(catId);
+    if (next) { wiz.cat = next; showWizardStep(); }
+    else { wiz.cat = null; wiz.summary = true; showWizardSummary(); }
+  }
+
+  function openWizard() {
+    if (!state.result || state.result.fatal) return;
+    var d = $('fixDialog');
+    if (!d.open) { if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', ''); }
+    if (wiz.summary) { if (wiz.sending) showSendStep(); else showWizardSummary(); return; }
+    if (!wiz.cat) {
+      var first = nextCat(null);
+      if (!first) { wiz.summary = true; showWizardSummary(); return; }
+      wiz.cat = first;
+    }
+    showWizardStep();
+  }
+
+  /** Opens the fix window straight at one screen (e.g. from "Choose the right row"). */
+  function openWizardAt(catId) {
+    if (!state.result || state.result.fatal) return;
+    // A step that is now part of a screen opens that screen.
+    var extra = isExtra(catId);
+    if (!extra && screenOf(catId)) catId = screenOf(catId).id;
+    if (extra ? !rowsFor(catId).length : !screenHas(catId)) { openWizard(); return; }
+    if (catId === 'check') wiz.phase = 'fill';   // a link goes to the boxes, if there are any
+    // An extra screen (Clashing details, Missing scores, Multiple applications) returns where it was opened from.
+    if (extra) wiz.returnTo = wiz.summary && !wiz.sending ? 'summary' : (wiz.cat && !isExtra(wiz.cat) ? wiz.cat : null);
+    else if (wiz.cat && wiz.cat !== catId && !wiz.summary) wiz.history.push(wiz.cat);
+    wiz.summary = false;
+    wiz.sending = false;
+    wiz.cat = catId;
+    var d = $('fixDialog');
+    if (!d.open) { if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', ''); }
+    showWizardStep();
+  }
+
+  function closeWizard() { if ($('fixDialog').open) $('fixDialog').close(); }
+
+  // ---- the report date, changed from inside the window (decision 57) ----
+  /** Anything typed or picked on "Please check" that is not saved yet. */
+  function unsavedOnCheck() {
+    var body = $('fixBody');
+    if (body.querySelector('[data-editing]')) return true;
+    return Array.prototype.some.call(body.querySelectorAll('.pc-part input, .pc-part select'), function (el) {
+      if (el.type === 'checkbox' || el.type === 'radio') return el.checked !== el.defaultChecked;
+      if (el.tagName !== 'SELECT') return el.value !== el.defaultValue;
+      var def = Array.prototype.filter.call(el.options, function (o) { return o.defaultSelected; })[0] || el.options[0];
+      return !!def && el.value !== def.value;
+    });
+  }
+  /** Recounts everything for the new date and updates the screen on show, without losing typed answers. */
+  function changeDateInWindow(iso) {
+    if (iso === state.reportDate) return;
+    var focused = document.activeElement;
+    var current = wiz.sending ? sendItems()[wiz.sendIdx] : null;
+    var choosing = wiz.cat === 'check' && wiz.phase !== 'fill';
+    if (choosing) readChoices();
+    var keepCheck = wiz.cat === 'check' && !choosing && unsavedOnCheck();
+    state.reportDate = iso;
+    render();
+    // Candidates listed only because of the earlier date leave the list again; answered ones stay.
+    if (!keepCheck) wiz.keys['check:attention'] = (wiz.keys['check:attention'] || []).filter(function (k) {
+      var a = findApp(k), h = wiz.handled['attention|' + k];
+      return (h && h !== 'skipped') || !a || a.edited || a.lines.some(function (l) { return state.cellEdits[l] || state.rowEdits[l]; });
+    });
+    if (!keepCheck && wiz.cat !== 'check') {
+      Object.keys(wiz.checkShown).forEach(function (k) {
+        if ((wiz.keys['check:attention'] || []).indexOf(k) === -1 && findApp(k) && !attentionFix(findApp(k))) {
+          wiz.checkShown[k] = wiz.checkShown[k].filter(function (s) { return s.indexOf('attention') !== 0; });
+        }
+      });
+    }
+    wiz.previews = {};       // the emails name the date and the days
+    wiz.dateNote = wiz.dateSet = true;
+    if (wiz.sending) {
+      // Stay on the same manager, even if the order changed.
+      var items = sendItems(), at = -1;
+      if (current) items.forEach(function (m, i) { if (Core.keyOf(m.name) === Core.keyOf(current.name)) at = i; });
+      wiz.sendIdx = !current ? items.length : at === -1 ? 0 : at;
+      showSendStep();
+    } else if (wiz.summary) showWizardSummary();
+    else if (choosing) { if (screenHas('check')) showWizardStep(); else { wiz.cat = null; openWizard(); } }
+    else if (wiz.cat === 'check' && !keepCheck) {
+      var find = $('fixFilter').value, only = $('fixOnlyPossible').checked;
+      showWizardStep();
+      $('fixFilter').value = find; $('fixOnlyPossible').checked = only;
+      $('fixFilter').dispatchEvent(new Event('input'));
+    } else {
+      // Boxes may hold answers not saved yet: leave the screen as it is, except for the latest date allowed.
+      Array.prototype.forEach.call($('fixBody').querySelectorAll('input[type="date"]'), function (i) { i.max = iso; });
+      managersInFile().forEach(function (m) {
+        var box = $('fixBody').querySelector('.em-in[data-mgr="' + cssEsc(m.name) + '"]');
+        if (box) box.closest('tr').querySelector('.em-week').textContent = weekText(m);
+      });
+      if ($('fixDateLimit')) $('fixDateLimit').textContent = Core.formatDate(Core.toReportDate(iso));
+      renderWizardChrome(wiz.cat);
+    }
+    var nSent = state.result.managers.filter(sentFor).length;
+    toast('Days are now counted up to ' + Core.formatDate(Core.toReportDate(iso)) +
+      (nSent ? '. ' + plural(nSent, 'email') + ' already marked as sent used the earlier date' : ''));
+    // Redrawing a screen moves the cursor to its first box: put it back, so the date can be typed.
+    setTimeout(function () { if (focused === $('fixDate')) focused.focus(); }, 0);
+  }
+  /** Before sending (the summary and the Send screens): who is in no email because they have no
+      hiring manager (decision 65). */
+  function renderNoManagerNote(currentCat) {
+    var none = currentCat === null || currentCat === 'send' ? state.result.applications.filter(catById('manager').need) : [];
+    var stuck = none.filter(function (a) { return a.outcome === 'stuck'; }).length, rest = none.length - stuck;
+    $('fixNoMgr').classList.toggle('hidden', !none.length);
+    if (!none.length) return;
+    $('fixNoMgrText').innerHTML = stuck
+      ? '<b>' + plural(stuck, 'stuck candidate has', 'stuck candidates have') + ' no hiring manager</b>, so nobody will be told about them.' +

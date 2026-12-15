@@ -1,0 +1,66 @@
+﻿broken different names [
+  [ 'Alex Lee', [ 2 ], 'stuck', undefined ],
+  [ 'Bob', [ 3 ], 'stuck', undefined ]
+] held 0
+Dana Wu [
+  '1. Alex Lee (Tech) | Offer Sent since 1 Nov 2026, 30d, 23d overdue | Chase the offer decision'
+]
+Mike Torres [
+  '1. Bob (Tech) | Offer Sent since 1 Nov 2026, 30d, 23d overdue | Chase the offer decision'
+]
+broken same name different jobs [
+  [ 'Alex Lee', [ 2 ], 'stuck', undefined ],
+  [ 'Alex Lee', [ 3 ], 'stuck', undefined ]
+] held 0
+Dana Wu [
+  '1. Alex Lee (Tech) | Offer Sent since 1 Nov 2026, 30d, 23d overdue | Chase the offer decision'
+]
+Mike Torres [
+  '1. Alex Lee (Driver) | Offer Sent since 1 Nov 2026, 30d, 23d overdue | Chase the offer decision'
+]
+broken same name same job [
+  [ 'Alex Lee', [ 2 ], 'review', undefined ],
+  [ 'Alex Lee', [ 3 ], 'review', undefined ]
+] held 0
+Dana Wu [
+  'Also checking 1 record before they can be judged: Alex Lee (Tech): email missing or wrong.'
+]
+ordinary held [ [ 'Alex Lee', [ 2, 3 ], 'review', true ] ] held 1
+picked [ [ 'Alex Lee', [ 2, 3 ], 'stuck', undefined ] ] held 0
+Mike Torres [
+  '1. Alex Lee (Tech) | New candidate since 20 Nov 2026, 11d, 4d overdue | Review the application'
+]
+held other job [
+  [ 'Alex Lee', [ 2, 3 ], 'review', true ],
+  [ 'Alex Lee', [ 4 ], 'stuck', undefined ]
+] held 1
+Chris [
+  '1. Alex Lee (Driver) | Offer Sent since 1 Nov 2026, 30d, 23d overdue | Chase the offer decision'
+]
+held common address [
+  [ 'Alex Lee', [ 2, 3 ], 'review', true ],
+  [ 'Bob', [ 4 ], 'stuck', undefined ]
+] held 1
+Chris [
+  '1. Bob (Tech) | Offer Sent since 1 Nov 2026, 30d, 23d overdue | Chase the offer decision'
+]
+partial pair [
+  [ 'Alex Lee', [ 2 ], 'review', undefined ],
+  [ 'Alex Lee', [ 3 ], 'review', undefined ]
+] held 0
+Dana Wu [
+  'Also checking 1 record before they can be judged: Alex Lee (Tech): email missing or wrong.'
+]
+Mike Torres [
+  'Also checking 1 record before they can be judged: Alex Lee (Tech): email missing or wrong.'
+]
+distinct valid addresses [
+  [ 'Alex Lee', [ 2 ], 'stuck', undefined ],
+  [ 'Alex Lee', [ 3 ], 'stuck', undefined ]
+] held 0
+Dana Wu [
+  '1. Alex Lee (Tech) | Offer Sent since 1 Nov 2026, 30d, 23d overdue | Chase the offer decision'
+]
+Mike Torres [
+  '1. Alex Lee (Tech) | New candidate since 20 Nov 2026, 11d, 4d overdue | Review the application'
+]

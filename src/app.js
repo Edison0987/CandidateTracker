@@ -1,5 +1,5 @@
 /*
- * Stuck Candidates — page logic. All the deciding happens in core.js;
+ * Pulse — page logic. All the deciding happens in core.js;
  * this file only reads the file, keeps settings, and draws the page.
  *
  * Settings (managers, emails, job -> manager defaults, one-off assignments,
@@ -9,6 +9,8 @@
 (function () {
   'use strict';
   var Core = window.StuckCore;
+  // The stored names keep the tool's first name ("Stuck Candidates", now Pulse, decision 78): renaming
+  // them would lose the managers, addresses and rules already saved in people's browsers.
   var STORE_KEY = 'stuckCandidates.settings.v1';
 
   // ---------------------------------------------------------------- settings
@@ -19,6 +21,8 @@
       managers: Array.isArray(s.managers) ? s.managers : [],       // [{ name, email }]
       jobDefaults: s.jobDefaults && typeof s.jobDefaults === 'object' ? s.jobDefaults : {}, // { jobKey: { job, manager } }
       assignments: s.assignments && typeof s.assignments === 'object' ? s.assignments : {}, // { appKey: manager }
+      // Candidates left on "skip" although their job has a saved rule: { appKey: 'YYYY-MM-DD' last seen in an export }.
+      skips: s.skips && typeof s.skips === 'object' ? s.skips : {},
       assignmentSeen: s.assignmentSeen && typeof s.assignmentSeen === 'object' ? s.assignmentSeen : {}, // { appKey: 'YYYY-MM-DD' last seen in an export }
       thresholds: s.thresholds && typeof s.thresholds === 'object' ? s.thresholds : {},     // { statusKey: days }
       // Statuses that end the process (never stuck). null = the defaults (Rejected, Hired, Withdrawn).
@@ -38,6 +42,7 @@
     Object.keys(stored.assignments).forEach(function (k) {
       if (k.indexOf('line:') === 0) { delete stored.assignments[k]; delete stored.assignmentSeen[k]; }
     });
+    Object.keys(stored.skips).forEach(function (k) { if (k.indexOf('line:') === 0) delete stored.skips[k]; });
     try { localStorage.setItem(STORE_KEY, JSON.stringify(stored)); }
     catch (e) { toast('Could not save settings in this browser: ' + e.message); }
   }
@@ -53,6 +58,10 @@
       if (present[k] || !settings.assignmentSeen[k]) settings.assignmentSeen[k] = today;
       var ageDays = (Core.toReportDate(today) - Core.toReportDate(settings.assignmentSeen[k])) / 86400000;
       if (ageDays > ASSIGNMENT_KEEP_DAYS) { delete settings.assignments[k]; delete settings.assignmentSeen[k]; }
+    });
+    Object.keys(settings.skips).forEach(function (k) {
+      if (present[k]) settings.skips[k] = today;
+      else if ((Core.toReportDate(today) - Core.toReportDate(settings.skips[k])) / 86400000 > ASSIGNMENT_KEEP_DAYS) delete settings.skips[k];
     });
     Object.keys(settings.assignmentSeen).forEach(function (k) { if (!settings.assignments[k]) delete settings.assignmentSeen[k]; });
   }
@@ -115,7 +124,10 @@
     removedLines: {},    // { line: true } rows deleted under "Multiple applications for the same candidate", this file only
     rowEdits: {},        // { line: { name, email, job, manager, status, date, score } } damaged rows corrected in step 8, this file only
     cellEdits: {},       // { line: { email, name, score, keep } } missing or wrong details typed in step 8 (or "Keep as is"), this file only
+    passOn: {},          // { kind: 'fill' } kinds of missing details the office fills in itself; the others are asked of the hiring manager (decision 68), this file only
     fixStatus: 'none',   // 'new' (just uploaded) | 'pending' (lists held back) | 'done'
+    droppedList: [],     // candidates whose picked row was removed: shown on the summary until the office confirms
+    sendFail: {},        // { managerKey: text } why the last try to send failed (no sent mark)
     sent: {},            // { managerKey: { app, at } } emails marked as sent when Send was clicked, this file only
     autoWizard: false    // open the fix wizard once the upload log is closed
   };
@@ -151,7 +163,7 @@
     var open = Array.prototype.filter.call(document.querySelectorAll('dialog[open]'), function (d) { return d.id !== 'sendDialog'; });
     return open.length ? open[open.length - 1] : document.body;
   }
-  function copyText(text) {
+  function copyText(text, done) {
     function fallback() {
       var ta = document.createElement('textarea');
       ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
@@ -159,9 +171,10 @@
       var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
       host.removeChild(ta);
       toast(ok ? 'Copied' : 'Could not copy automatically; select the text and press ' + COPY_KEYS);
+      if (done) done(ok);
     }
     if (navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard.writeText(text).then(function () { toast('Copied'); }, fallback);
+      navigator.clipboard.writeText(text).then(function () { toast('Copied'); if (done) done(true); }, fallback);
     } else fallback();
   }
 
@@ -173,7 +186,7 @@
   function copyRich(html, plain, msg, done) {
     msg = msg || 'Copied. Paste it into a new email';
     var finished = false;
-    function end() { if (!finished) { finished = true; if (done) done(); } }
+    function end(ok) { if (!finished) { finished = true; if (done) done(ok !== false); } }   // done(false) when nothing could be copied (QA R5-2)
     function fallback() {
       var box = document.createElement('div');
       box.contentEditable = 'true';
@@ -184,16 +197,15 @@
       var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
       var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
       sel.removeAllRanges(); host.removeChild(box);
-      if (ok) toast(msg);
-      else copyText(plain);
-      end();
+      if (ok) { toast(msg); end(true); }
+      else copyText(plain, end);
     }
     if (navigator.clipboard && navigator.clipboard.write && window.ClipboardItem && window.isSecureContext) {
       var item = new ClipboardItem({
         'text/html': new Blob([html], { type: 'text/html' }),
         'text/plain': new Blob([plain], { type: 'text/plain' })
       });
-      navigator.clipboard.write([item]).then(function () { toast(msg); end(); }, fallback);
+      navigator.clipboard.write([item]).then(function () { toast(msg); end(true); }, fallback);
     } else fallback();
   }
 
@@ -204,6 +216,161 @@
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   }
+
+  // ---- one folder for the PDFs (decision 67) ----
+  // A page may not make a folder in Downloads by itself, but Chrome and Edge let the user choose
+  // (or create) one, which the tool can then save into. The browser may forget the permission when
+  // the page is closed: then the tool asks again. Other browsers, and anyone who prefers it, use
+  // Downloads. Nothing outside the chosen folder is read or written.
+  var FOLDER_KEY = 'stuckCandidates.pdfFolder';   // { use: 'folder' | 'downloads', name }
+  var FOLDER_NAME = 'Pulse';
+  var pdfFolder = { dir: null, ok: false, skip: false, next: null, instant: false };
+  function folderPossible() { return typeof window.showDirectoryPicker === 'function' && window.isSecureContext; }
+  function folderPref() { try { return JSON.parse(localStorage.getItem(FOLDER_KEY)) || {}; } catch (e) { return {}; } }
+  function setFolderPref(p) { try { localStorage.setItem(FOLDER_KEY, JSON.stringify(p)); } catch (e) { /* asked again next time */ } }
+  function folderReady() { return !!(pdfFolder.dir && pdfFolder.ok); }
+  /** Where the next PDF goes, for messages: 'Downloads' or the folder's name. */
+  function saveName() { return folderReady() ? pdfFolder.dir.name : 'Downloads'; }
+  function saveWhere(name) { return name && name !== 'Downloads' ? 'the folder "' + name + '"' : 'your Downloads folder'; }
+
+  /** The folder's handle is kept in the browser's own database (it cannot go in localStorage). */
+  function folderDb(mode, work) {
+    return new Promise(function (resolve, reject) {
+      var q = indexedDB.open('stuckCandidates', 1);
+      q.onupgradeneeded = function () { q.result.createObjectStore('handles'); };
+      q.onerror = function () { reject(q.error); };
+      q.onsuccess = function () {
+        try {
+          var t = q.result.transaction('handles', mode), r = work(t.objectStore('handles'));
+          t.oncomplete = function () { q.result.close(); resolve(r && r.result); };
+          t.onerror = t.onabort = function () { reject(t.error); };
+        } catch (e) { reject(e); }
+      };
+    });
+  }
+  function rememberFolder(dir) {
+    return folderDb('readwrite', function (s) { return dir ? s.put(dir, 'pdf') : s.delete('pdf'); }).catch(function () { /* asked again next time */ });
+  }
+  function loadFolder() {
+    if (!folderPossible() || folderPref().use !== 'folder') return;
+    folderDb('readonly', function (s) { return s.get('pdf'); }).then(function (dir) {
+      if (!dir || pdfFolder.dir) return;
+      pdfFolder.dir = dir;
+      return dir.queryPermission({ mode: 'readwrite' }).then(function (p) { pdfFolder.ok = p === 'granted'; });
+    }).catch(function () { /* asked again when needed */ }).then(renderFolderSetting);
+  }
+
+  /** Saves a file in the chosen folder (replacing one with the same name), or in Downloads. */
+  function saveFile(filename, data, type, onDownloads) {   // onDownloads: called if the folder failed
+    if (!folderReady()) { download(filename, data, type); return; }
+    var dir = pdfFolder.dir, safe = filename.replace(/[\\/:*?"<>|]/g, '_');
+    dir.getFileHandle(safe, { create: true }).then(function (f) { return f.createWritable(); }).then(function (w) {
+      return w.write(new Blob([data], { type: type })).then(function () { return w.close(); });
+    }).catch(function (e) {
+      // The folder was moved or deleted, the permission ended, or the old PDF is open in another app.
+      if (e && (e.name === 'NotFoundError' || e.name === 'NotAllowedError')) pdfFolder.ok = false;
+      download(filename, data, type);
+      if (onDownloads) onDownloads();
+      toast('"' + filename + '" could not be saved in the folder "' + dir.name + '" (is it open in another app, or was the folder moved?). It is in your Downloads folder instead.');
+      renderFolderSetting();
+    });
+  }
+
+  /**
+   * Makes sure the folder is ready, then runs next(). Asks the first time, and again when the
+   * browser has dropped the permission. instant: next() needs no fresh click (it only saves files).
+   */
+  function withFolder(next, instant) {
+    if (folderReady() || !folderPossible() || pdfFolder.skip || folderPref().use === 'downloads') { next(); return; }
+    openFolderDialog(next, instant);
+  }
+  function openFolderDialog(next, instant) {
+    pdfFolder.next = next; pdfFolder.instant = !!instant;
+    var d = $('folderDialog'), name = pdfFolder.dir ? pdfFolder.dir.name : folderPref().name;
+    d._step = pdfFolder.dir && next ? 'allow' : 'choose';
+    $('folderError').textContent = '';
+    $('folderNo').classList.remove('hidden');
+    $('folderNo').textContent = d._step === 'allow' ? 'Use Downloads this time' : 'Use Downloads instead';
+    if (d._step === 'allow') {
+      $('folderTitle').textContent = 'Save the PDFs in "' + name + '" again?';
+      $('folderBody').innerHTML = '<p>The browser asks for your permission again each time the page is opened. Click <b>Allow</b>, then <b>Allow</b> (or "Save changes") in the browser\'s message. If it offers <b>Allow on every visit</b>, choose that and it stops asking.</p>';
+      $('folderGo').textContent = 'Allow';
+    } else {
+      $('folderTitle').textContent = 'Choose a folder for the PDFs';
+      $('folderBody').innerHTML = '<p>So your Downloads folder does not fill up, the tool can keep its PDFs together in one folder.</p>' +
+        (name ? '<p>Last time you used <b>' + esc(name) + '</b>: choose it again.</p>' : '<ol><li>Click <b>Choose a folder…</b> below.</li><li>In the window that opens, click <b>New folder</b> and name it <b>' + FOLDER_NAME + '</b>, unless it is already there.</li><li>Open it and click <b>Select folder</b>, then allow the tool to save there.</li></ol>') +
+        '<p class="muted small">Downloads itself cannot be chosen, only a folder inside it. The tool only uses the folder you choose.</p>';
+      $('folderGo').textContent = 'Choose a folder…';
+    }
+    if (!d.open) { if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', ''); }
+    $('folderGo').focus();
+  }
+  function closeFolderDialog() { if ($('folderDialog').open) $('folderDialog').close(); }
+  /** The folder is ready: go on at once if the browser still counts the click, else ask for one more. */
+  function folderDone() {
+    pdfFolder.ok = true;
+    pdfFolder.skip = false;
+    setFolderPref({ use: 'folder', name: pdfFolder.dir.name });
+    rememberFolder(pdfFolder.dir);
+    renderFolderSetting();
+    var next = pdfFolder.next;
+    if (!next) { closeFolderDialog(); toast('PDFs will be saved in the folder "' + pdfFolder.dir.name + '"'); return; }
+    if (pdfFolder.instant || (navigator.userActivation && navigator.userActivation.isActive)) { closeFolderDialog(); next(); return; }
+    $('folderDialog')._step = 'go';
+    $('folderTitle').textContent = 'The folder is ready';
+    $('folderBody').innerHTML = '<p>PDFs will be saved in <b>' + esc(pdfFolder.dir.name) + '</b>. You can change this in ⚙ Settings.</p>';
+    $('folderError').textContent = '';
+    $('folderNo').classList.add('hidden');
+    $('folderGo').textContent = 'Continue with the email →';
+    $('folderGo').focus();
+  }
+  $('folderGo').addEventListener('click', function () {
+    var step = $('folderDialog')._step;
+    $('folderError').textContent = '';
+    if (step === 'go') { closeFolderDialog(); pdfFolder.next(); return; }
+    if (step === 'allow') {
+      pdfFolder.dir.requestPermission({ mode: 'readwrite' }).then(function (p) {
+        if (p === 'granted') folderDone();
+        else $('folderError').textContent = 'The browser did not get permission. Click Allow to try again, or use Downloads this time.';
+      }).catch(function () { pdfFolder.dir = null; openFolderDialog(pdfFolder.next, pdfFolder.instant); });
+      return;
+    }
+    window.showDirectoryPicker({ id: 'stuck-candidates', mode: 'readwrite', startIn: 'downloads' }).then(function (dir) {
+      pdfFolder.dir = dir;
+      folderDone();
+    }).catch(function (e) {
+      $('folderError').textContent = e && e.name === 'AbortError' ? 'No folder chosen yet.' : 'That folder cannot be used. Choose another one, or use Downloads.';
+    });
+  });
+  $('folderNo').addEventListener('click', function () {
+    if ($('folderDialog')._step === 'allow') pdfFolder.skip = true;   // until the page is opened again
+    else useDownloads();
+    var next = pdfFolder.next;
+    closeFolderDialog();
+    if (next) next();
+  });
+  $('folderCancel').addEventListener('click', closeFolderDialog);
+  function useDownloads() {
+    pdfFolder.dir = null; pdfFolder.ok = false;
+    setFolderPref({ use: 'downloads' });
+    rememberFolder(null);
+    renderFolderSetting();
+  }
+  /** ⚙ Settings, "Folder for the PDFs". */
+  function renderFolderSetting() {
+    var can = folderPossible(), pref = folderPref(), on = pref.use === 'folder' || folderReady();
+    var name = pdfFolder.dir ? pdfFolder.dir.name : pref.name;
+    $('folderNow').textContent = !can ? 'PDFs are saved in your Downloads folder. Choosing another folder works in Chrome and Edge only.'
+      : on ? 'PDFs are saved in the folder "' + name + '".' + (folderReady() ? '' : ' The tool asks for permission again when it saves the next one.')
+      : pref.use === 'downloads' ? 'PDFs are saved in your Downloads folder.' : 'Not chosen yet: the tool asks when it saves the first PDF.';
+    $('folderSet').classList.toggle('hidden', !can);
+    $('folderSet').textContent = on ? 'Choose another folder…' : 'Choose a folder…';
+    $('folderUnset').classList.toggle('hidden', !can || pref.use === 'downloads');
+  }
+  $('folderSet').addEventListener('click', function () { openFolderDialog(null); });
+  $('folderUnset').addEventListener('click', function () { useDownloads(); toast('PDFs will be saved in your Downloads folder'); });
+  renderFolderSetting();
+  loadFolder();
 
   function csvCell(v) {
     v = String(v == null ? '' : v);
@@ -269,7 +436,7 @@
     if (/treated as blank/.test(notes)) add('info', 'Ignored filler values like "N/A" or "TBD"');
 
     var badDates = Object.keys(st.dateProblems || {}).reduce(function (n, p) { return n + st.dateProblems[p]; }, 0);
-    if (badDates) add('warn', plural(badDates, 'candidate has', 'candidates have') + ' no date or a date that can\'t be read');
+    if (badDates) add('warn', plural(badDates, 'candidate has', 'candidates have') + ' no date or a date that can\'t be read', 'They count as stuck (not if they are finished). You can fill in the date, or leave it to the hiring manager.');
 
     var rd = r.reportDate;
     add('info', 'Counting days up to ' + (state.reportDate === todayIso() ? 'today, ' : '') + WEEKDAYS[rd.getUTCDay()].slice(0, 3) + ' ' + Core.formatDate(rd));
@@ -346,6 +513,7 @@
     log.finished = true;
     renderLog();
     $('logClose').focus();
+    setTimeout(tourOnLog, 0);   // the tour's tip on "Review Data"
   }
 
   function openLogDialog() {
@@ -393,8 +561,8 @@
   function afterLogClosed() {
     if (!state.autoWizard) return;
     state.autoWizard = false;
-    if (tourAfterUpload()) return;   // the tour carries on first, and opens the window itself
-    if (state.fixStatus === 'pending') openWizard();
+    // Everything happens in the window (decision 56), so it opens after every upload that could be read.
+    if (state.result && !state.result.fatal) openWizard();
   }
   $('navLog').addEventListener('click', function (e) {
     e.preventDefault();
@@ -413,6 +581,50 @@
   }
 
   // ------------------------------------------------------------- file input
+  /**
+   * A manager or a skip chosen for a candidate known only by the row number ("line:...", because the
+   * address is missing or broken) belongs to that file: in another file the row is someone else.
+   * They are never stored, but the settings in use hold them too, so every new file clears them (QA 59-1).
+   */
+  function forgetRowChoices() {
+    [settings.assignments, settings.assignmentSeen, settings.skips].forEach(function (map) {
+      Object.keys(map).forEach(function (k) { if (k.indexOf('line:') === 0) delete map[k]; });
+    });
+  }
+  /** Forgets what was typed, chosen and marked as sent for the last file. Settings stay. */
+  function clearAnswers() {
+    forgetRowChoices();
+    state.overrides = {};
+    state.rowChoices = {};
+    state.noStatusGuess = {};
+    state.removedLines = {};
+    state.rowEdits = {};
+    state.cellEdits = {};
+    state.sent = {}; state.sendFail = {}; state.droppedList = [];
+    state.passOn = {};
+    resetWizard();
+  }
+
+  /** "Start again" on the last screen: back to the empty upload area, ready for another file. */
+  function startAgain() {
+    closeWizard();
+    clearAnswers();
+    state.csvText = null; state.result = null; state.fileName = ''; state.encodingNote = null;
+    state.fixStatus = 'none'; state.autoWizard = false;
+    state.reportDate = todayIso();
+    log.steps = []; log.shown = 0; log.finished = false; log.failed = false;
+    resetLogList();
+    updateNavLog();
+    $('file').value = '';   // so the same file can be chosen again
+    $('filename').textContent = '';
+    $('fatal').classList.add('hidden');
+    $('results').classList.add('hidden');
+    showView('report');
+    render();
+    window.scrollTo(0, 0);
+    toast('Ready for the next file. Your managers and settings are kept');
+  }
+
   function readFile(file) {
     if (!file) return;
     tourOnUpload();
@@ -426,16 +638,9 @@
       state.encodingNote = decoded.note;
       state.fileName = file.name;
       // A new file starts fresh: corrections typed for the last file don't carry over.
-      state.overrides = {};
-      state.rowChoices = {};
-      state.noStatusGuess = {};
-      state.removedLines = {};
-      state.rowEdits = {};
-      state.cellEdits = {};
-      state.sent = {};
+      clearAnswers();
       state.fixStatus = 'new';
       state.autoWizard = true;
-      resetWizard();
       $('filename').textContent = 'Loaded: ' + file.name + ' (' + fileSizeText(file.size) + ')';
       showView('report');
       render();
@@ -502,21 +707,29 @@
     if (e.target.value) { state.reportDate = e.target.value; render(); }
   });
   $('todayBtn').addEventListener('click', function () {
-    state.reportDate = todayIso(); $('reportDate').value = state.reportDate; render();
+    state.reportDate = todayIso(); render();
   });
 
   function renderDateBar(result) {
     var d = Core.toReportDate(state.reportDate);
     var isToday = state.reportDate === todayIso();
     $('datebig').textContent = WEEKDAYS[d.getUTCDay()] + ' ' + Core.formatDate(d) + (isToday ? ' (today)' : '');
+    // The same date is shown on the page and in the fix window (decision 57). Set a box only
+    // when it differs, so typing a date in it is not interrupted.
+    ['reportDate', 'fixDate'].forEach(function (id) { if ($(id).value !== state.reportDate) $(id).value = state.reportDate; });
+    $('fixDateText').textContent = WEEKDAYS[d.getUTCDay()].slice(0, 3) + ' ' + Core.formatDate(d) + (isToday ? ' (today)' : '');
+    $('fixToday').classList.toggle('hidden', isToday);
     var warn = $('dateWarn');
     warn.classList.add('hidden');
+    $('fixDateWarn').classList.add('hidden');
     if (result && result.latestStatusDate) {
       var gap = Math.round((d - result.latestStatusDate) / 86400000);
       if (gap > 7) {
         warn.textContent = 'Check the date: the newest status date in this file is ' + Core.formatDate(result.latestStatusDate) +
           ', ' + gap + ' days before the report date. If this is an old export, set the report date to the day it was exported, or nearly everyone will show as stuck.';
         warn.classList.remove('hidden');
+        $('fixDateWarn').textContent = warn.textContent;
+        $('fixDateWarn').classList.remove('hidden');
       }
     }
   }
@@ -537,6 +750,21 @@
     renderSettings();
     if (state.csvText === null) { renderDateBar(null); return; }
 
+    // QA R5-18: a row you picked and then removed is no longer a pick; the candidate is asked about again.
+    state.droppedPicks = 0;
+    // Put back by the office: nothing to confirm any more.
+    state.droppedList = state.droppedList.filter(function (d) { return state.removedLines[d.line]; });
+    Object.keys(state.rowChoices).forEach(function (k) {
+      var v = state.rowChoices[k];
+      if (v !== 'hold' && state.removedLines[v]) {
+        var gone = state.result && state.result.applications ? state.result.applications.filter(function (x) { return x.key === k; })[0] : null;
+        delete state.rowChoices[k]; state.droppedPicks++;
+        delete wiz.handled['conflict|' + k];   // the earlier answer no longer exists
+        state.droppedList.push({ line: v, lines: gone ? gone.lines.slice() : [v], name: gone ? gone.name : '', job: gone ? gone.job : '' });
+      }
+    });
+    var unconfirmedLines = {};
+    state.droppedList.forEach(function (d) { d.lines.forEach(function (l) { unconfirmedLines[l] = true; }); });
     var jobDefaults = {};
     Object.keys(settings.jobDefaults).forEach(function (k) { jobDefaults[k] = settings.jobDefaults[k].manager; });
 
@@ -544,9 +772,11 @@
     try {
       result = Core.analyze(state.csvText, {
         reportDate: state.reportDate, rules: currentRules(),
-        assignments: settings.assignments, jobDefaults: jobDefaults,
+        assignments: settings.assignments, jobDefaults: jobDefaults, skips: settings.skips,
+        unconfirmedLines: unconfirmedLines,
         overrides: state.overrides,
         rowChoices: state.rowChoices,
+        askManager: true,   // decision 68: missing details are asked of the hiring manager
         guess: true, noStatusGuess: state.noStatusGuess,   // decision 54: the tool's own guesses
         removedLines: state.removedLines,
         rowEdits: state.rowEdits,
@@ -558,6 +788,7 @@
       return;
     }
     state.result = result;
+    wiz.previews = {};   // QA R5-1: a preview is never older than the numbers behind it
     renderDateBar(result);
 
     if (result.fatal) { showFatal(result.fatal); state.fixStatus = 'none'; return; }
@@ -655,7 +886,7 @@
   }
 
   function outcomeTag(app) {
-    if (app.outcome === 'stuck') return '<span class="tag bad">stuck ' + plural(app.daysInStatus, 'day') + '</span>';
+    if (app.outcome === 'stuck') return '<span class="tag bad">stuck' + (app.daysInStatus === null ? ', no clear date' : ' ' + plural(app.daysInStatus, 'day')) + '</span>';
     if (app.outcome === 'review') return '<span class="tag warn">needs check</span>';
     if (app.outcome === 'on-track') return '<span class="tag good">on track</span>';
     return '<span class="tag">closed</span>';
@@ -695,8 +926,9 @@
         var g = groups[jobKey];
         if (remember && remember.checked && jobKey) {
           settings.jobDefaults[jobKey] = { job: g.job, manager: name };
+          g.apps.forEach(function (a) { delete settings.skips[a.key]; });
         } else {
-          g.apps.forEach(function (a) { settings.assignments[a.key] = name; });
+          g.apps.forEach(function (a) { settings.assignments[a.key] = name; delete settings.skips[a.key]; });
         }
         saveSettings();
         toast(plural(g.apps.length, 'candidate') + ' assigned to ' + name);
@@ -713,6 +945,7 @@
 
   function assignOne(key, name) {
     settings.assignments[key] = name;
+    delete settings.skips[key];
     saveSettings();
     toast('Assigned to ' + name);
     render();
@@ -814,8 +1047,8 @@
   // Web email: open its compose window with To and Subject filled in, with the email
   // (greeting + table picture) already copied, and the PDF downloaded to drag in.
   // Desktop apps: the ready email file (picture in the body, PDF attached).
-  // Two choices with nothing to sign in to and no window: "save it" puts the ready email file
-  // and the PDF in Downloads; "copy" copies the email and downloads the PDF, to paste anywhere.
+  // Two choices with nothing to sign in to and no window: "save it" saves the ready email file
+  // and the PDF (in the PDF folder, or Downloads); "copy" copies the email and downloads the PDF, to paste anywhere.
   var SEND_KEY = 'stuckCandidates.sendWith';
   var EML_TIP_KEY = 'stuckCandidates.emlTipShown';
   var SEND_APPS = {
@@ -823,7 +1056,7 @@
     outlookweb: { label: 'Outlook on the web', web: function (to, subject) { return 'https://outlook.office.com/mail/deeplink/compose?to=' + encodeURIComponent(to) + '&subject=' + encodeURIComponent(subject); } },
     outlook: { label: 'Outlook (desktop app)' },
     applemail: { label: 'Apple Mail' },
-    save: { label: 'No email account (save it)', button: 'Save email', short: 'Saved to Downloads', save: true },
+    save: { label: 'No email account (save it)', button: 'Save email', save: true },
     copy: { label: 'Copy the email + PDF', button: 'Copy email + PDF', short: 'Copied', copy: true }
   };
   function sendChoice() { try { var v = localStorage.getItem(SEND_KEY); return SEND_APPS[v] ? v : ''; } catch (e) { return ''; } }
@@ -848,37 +1081,50 @@
   $('sendCancel').addEventListener('click', function () { $('sendDialog').close(); });
 
   function sendWith(app, m) {
-    var a = emailAssets(m);
     var conf = SEND_APPS[app];
-    markSent(m, app);
-    setTimeout(afterSentChange, 0);
+    // These save a PDF: have its folder ready first (nothing is marked as sent until then).
+    if ((conf.web || conf.save || conf.copy) && !folderReady() && folderPossible() && !pdfFolder.skip && folderPref().use !== 'downloads') {
+      withFolder(function () { sendWith(app, m); }, conf.save);
+      return;
+    }
+    var a = emailAssets(m), place = saveName();
+    function inDownloads() { if (state.sent[Core.keyOf(m.name)]) { sentPlace(m, 'Downloads'); afterSentChange(); } }
+    function mark() { markSent(m, app); sentPlace(m, place); setTimeout(afterSentChange, 0); }
     if (conf.save) {
-      download('Follow-up email - ' + m.name + ' - ' + state.reportDate + '.eml',
-        X.buildEml(a.model, a.pngBin, a.size, a.pdf.data, a.pdfName, window.btoa.bind(window)), 'message/rfc822');
-      setTimeout(function () { download(a.pdfName, binBytes(a.pdf.data), 'application/pdf'); }, 400);
-      toast('Saved to your Downloads folder: the ready email file (the table and the PDF are in it) and the PDF. Open the email file in an email app to send it, or attach the PDF to an email anywhere.' + pdfLetterNote(a));
+      mark();
+      saveFile('Follow-up email - ' + m.name + ' - ' + state.reportDate + '.eml',
+        X.buildEml(a.model, a.pngBin, a.size, a.pdf.data, a.pdfName, window.btoa.bind(window)), 'message/rfc822', inDownloads);
+      setTimeout(function () { saveFile(a.pdfName, binBytes(a.pdf.data), 'application/pdf', inDownloads); }, 400);
+      toast('Saved in ' + saveWhere(place) + ': the ready email file (the table and the PDF are in it) and the PDF. Open the email file in an email app to send it, or attach the PDF to an email anywhere.' + pdfLetterNote(a));
       return;
     }
     if (conf.copy) {
       // Copy first: the browser's download pop-up can take the focus that copying needs.
       copyRich(X.imageEmailHtml(a.model, a.pngUrl, a.size, false), a.model.body,
-        'Email copied, and the PDF is in your Downloads folder. Paste the email with ' + PASTE_KEYS + ' into a new message in any email you are signed in to, on this computer or another, and attach the PDF.' + pdfLetterNote(a),
-        function () { download(a.pdfName, binBytes(a.pdf.data), 'application/pdf'); });
+        'Email copied, and the PDF is in ' + saveWhere(place) + '. Paste the email with ' + PASTE_KEYS + ' into a new message in any email you are signed in to, on this computer or another, and attach the PDF.' + pdfLetterNote(a),
+        function (ok) {
+          if (!ok) { sendFailed(m, 'Nothing was copied, so ' + m.name + ' is not marked as sent. Click the button to try again, or choose another way to send it ("change").'); return; }
+          mark();
+          saveFile(a.pdfName, binBytes(a.pdf.data), 'application/pdf', inDownloads);
+        });
       return;
     }
     if (conf.web) {
       var url = conf.web(a.model.to || '', a.model.subject);
       var guide = webGuideOn();
       copyRich(X.imageEmailHtml(a.model, a.pngUrl, a.size, false), a.model.body,
-        guide ? 'Email copied' : conf.label + ' is opening with the address and subject filled in. Click in the message and paste the email (' + PASTE_KEYS + '), then attach the PDF from your Downloads folder.' + pdfLetterNote(a),
-        function () {
-          download(a.pdfName, binBytes(a.pdf.data), 'application/pdf');
+        guide ? 'Email copied' : conf.label + ' is opening with the address and subject filled in. Click in the message and paste the email (' + PASTE_KEYS + '), then attach the PDF from ' + saveWhere(place) + '.' + pdfLetterNote(a),
+        function (ok) {
+          if (!ok) { sendFailed(m, 'Nothing was copied, so ' + m.name + ' is not marked as sent. Click the button to try again, or choose another way to send it ("change").'); return; }
+          saveFile(a.pdfName, binBytes(a.pdf.data), 'application/pdf', function () { if (state.sent[Core.keyOf(m.name)]) { inDownloads(); } $('webGuideFolder').textContent = 'Downloads'; });
           var w = openCompose(url);
+          if (w) mark();
+          else sendFailed(m, 'Your browser blocked the ' + conf.label + ' window, so ' + m.name + ' is not marked as sent. Allow pop-ups for this page (the icon at the right of the address bar) and click the button again, or paste the email (' + PASTE_KEYS + ') into ' + conf.label + ' yourself.', guide);
           if (guide) showWebGuide(conf, a, m, url, !w);
-          else if (!w) toast('Your browser blocked the new window. Allow pop-ups for this page, or open ' + conf.label + ' yourself and paste (' + PASTE_KEYS + ').');
         });
       return;
     }
+    mark();
     var eml = X.buildEml(a.model, a.pngBin, a.size, a.pdf.data, a.pdfName, window.btoa.bind(window));
     download('Follow-up email - ' + m.name + ' - ' + state.reportDate + '.eml', eml, 'message/rfc822');
     var tipShown = false;
@@ -910,12 +1156,13 @@
     var app = conf.label.replace(' on the web', '');
     Array.prototype.forEach.call(d.querySelectorAll('.wg-app'), function (el) { el.textContent = app; });
     $('webGuideFor').textContent = (blocked ? 'Your browser blocked the window: click "Open ' + app + '" below. ' : app + ' is open in a window on the left, with the address and subject filled in. ') +
-      'The email for ' + m.name + ' is copied, and the PDF has been downloaded.';
+      'The email for ' + m.name + ' is copied, and the PDF is in ' + saveWhere(saveName()) + '.';
+    $('webGuideFolder').textContent = saveName();
     $('webGuidePdf').textContent = a.pdfName;
     $('webGuideNote').textContent = pdfLetterNote(a).trim();
     $('webGuideOpen').textContent = (blocked ? 'Open ' : 'Show ') + app + (blocked ? '' : ' again');
     $('webGuideOff').checked = false;
-    d._send = { conf: conf, a: a, url: url };
+    d._send = { conf: conf, a: a, url: url, m: m, place: saveName() };
     if (!d.open) { if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', ''); }
   }
   $('webGuideCopy').addEventListener('click', function () {
@@ -925,7 +1172,8 @@
   $('webGuideOpen').addEventListener('click', function () {
     var g = $('webGuide')._send; if (!g) return;
     if (composeWin && !composeWin.closed) { try { composeWin.focus(); return; } catch (e) { /* fall through */ } }
-    if (!openCompose(g.url)) toast('Still blocked. Allow pop-ups for this page (the icon at the right of the address bar).');
+    if (!openCompose(g.url)) { toast('Still blocked. Allow pop-ups for this page (the icon at the right of the address bar).'); return; }
+    if (g.m && !state.sent[Core.keyOf(g.m.name)]) { markSent(g.m, Object.keys(SEND_APPS).filter(function (k) { return SEND_APPS[k] === g.conf; })[0]); sentPlace(g.m, g.place); afterSentChange(); }
   });
   $('webGuideDone').addEventListener('click', function () {
     if ($('webGuideOff').checked) { try { localStorage.setItem(WEB_GUIDE_KEY, '1'); } catch (e) { /* ignore */ } }
@@ -938,11 +1186,50 @@
   });
 
   // ---- sent marks: set when Send is clicked (the tool cannot see the email app), undo-able ----
-  function sentFor(m) { return state.sent[Core.keyOf(m.name)] || null; }
-  function markSent(m, app) { state.sent[Core.keyOf(m.name)] = { app: app, at: new Date() }; }
-  function unmarkSent(m) { delete state.sent[Core.keyOf(m.name)]; afterSentChange(); }
+  function listedKeys(m) { return (m.stuck || []).concat(m.onTrack || [], m.review || []).map(function (a) { return a.key; }); }
+  /** Candidates added to a manager's email after it was marked as sent (e.g. given this manager later). */
+  function addedSinceSent(m) {
+    var s = state.sent[Core.keyOf(m.name)];
+    return s ? listedKeys(m).filter(function (k) { return s.keys.indexOf(k) === -1; }).length : 0;
+  }
+  /** The sent mark; none if people were added since, because the manager has not been told about them. */
+  function sentFor(m) {
+    var s = state.sent[Core.keyOf(m.name)];
+    if (!s || addedSinceSent(m)) return null;
+    // R5-7: the mark belongs to the address it was sent to; a new address is not told yet.
+    return s.to !== undefined && s.to !== ((findManager(m.name) || {}).email || '') ? null : s;
+  }
+  /** Sent, and nothing is different about the email since (the picture, names and counts). */
+  function changedSinceSent(m) {
+    var s = state.sent[Core.keyOf(m.name)];
+    if (!s || !s.sig) return false;
+    var now = draftSig(m);
+    return !!now && now !== s.sig;
+  }
+  /** The whole email as it would be sent now, to compare with the one that was sent. */
+  function draftSig(m) { try { var e = emailFor(m); return [e.subject, e.body, e.html].join('\n'); } catch (err) { return ''; } }
+  /** Changed since it was sent, and the office has not said the earlier email is fine for exactly this version (decision 77). */
+  function needsResend(m) { return !!sentFor(m) && changedSinceSent(m) && sentFor(m).okSig !== draftSig(m); }
+  /** Nothing left to do for this manager: sent, and the same email still (or the earlier one accepted). */
+  function settledFor(m) { return !!sentFor(m) && !needsResend(m); }
+  function acceptSent(m) { var s = sentFor(m); if (s) s.okSig = draftSig(m); afterSentChange(); }
+  function markSent(m, app) {
+    delete state.sendFail[Core.keyOf(m.name)];
+    state.sent[Core.keyOf(m.name)] = { app: app, at: new Date(), keys: listedKeys(m), to: (findManager(m.name) || {}).email || '', sig: draftSig(m) };
+  }
+  /** Copying or opening the email failed: no sent mark, and a note that stays until it works (QA R5-2). */
+  function sendFailed(m, text, quiet) {
+    delete state.sent[Core.keyOf(m.name)];
+    state.sendFail[Core.keyOf(m.name)] = text;
+    if (wiz.sending && $('fixDialog').open) showSendStep();
+    else if (!quiet) { try { window.alert(text); } catch (e) { toast(text); } }
+    afterSentChange();
+  }
+  /** Where that email's PDF was saved, for the note under the Send button. */
+  function sentPlace(m, place) { state.sent[Core.keyOf(m.name)].place = place; }
+  function unmarkSent(m) { delete state.sent[Core.keyOf(m.name)]; delete state.sendFail[Core.keyOf(m.name)]; afterSentChange(); }
   function sentText(s) {
-    return (SEND_APPS[s.app].short || SEND_APPS[s.app].label.replace(' (desktop app)', '')) + ', ' + s.at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    return (SEND_APPS[s.app].save ? 'Saved to ' + (s.place || 'Downloads') : SEND_APPS[s.app].short || SEND_APPS[s.app].label.replace(' (desktop app)', '')) + ', ' + s.at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   }
   function afterSentChange() {
     if (!state.result || state.result.fatal) return;
@@ -978,8 +1265,8 @@
           if (a.autoConflict) src += ' <span class="tag warn">tool used 1 of ' + a.autoConflict.rowCount + ' rows (furthest step)</span>';
           if (a.corrected && a.corrected.length) src += ' <span class="tag warn">you filled in: ' + esc(a.corrected.join(', ')) + '</span>';
           return '<tr><td>' + esc(a.name || '(no name)') + src + notes.map(function (n) { return '<div class="note">' + esc(n) + '</div>'; }).join('') + '</td>' +
-            '<td>' + esc(a.job) + '</td><td>' + esc(a.statusLabel) + '</td><td class="num">' + plural(a.daysInStatus, 'day') + '</td>' +
-            '<td class="num overdue">' + plural(a.overdueDays, 'day') + '</td>' +
+            '<td>' + esc(a.job) + '</td><td>' + esc(a.statusLabel) + '</td><td class="num">' + (a.daysInStatus === null ? 'unknown' : plural(a.daysInStatus, 'day')) + '</td>' +
+            '<td class="num overdue">' + (a.overdueDays === null ? 'unknown' : plural(a.overdueDays, 'day')) + '</td>' +
             '<td>' + esc(a.reason) + '</td><td>' + esc(a.action) + '</td></tr>';
         }).join('') + '</table>' : '<p class="muted">Nobody stuck for this manager.</p>';
       return '<div class="card" id="mgr-' + idx + '" data-idx="' + idx + '">' +
@@ -996,7 +1283,7 @@
         '<div class="email-actions">' +
         '<button type="button" class="primary act-send">' + esc(sendLabel()) + '</button>' +
         (sendChoice() ? '<button type="button" class="link act-send-change" title="Choose another email app">change</button>' : '') +
-        (sentFor(m) ? '<span class="sent-mark"><span class="tag good">Sent ✓</span> <span class="muted small">' + esc(sentText(sentFor(m))) + '</span> <button type="button" class="link act-unsend" title="Remove the sent mark">undo</button></span>' : '') +
+        (sentFor(m) ? '<span class="sent-mark">' + (needsResend(m) ? '<span class="tag warn">Changed since sent</span>' : '<span class="tag good">Sent ✓</span>') + ' <span class="muted small">' + esc(sentText(sentFor(m))) + '</span> <button type="button" class="link act-unsend" title="Remove the sent mark">undo</button></span>' : '') +
         '<button type="button" class="act-copy" title="For Gmail or Outlook on the web: copies the email with the table as a picture; paste it into a new message">Copy email</button>' +
         '<button type="button" class="act-pdf" title="The full list as a PDF, to attach">Download PDF</button>' +
         '<button type="button" class="act-text" title="The email with a text table instead of a picture, for email apps that block pictures">Copy as text</button>' +
@@ -1019,9 +1306,11 @@
           'Email copied with the table as a picture. Paste it into a new message (' + PASTE_KEYS + '). To attach the PDF too, use Download PDF.');
       });
       card.querySelector('.act-pdf').addEventListener('click', function () {
-        var a = emailAssets(m);
-        download(a.pdfName, binBytes(a.pdf.data), 'application/pdf');
-        toast('PDF downloaded (' + plural(a.pdf.pages, 'page') + ').' + pdfLetterNote(a));
+        withFolder(function () {
+          var a = emailAssets(m);
+          toast('PDF saved in ' + saveWhere(saveName()) + ' (' + plural(a.pdf.pages, 'page') + ').' + pdfLetterNote(a));
+          saveFile(a.pdfName, binBytes(a.pdf.data), 'application/pdf');
+        }, true);
       });
       card.querySelector('.act-send').addEventListener('click', function () {
         var choice = sendChoice();
@@ -1078,7 +1367,7 @@
       var notes = a.warnings.slice();
       Core.otherJobNotes(a).forEach(function (n) { notes.push(n); });
       lines.push([a.assignedManager || '(no hiring manager)', rec ? rec.email : '', a.name, a.email, a.job, a.statusLabel,
-        Core.isoDate(a.date), a.daysInStatus, a.overdueDays, a.reason, a.action, notes.join(' | '), a.lines.join(' ')].map(csvCell).join(','));
+        a.undated ? a.dateRaw || '' : Core.isoDate(a.date), a.daysInStatus === null ? 'unknown' : a.daysInStatus, a.overdueDays === null ? 'unknown' : a.overdueDays, a.reason, a.action, notes.join(' | '), a.lines.join(' ')].map(csvCell).join(','));
     });
     download('stuck-candidates-' + state.reportDate + '.csv', '﻿' + lines.join('\r\n') + '\r\n', 'text/csv;charset=utf-8');
   });
@@ -1119,18 +1408,21 @@
     });
 
     var jd = Object.keys(settings.jobDefaults);
-    var nAssign = Object.keys(settings.assignments).length;
+    var nAssign = Object.keys(settings.assignments).length, nSkip = Object.keys(settings.skips).length;
     $('jobDefTable').innerHTML = (jd.length ? jd.map(function (k) {
       return '<tr data-k="' + esc(k) + '"><td>' + esc(settings.jobDefaults[k].job) + '</td><td>→ ' + esc(settings.jobDefaults[k].manager) +
         '</td><td><button type="button" class="link jdDel">forget</button></td></tr>';
     }).join('') : '<tr><td class="muted">None yet.</td></tr>') +
       (nAssign ? '<tr><td colspan="2" class="muted">' + plural(nAssign, 'one-off assignment') + ' for individual candidates</td>' +
-        '<td><button type="button" class="link" id="clearAssign">clear</button></td></tr>' : '');
+        '<td><button type="button" class="link" id="clearAssign">clear</button></td></tr>' : '') +
+      (nSkip ? '<tr><td colspan="2" class="muted">' + plural(nSkip, 'candidate') + ' left on "skip": the rules above do not apply to ' + (nSkip === 1 ? 'this one' : 'them') + '</td>' +
+        '<td><button type="button" class="link" id="clearSkips">clear</button></td></tr>' : '');
     Array.prototype.forEach.call($('jobDefTable').querySelectorAll('tr[data-k]'), function (tr) {
       tr.querySelector('.jdDel').addEventListener('click', function () {
         delete settings.jobDefaults[tr.getAttribute('data-k')]; saveSettings(); render();
       });
     });
+    if ($('clearSkips')) $('clearSkips').addEventListener('click', function () { settings.skips = {}; saveSettings(); render(); });
     if ($('clearAssign')) $('clearAssign').addEventListener('click', function () { settings.assignments = {}; saveSettings(); render(); });
 
     var rules = currentRules();
@@ -1286,8 +1578,47 @@
     // Dates can be fixed here; the rest get a next step for the office manager.
     { id: 'attention', title: 'Needs your attention', chip: 'Needs your attention', field: 'date', many: 'dates',
       need: function (a) { return !!attentionFix(a) && catById('attention').show(a); },
-      show: function (a) { return a.outcome === 'review' && !catById('details').need(a) && !catById('conflict').need(a) && !catById('status').need(a) && !catById('date').need(a); } }
+      show: function (a) {
+        if (a.outcome !== 'review' && !attentionFix(a)) return false;
+        return !['details', 'conflict', 'status', 'date'].some(function (c) { return catById(c).need(a) && officeFills(c, a); });
+      } }
   ];
+  // ---- who fills in what is missing (decision 68) ----
+  // Kinds of missing detail a hiring manager can clear up. The office chooses per kind; what it
+  // does not fill in, or leaves blank, is asked in the manager's email.
+  var KINDS = [
+    { id: 'date', one: 'has no clear status date', many: 'have no clear status date' },
+    { id: 'status', one: 'has no status', many: 'have no status' },
+    { id: 'email', one: 'has a missing or broken email address', many: 'have a missing or broken email address' },
+    { id: 'name', one: 'has no name', many: 'have no name' },
+    { id: 'score', one: 'has a score that is not between 0 and 100', many: 'have a score that is not between 0 and 100' },
+    { id: 'old', one: 'has a status date more than a year old', many: 'have a status date more than a year old' }
+  ];
+  /** The kinds one candidate misses ([] when finished, or when only the office can fix the row). */
+  function kindsOf(a) {
+    if (a.outcome !== 'stuck' && !(a.outcome === 'on-track' && a.passedOn)) return [];   // decision 72: on-track candidates can be asked about too
+    var k = [], issue = dateIssue(a);
+    if (catById('date').need(a) || issue === 'pick' || issue === 'future') k.push('date');
+    if (issue === 'old') k.push('old');
+    if (catById('status').need(a)) k.push('status');
+    return k.concat(a.detailIssues || []);   // name, email, score
+  }
+  var KIND_SHORT = { date: 'a clear status date', status: 'the status', email: 'a valid email address', name: 'the name', score: 'a valid score', old: 'a recent status date (the one in the file is over a year old)' };
+  function officeFillsKind(kind) { return state.passOn[kind] === 'fill'; }
+  /** Candidates with something to choose about. */
+  function choiceApps() { return state.result.applications.filter(function (a) { return kindsOf(a).length; }); }
+  /** Is this part of "Please check" for the office? Yes if it chose to fill in that kind, or if nobody else can fix it. */
+  function officeFills(catId, a) {
+    if (a.outcome === 'review' || catId === 'conflict') return true;
+    if (catId === 'date' || catId === 'status') return officeFillsKind(catId);
+    if (catId === 'details') {
+      var ids = idIssues(a), stored = wiz.detIssue[a.key] || (a.line != null ? wiz.detIssueByLine[a.line] : null);
+      return (ids.length ? ids : stored ? stored.details : []).some(officeFillsKind);
+    }
+    if (attentionFix(a)) return true;   // only says so for a kind the office fills in
+    var info = wiz.attIssue[a.key] || (a.line != null ? wiz.attIssueByLine[a.line] : null);
+    return !info || info.fix === 'status' || info.fix === 'row' || officeFillsKind(info.fix === 'details' ? 'score' : info.issue === 'old' ? 'old' : 'date');
+  }
   /** Missing or broken email, missing name: step 1. (A score outside 0-100 stays in "Needs your attention".) */
   function idIssues(a) { return (a.detailIssues || []).filter(function (d) { return d !== 'score'; }); }
   // The screens of the fix window (decision 54, product owner 14 Dec): everything the tool can't
@@ -1310,26 +1641,31 @@
   function stepNo(id) { return 'step ' + (screenIndex(id) + 1); }
   function stepRef(id) { var s = screenOf(id); return s ? stepNo(id) + ' (' + s.chip + ')' : '"' + catById(id).chip + '"'; }
 
-  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  var EMAIL_RE = { test: Core.isEmail };   // the same check the tool uses to tell people apart
 
   // ---- "Needs your attention": what is wrong, and what the office manager should do ----
   /** A date problem that can be fixed in the fix window: 'pick' (read either way, or the
    *  wrong way round for this file), 'future', 'old'; null for anything else. */
   function dateIssue(a) {
-    if (a.outcome !== 'review' || a.malformed) return null;
+    if ((a.outcome !== 'review' && !a.undated) || a.malformed) return null;
+    if (a.dateIssue && a.dateIssue.kind === 'old') return 'old';
     if (a.dateReadings && a.dateReadings.length) return 'pick';
-    if (a.date && a.reviewReasons.some(function (r) { return /is after the report date/.test(r); })) return 'future';
+    if (a.dateIssue && a.dateIssue.kind === 'future') return 'future';
     if (a.date && a.reviewReasons.some(function (r) { return /more than a year before the report date/.test(r); })) return 'old';
     return null;
   }
   /** What can be fixed in step 8: 'row' (damaged row: edit its values), 'status' (unknown
    *  status: pick the right one or add it), 'date', or null (next step only). */
   function attentionFix(a) {
-    if (a.outcome !== 'review') return null;
+    if (a.outcome !== 'review' && !a.undated && !a.passedOn) return null;
     if (a.malformed) return a.rowGuess ? 'row' : null;
     if (unknownStatus(a)) return 'status';
-    if (dateIssue(a)) return 'date';
-    return a.detailIssues && a.detailIssues.indexOf('score') !== -1 ? 'details' : null;
+    // A kind that is asked of the hiring manager is not for the office to fix.
+    var issue = dateIssue(a), all = a.outcome === 'review';
+    // (A very old date the office typed itself is always asked about: is it right?)
+    var typedOld = issue === 'old' && (a.corrected || []).indexOf('status date') !== -1;
+    if (issue && (all || typedOld || officeFillsKind(issue === 'old' ? 'old' : 'date'))) return 'date';
+    return a.detailIssues && a.detailIssues.indexOf('score') !== -1 && (all || officeFillsKind('score')) ? 'details' : null;
   }
   function unknownStatus(a) {
     if (!a.statusKey) return false;
@@ -1365,10 +1701,12 @@
   function nextStepFor(a) {
     if (a.malformed && a.rowGuess) return 'Click "Edit this row", check the values against Discovered (the tool has filled in its best guess) and save. This report only.';
     if (a.malformed) return 'This row of the export is damaged (often a stray quote mark or an unquoted comma), so its values may be in the wrong columns. Fix it in the file or in Discovered, then upload again.';
+    if (a.unconfirmed) return 'You removed the row you had picked. Confirm the row that is left on the summary, or put the removed row back there ("Review rows again").';
     var issue = dateIssue(a);
     if (issue === 'pick') return 'Check the date in Discovered and pick the right one.';
     if (issue === 'future') return 'Check the status date in Discovered and type the right one. (If many dates are in the future, check the report date.)';
     if (issue === 'old') return 'Check the date in Discovered: type the right one, or tick "Date is correct".';
+    if (a.pairHold && !a.pairOpen) return 'Nothing more to type here: this candidate waits until line ' + a.pairLines.join(', ') + ' (same name and job) has an email address or is marked "Keep as is".';
     if (idIssues(a).length) return 'Type the ' + idIssues(a).join(' and ') + ' in Fix missing details, ' + stepRef('details') + ', or tick "Keep as is".';
     if (a.conflict) return 'Pick the correct row in Fix missing details, ' + stepRef('conflict') + '.';
     if (!a.statusKey) return 'Add the status in Fix missing details, ' + stepRef('status') + '.';
@@ -1468,6 +1806,14 @@
     // first shown, so the screen still offers the fix (with the saved answer) after it is fixed.
     wiz = { cat: null, returnTo: null, checkShown: {}, checkNote: '', history: [], keys: {}, handled: {}, summary: false, sending: false, sendIdx: 0, previews: {}, attIssue: {}, attIssueByLine: {}, detIssue: {}, detIssueByLine: {} };
   }
+  /** Starting the window again on what is still missing keeps the record of what was already answered (QA R5-5). */
+  function restartWizard() {
+    var old = wiz;
+    resetWizard();
+    Object.keys(old.handled).forEach(function (k) { if (old.handled[k] === 'saved') wiz.handled[k] = 'saved'; });
+    ['attIssue', 'attIssueByLine', 'detIssue', 'detIssueByLine'].forEach(function (f) { wiz[f] = old[f]; });
+    if (old.attText) wiz.attText = old.attText;
+  }
   resetWizard();
 
   function catById(id) { return FIX_CATS.filter(function (c) { return c.id === id; })[0]; }
@@ -1483,7 +1829,7 @@
     var out = { total: 0 };
     FIX_CATS.forEach(function (cat) {
       var n = r.applications.filter(function (a) {
-        return cat.need(a) && !(excludeHandled && wiz.handled[cat.id + '|' + a.key]);
+        return cat.need(a) && (SCREENS[0].cats.indexOf(cat.id) === -1 || officeFills(cat.id, a)) && !(excludeHandled && wiz.handled[cat.id + '|' + a.key]);
       }).length;
       out[cat.id] = n; out.total += n;
     });
@@ -1517,8 +1863,10 @@
           lines: info.who.lines, line: info.line, outcome: 'review', reviewReasons: info.reasons, detailIssues: info.details || [] };
       }
       return app;
-    }).filter(function (a) { if (!a || seen[a.key]) return false; seen[a.key] = true; return true; });
+    }).filter(function (a) { if (!a || seen[a.key] || (onCheck && !officeFills(catId, a))) return false; seen[a.key] = true; return true; });
   }
+  /** Is there anything on this screen? "Please check" starts with the choice of who fills in what. */
+  function screenHas(id) { return id === 'check' ? choiceApps().length > 0 || checkRows().length > 0 : rowsFor(id).length > 0; }
   /** "Please check": one row per candidate, with a part for each thing to fix. */
   function checkParts() {
     var parts = {};
@@ -1543,7 +1891,7 @@
     if (a.removedRow) return { info: wiz.detIssue[a.key], fixed: true };
     var live = idIssues(a);
     if (live.length) {
-      var info = { details: live, line: a.line, emailRaw: a.email, next: detailNext(live, a.email),
+      var info = { details: live, line: a.line, emailRaw: a.email, next: detailNext(live, a.email) + (a.pairHold ? ' Line ' + a.pairWith.join(', ') + ' with the same name and job needs an answer too. The same email joins them into one; if they are two people, type each one\'s email or tick "Keep as is" on each.' : ''),
         reasons: a.reviewReasons.filter(function (r) { return /^No candidate name|^No email address|^Email address /.test(r); }),
         who: { name: a.name, email: a.email, job: a.job, status: a.statusLabel || a.statusRaw, lines: a.lines.slice() } };
       wiz.detIssue[a.key] = info;
@@ -1559,7 +1907,7 @@
     var live = attentionFix(a);
     if (live || a.outcome === 'review') {
       var info = { fix: live, issue: live === 'date' ? dateIssue(a) : null, readings: a.dateReadings ? a.dateReadings.slice() : null,
-        reasons: a.reviewReasons.slice(), rowGuess: a.rowGuess, statusRaw: a.statusRaw, line: a.line, next: nextStepFor(a),
+        reasons: a.outcome === 'stuck' ? (live === 'date' ? [a.dateIssue.text] : a.reviewReasons.filter(function (r) { return /^Score /.test(r); })) : a.reviewReasons.slice(), rowGuess: a.rowGuess, statusRaw: a.statusRaw, line: a.line, next: nextStepFor(a),
         details: live === 'details' ? ['score'] : null, emailRaw: a.email, scoreRaw: a.scoreRaw,
         who: { name: a.name, email: a.email, job: a.job, status: a.statusLabel || a.statusRaw, lines: a.lines.slice() } };
       if (live) { wiz.attIssue[a.key] = info; if (a.line != null) wiz.attIssueByLine[a.line] = info; }
@@ -1574,7 +1922,7 @@
   /** Next screen after `fromId` that has anyone on it (null = go to the summary). */
   function nextCat(fromId) {
     for (var i = fromId ? screenIndex(fromId) + 1 : 0; i < SCREENS.length; i++) {
-      if (rowsFor(SCREENS[i].id).length) return SCREENS[i].id;
+      if (screenHas(SCREENS[i].id)) return SCREENS[i].id;
     }
     return null;
   }
@@ -1583,7 +1931,7 @@
     if (isExtra(catId)) {
       var back = wiz.returnTo;
       wiz.returnTo = null;
-      if (back && back !== 'summary' && rowsFor(back).length) { wiz.cat = back; showWizardStep(); return; }
+      if (back && back !== 'summary' && screenHas(back)) { wiz.cat = back; showWizardStep(); return; }
       if (back === 'summary' || !nextCat(null)) { wiz.cat = null; wiz.summary = true; showWizardSummary(); return; }
       wiz.cat = nextCat(null); showWizardStep(); return;
     }
@@ -1612,7 +1960,8 @@
     // A step that is now part of a screen opens that screen.
     var extra = isExtra(catId);
     if (!extra && screenOf(catId)) catId = screenOf(catId).id;
-    if (!rowsFor(catId).length) { openWizard(); return; }
+    if (extra ? !rowsFor(catId).length : !screenHas(catId)) { openWizard(); return; }
+    if (catId === 'check') wiz.phase = 'fill';   // a link goes to the boxes, if there are any
     // An extra screen (Clashing details, Missing scores, Multiple applications) returns where it was opened from.
     if (extra) wiz.returnTo = wiz.summary && !wiz.sending ? 'summary' : (wiz.cat && !isExtra(wiz.cat) ? wiz.cat : null);
     else if (wiz.cat && wiz.cat !== catId && !wiz.summary) wiz.history.push(wiz.cat);
@@ -1626,7 +1975,118 @@
 
   function closeWizard() { if ($('fixDialog').open) $('fixDialog').close(); }
 
+  // ---- the report date, changed from inside the window (decision 57) ----
+  /** Anything typed or picked on "Please check" that is not saved yet. */
+  function unsavedOnCheck() {
+    var body = $('fixBody');
+    if (body.querySelector('[data-editing]')) return true;
+    return Array.prototype.some.call(body.querySelectorAll('.pc-part input, .pc-part select'), function (el) {
+      if (el.type === 'checkbox' || el.type === 'radio') return el.checked !== el.defaultChecked;
+      if (el.tagName !== 'SELECT') return el.value !== el.defaultValue;
+      var def = Array.prototype.filter.call(el.options, function (o) { return o.defaultSelected; })[0] || el.options[0];
+      return !!def && el.value !== def.value;
+    });
+  }
+  /** Recounts everything for the new date and updates the screen on show, without losing typed answers. */
+  function changeDateInWindow(iso) {
+    if (iso === state.reportDate) return;
+    var focused = document.activeElement;
+    var current = wiz.sending ? sendItems()[wiz.sendIdx] : null;
+    var choosing = wiz.cat === 'check' && wiz.phase !== 'fill';
+    if (choosing) readChoices();
+    var keepCheck = wiz.cat === 'check' && !choosing && unsavedOnCheck();
+    state.reportDate = iso;
+    render();
+    // Candidates listed only because of the earlier date leave the list again; answered ones stay.
+    if (!keepCheck) wiz.keys['check:attention'] = (wiz.keys['check:attention'] || []).filter(function (k) {
+      var a = findApp(k), h = wiz.handled['attention|' + k];
+      return (h && h !== 'skipped') || !a || a.edited || a.lines.some(function (l) { return state.cellEdits[l] || state.rowEdits[l]; });
+    });
+    if (!keepCheck && wiz.cat !== 'check') {
+      Object.keys(wiz.checkShown).forEach(function (k) {
+        if ((wiz.keys['check:attention'] || []).indexOf(k) === -1 && findApp(k) && !attentionFix(findApp(k))) {
+          wiz.checkShown[k] = wiz.checkShown[k].filter(function (s) { return s.indexOf('attention') !== 0; });
+        }
+      });
+    }
+    wiz.previews = {};       // the emails name the date and the days
+    wiz.dateNote = wiz.dateSet = true;
+    if (wiz.sending) {
+      // Stay on the same manager, even if the order changed.
+      var items = sendItems(), at = -1;
+      if (current) items.forEach(function (m, i) { if (Core.keyOf(m.name) === Core.keyOf(current.name)) at = i; });
+      wiz.sendIdx = !current ? items.length : at === -1 ? 0 : at;
+      showSendStep();
+    } else if (wiz.summary) showWizardSummary();
+    else if (choosing) { if (screenHas('check')) showWizardStep(); else { wiz.cat = null; openWizard(); } }
+    else if (wiz.cat === 'check' && !keepCheck) {
+      var find = $('fixFilter').value, only = $('fixOnlyPossible').checked;
+      showWizardStep();
+      $('fixFilter').value = find; $('fixOnlyPossible').checked = only;
+      $('fixFilter').dispatchEvent(new Event('input'));
+    } else {
+      // Boxes may hold answers not saved yet: leave the screen as it is, except for the latest date allowed.
+      Array.prototype.forEach.call($('fixBody').querySelectorAll('input[type="date"]'), function (i) { i.max = iso; });
+      managersInFile().forEach(function (m) {
+        var box = $('fixBody').querySelector('.em-in[data-mgr="' + cssEsc(m.name) + '"]');
+        if (box) box.closest('tr').querySelector('.em-week').textContent = weekText(m);
+      });
+      if ($('fixDateLimit')) $('fixDateLimit').textContent = Core.formatDate(Core.toReportDate(iso));
+      renderWizardChrome(wiz.cat);
+    }
+    var nSent = state.result.managers.filter(sentFor).length;
+    toast('Days are now counted up to ' + Core.formatDate(Core.toReportDate(iso)) +
+      (nSent ? '. ' + plural(nSent, 'email') + ' already marked as sent used the earlier date' : ''));
+    // Redrawing a screen moves the cursor to its first box: put it back, so the date can be typed.
+    setTimeout(function () { if (focused === $('fixDate')) focused.focus(); }, 0);
+  }
+  /** Before sending (the summary and the Send screens): who is in no email because they have no
+      hiring manager (decision 65). */
+  function renderNoManagerNote(currentCat) {
+    var none = currentCat === null || currentCat === 'send' ? state.result.applications.filter(catById('manager').need) : [];
+    var stuck = none.filter(function (a) { return a.outcome === 'stuck'; }).length, rest = none.length - stuck;
+    $('fixNoMgr').classList.toggle('hidden', !none.length);
+    if (!none.length) return;
+    $('fixNoMgrText').innerHTML = stuck
+      ? '<b>' + plural(stuck, 'stuck candidate has', 'stuck candidates have') + ' no hiring manager</b>, so nobody will be told about them.' +
+        (rest ? ' ' + plural(rest, 'other candidate') + (rest === 1 ? ' has' : ' have') + ' none either.' : '')
+      : '<b>' + plural(rest, 'candidate has', 'candidates have') + ' no hiring manager</b>, so they are not in any email.';
+  }
+  $('fixNoMgrGo').addEventListener('click', function () { openWizardAt('managers'); });
+
+  /** "This date brings up 2 more candidates to check", on every screen but Please check itself. */
+  function renderDateNote(currentCat) {
+    var n = wiz.dateNote && !(currentCat === 'check' && wiz.phase !== 'fill') ? newOnCheck() : 0;
+    // Dates after the report date that are left to the hiring managers: said here, because an early
+    // report date makes many of them.
+    var nFuture = n || !wiz.dateSet ? 0 : state.result.applications.filter(function (a) { return a.outcome === 'stuck' && a.dateIssue && a.dateIssue.kind === 'future'; }).length;
+    $('fixDateNote').classList.toggle('hidden', !n && !nFuture);
+    if (nFuture) {
+      $('fixDateNote').querySelector('span').textContent = plural(nFuture, 'candidate has', 'candidates have') + ' a status date after this report date, so ' + (nFuture === 1 ? 'it counts' : 'they count') + ' as stuck. If that is many, check the report date.';
+      $('fixDateCheck').classList.add('hidden');
+    }
+    if (!n) return;
+    $('fixDateNote').querySelector('span').textContent = 'With this report date there ' + (n === 1 ? 'is 1 more candidate' : 'are ' + n + ' more candidates') + ' to check' +
+      (currentCat === 'check' ? '. Save to see ' + (n === 1 ? 'it' : 'them') + '.' : '.');
+    $('fixDateCheck').textContent = n === 1 ? 'Show it' : 'Show them';
+    $('fixDateCheck').classList.toggle('hidden', currentCat === 'check');
+  }
+  $('fixDate').addEventListener('change', function (e) {
+    // While a year is being typed the box goes through 0002, 0020, 0202: wait for a real one.
+    if (e.target.value && e.target.value >= '2000') changeDateInWindow(e.target.value);
+  });
+  $('fixDate').addEventListener('blur', function (e) { e.target.value = state.reportDate; });
+  $('fixToday').addEventListener('click', function () { changeDateInWindow(todayIso()); });
+  $('fixDateCheck').addEventListener('click', function () { openWizardAt('check'); });
+
   function renderWizardChrome(currentCat) {
+    setTimeout(tourOnScreen, 0);   // the tour's tip for this screen, once it is drawn
+    renderDateNote(currentCat);
+    renderNoManagerNote(currentCat);
+    $('fixLater').classList.remove('hidden');
+    // Each screen starts at its top (the window may have been scrolled down on the last one).
+    var screenKey = currentCat === 'send' ? 'send' + wiz.sendIdx : currentCat === 'check' ? 'check' + wiz.phase : String(currentCat);
+    if (wiz.screenKey !== screenKey) { wiz.screenKey = screenKey; $('fixDialog').scrollTop = 0; }
     var left = fixRemaining(state.result, true);
     var atEnd = currentCat === null || currentCat === 'send';
     $('fixSub').textContent = currentCat === 'send' ? 'Send each manager their list. Nothing is sent until you press Send in your email app.' : 'Fill in what the export is missing. Nothing in the export file is changed.';
@@ -1642,13 +2102,14 @@
     $('fixSteps').innerHTML = SCREENS.map(function (scr, i) {
       var n = missingOn(scr, left);
       var cls = scr === curScreen ? 'current' : (n === 0 ? 'clear' : '');
-      var count = scr.id === currentCat ? '(' + rowsFor(scr.id).length + ')' : (n === 0 ? '✓' : '(' + n + ')');
+      var here = scr.id !== currentCat ? 0 : scr.id === 'check' && wiz.phase !== 'fill' ? choiceApps().length + state.result.review.length : rowsFor(scr.id).length;
+      var count = scr.id === currentCat ? '(' + here + ')' : (n === 0 ? '✓' : '(' + n + ')');
       // On the summary, a skipped step is not "done": say how many are still missing.
       var still = atEnd ? missingOn(scr, stillMissing) : 0;
       if (still) { count = '(' + still + ' missing)'; cls = ''; }
       return '<span class="fix-step ' + cls + '">' + (i + 1) + '. ' + esc(scr.chip) + ' ' + count + '</span>';
     }).join('');
-    var nMgr = state.result.managers.length, nSent = state.result.managers.filter(sentFor).length;
+    var nMgr = state.result.managers.length, nSent = state.result.managers.filter(settledFor).length;
     $('fixSteps').innerHTML += '<span class="fix-step ' + (currentCat === 'send' ? 'current' : (nMgr && nSent === nMgr ? 'clear' : '')) + '">' +
       (SCREENS.length + 1) + '. Send emails' + (nSent || currentCat === 'send' ? ' (' + nSent + ' of ' + nMgr + ' sent)' : '') + '</span>';
     var total = SCREENS.length + 1;
@@ -1758,7 +2219,7 @@
           ' <span class="muted small">line ' + esc(r.lines.join(', ')) + '</span>' +
           (r.line === guessLine ? ' <span class="tag">tool\'s guess</span>' : '') + '</label>';
       }).join('') +
-      '<label class="pick-opt muted"><input type="radio" name="' + name + '" value=""' + (!chosen ? ' checked' : '') + '> Let the tool decide (the furthest step)</label>' +
+      (managersDiffer ? '' : '<label class="pick-opt muted"><input type="radio" name="' + name + '" value=""' + (!chosen ? ' checked' : '') + '> Let the tool decide (the furthest step)</label>') +
       '<label class="pick-opt muted"><input type="radio" name="' + name + '" value="hold"' + (chosen === 'hold' ? ' checked' : '') + '> Hold back until I check</label>' +
       '</div>';
   }
@@ -1847,12 +2308,55 @@
     return { html: html, fixed: fixed, canFix: canFix, sig: sig };
   }
 
-  /** "Please check": every candidate the tool can't judge by itself, one row each, every fix in that row. */
+  /** "Please check", first: one line per kind of missing detail, and who fills it in. */
+  function showChoices() {
+    wiz.phase = 'choose';
+    renderWizardChrome('check');
+    $('fixTitle').textContent = 'Please check';
+    $('fixError').textContent = '';
+    var apps = choiceApps(), nOffice = state.result.review.length;
+    function who(list) {
+      var names = list.map(function (a) { return a.name || a.email || '(no name)'; });
+      return names.slice(0, 4).join(', ') + (names.length > 4 ? ' and ' + (names.length - 4) + ' more' : '');
+    }
+    $('fixBody').innerHTML = '<p class="fix-cat"><b>Some details are missing in your file. Who fills them in?</b> ' +
+      'If you leave it to the hiring manager, the email asks them for the missing details. A candidate with no usable date or status counts as stuck; one still within the time limit stays on track. Not sure? Just click Continue.</p>' +
+      '<div id="choiceList">' + KINDS.map(function (k) {
+        var list = apps.filter(function (a) { return kindsOf(a).indexOf(k.id) !== -1; });
+        if (!list.length) return '';
+        function opt(v, text) {
+          return '<label><input type="radio" name="ch-' + k.id + '" value="' + v + '"' + ((v === 'fill') === officeFillsKind(k.id) ? ' checked' : '') + '> ' + text + '</label>';
+        }
+        return '<div class="choice" data-kind="' + k.id + '" role="group" aria-label="' + esc(k.many) + '"><div class="ch-what"><b>' + list.length + '</b> ' + esc(list.length === 1 ? k.one : k.many) +
+          '<span class="ch-who">' + esc(who(list)) + '</span></div><div class="ch-opts">' +
+          opt('ask', 'Leave it to the hiring manager') + opt('fill', list.length === 1 ? 'I\'ll fill it in now' : 'I\'ll fill them in now') + '</div></div>';
+      }).join('') + '</div>' +
+      (nOffice ? '<div class="choice only-you"><div class="ch-what"><b>' + nOffice + '</b> ' + (nOffice === 1 ? 'needs' : 'need') + ' you: the tool can\'t read the row, or doesn\'t know the status. ' +
+        (nOffice === 1 ? 'It is' : 'They are') + ' on the next screen.<span class="ch-who">' + esc(who(state.result.review)) + '</span></div></div>' : '');
+    wizardButtons('Continue →');
+    setTimeout(function () { $('fixSave').focus({ preventScroll: true }); }, 0);
+  }
+  function readChoices() {
+    Array.prototype.forEach.call($('fixBody').querySelectorAll('.choice[data-kind]'), function (el) {
+      var on = el.querySelector('input:checked');
+      if (on && on.value === 'fill') state.passOn[el.getAttribute('data-kind')] = 'fill'; else delete state.passOn[el.getAttribute('data-kind')];
+    });
+  }
+  function saveChoices() {
+    readChoices();
+    wiz.phase = 'fill';
+    if (checkRows().length) showCheckStep(); else afterSave('check');
+  }
+
+  /** "Please check", then: the candidates the office fills in or must fix, one row each, every fix in that row. */
   function showCheckStep() {
+    if ((wiz.phase !== 'fill' || !checkRows().length) && choiceApps().length) { showChoices(); return; }
+    wiz.phase = 'fill';
     var parts = checkParts();
     SCREENS[0].cats.forEach(function (c) { wiz.keys['check:' + c] = parts[c].map(function (a) { return a.key; }); });
     var rows = checkRows();
     wiz.keys.check = rows.map(function (a) { return a.key; });
+    wiz.dateNote = false;   // everything to check is on this screen
     renderWizardChrome('check');
     $('fixTitle').textContent = 'Please check';
     $('fixError').textContent = wiz.checkNote || '';
@@ -1860,7 +2364,8 @@
     var inPart = {};
     SCREENS[0].cats.forEach(function (c) { parts[c].forEach(function (a) { (inPart[a.key] = inPart[a.key] || []).push(c); }); });
     wiz.checkShown = {};
-    var nOpen = 0, nFixed = 0, nNext = 0;
+    var nOpen = 0, nFixed = 0, nNext = 0, nAsk = rows.filter(function (a) { return a.outcome === 'stuck' && (a.asks || []).length; }).length;
+    var nOut = rows.filter(function (a) { return a.outcome === 'review'; }).length;
     var body = rows.map(function (a, idx) {
       var ps = inPart[a.key].map(function (c) { return checkPartHtml(c, a, idx); });
       wiz.checkShown[a.key] = ps.map(function (p) { return p.sig; });
@@ -1873,21 +2378,24 @@
         '<td>' + esc(a.job || '—') + '</td><td>' + esc(a.statusLabel || a.statusRaw || '—') + '</td>' +
         '<td class="pc-cell">' + ps.map(function (p) { return p.html; }).join('') + '</td></tr>';
     }).join('');
-    var html = '<p class="fix-cat">' + plural(rows.length, 'candidate') + ' the tool could not judge by itself, so they are <b>not</b> in the managers\' emails yet. ' +
-      (nOpen ? 'Look them up in Discovered and fill in what you know; <b>leave a box blank to skip it</b>. ' : '') +
+    var html = '<p class="fix-cat">' + plural(rows.length, 'candidate') + ' to fill in. ' +
+      (nOpen ? 'Look them up in Discovered and type what you know. ' : '') +
+      (nAsk ? '<b>Leave a box blank to leave it to the hiring manager.</b> ' : '') +
+      (nOut ? '<b>' + nOut + '</b> ' + (nOut === 1 ? 'needs' : 'need') + ' you, and ' + (nOut === 1 ? 'is' : 'are') + ' <b>not</b> in the managers\' lists until ' + (nOut === 1 ? 'it is' : 'they are') + ' fixed. ' : '') +
       (nFixed ? nFixed + ' fixed (marked ✓): you can still change your answer. ' : '') +
       (nNext ? 'For ' + plural(nNext, 'other') + ', the next step says what to do.' : '') + '</p>' +
       fixToolsHtml('check', rows.length) +
       '<div class="fix-table-wrap"><table class="fix-table att-table"><tr><th>Candidate</th><th>Job</th><th>Status</th><th>What to check, and the fix</th></tr>' +
       body + '</table></div>' +
-      '<p class="fix-hint">Dates cannot be after the report date (' + esc(Core.formatDate(Core.toReportDate(state.reportDate))) + '). ' +
+      '<p class="fix-hint">Dates cannot be after the report date (<span id="fixDateLimit">' + esc(Core.formatDate(Core.toReportDate(state.reportDate))) + '</span>). ' +
       'What you type is used for this report only; the export file is not changed. Candidates who are finished (rejected, hired...) are not listed.</p>' +
       skipAllHtml();
     $('fixBody').innerHTML = html;
     wireFixTools('check');
     wireDetailBoxes();
     wizardButtons(nextCat('check') ? 'Save and continue →' : 'Save and finish →');
-    $('fixSkipAll').addEventListener('click', function () { goToSend(); });
+    if (choiceApps().length) $('fixBack').disabled = false;   // back to who fills in what
+    $('fixSkipAll').addEventListener('click', function () { if (keepTyped()) goToSend(); });
     var first = $('fixBody').querySelector('.fix-in, .att-d');
     if (first) setTimeout(function () { first.focus(); }, 0);
   }
@@ -2078,15 +2586,17 @@
     order.forEach(function (k) {
       var g = groups[k];
       var saved = k && settings.jobDefaults[k] ? settings.jobDefaults[k].manager : '';
+      function currentOf(a) { return settings.skips[a.key] ? '' : settings.assignments[a.key] || saved || ''; }
+      var first = currentOf(g.apps[0]), common = g.apps.every(function (a) { return currentOf(a) === first; }) ? first : '';
       html += '<tr class="grp" data-job="' + esc(k) + '"><td colspan="3"><b>' + esc(g.job || '(no job title)') + '</b> <span class="muted small">' + plural(g.apps.length, 'candidate') + '</span>' +
-        (saved ? '<div class="small" style="margin-top:4px">Your saved rule gives these to <b>' + esc(saved) + '</b>. Keep it, or choose someone else below.</div>' : '') +
+        (saved ? '<div class="small" style="margin-top:4px">Your saved rule gives these to <b>' + esc(saved) + '</b>. Keep it, choose someone else, or pick "skip" for a candidate it should not apply to.</div>' : '') +
         (g.apps.length > 1 || g.job ? '<div class="grp-bar">' +
-          (g.apps.length > 1 ? 'Set all to <select class="grp-sel">' + managerOptions(saved).replace('Choose a manager…', '— choose —') + '</select>' : '') +
+          (g.apps.length > 1 ? 'Set all to <select class="grp-sel">' + managerOptions(common).replace('Choose a manager…', '— choose —') + '</select>' : '') +
           (g.job ? '<label class="small"><input type="checkbox" class="grp-remember"' + (saved || !settings.jobDefaults[k] ? ' checked' : '') + '> remember for future ' + esc(g.job) + ' candidates</label>' : '') +
           '</div>' : '') + '</td></tr>';
       g.apps.forEach(function (a) {
-        var current = settings.assignments[a.key] || saved || '';
-        var from = settings.assignments[a.key] ? 'chosen by you earlier' : saved ? 'from your saved rule' : '';
+        var current = currentOf(a);
+        var from = settings.skips[a.key] ? (saved ? 'skipped by you: your saved rule is not used' : '') : settings.assignments[a.key] ? 'chosen by you earlier' : saved ? 'from your saved rule' : '';
         html += '<tr data-key="' + esc(a.key) + '" data-job="' + esc(k) + '"' + (current ? '' : ' data-possible="1"') + '><td><b>' + esc(a.name || '(no name)') + '</b><div class="muted small">' + esc(a.email || '(no email)') + ' · line ' + esc(a.lines.join(', ')) + '</div></td>' +
           '<td>' + esc(a.statusLabel || a.statusRaw || '—') + '</td>' +
           '<td><select class="fix-in" data-key="' + esc(a.key) + '">' + managerOptions(current).replace('Choose a manager…', '— skip —') + '</select>' +
@@ -2109,6 +2619,7 @@
   function renderFixEmails() {
     var box = $('fixEmails');
     if (!box) return;
+    setTimeout(updateSide, 0);   // the guide may have this part to explain now
     var typed = {};
     Array.prototype.forEach.call(box.querySelectorAll('input[data-mgr]'), function (i) { typed[i.getAttribute('data-mgr')] = i.value; });
     var names = [], listed = {};
@@ -2150,6 +2661,12 @@
     });
     Array.prototype.forEach.call(body.querySelectorAll('select.fix-in'), function (s) {
       s.addEventListener('change', function () {
+        // The group box shows the manager only while every row in the job has it.
+        var tr = s.closest('tr[data-job]'), job = tr && tr.getAttribute('data-job'), gsel = job && body.querySelector('tr.grp[data-job="' + cssEsc(job) + '"] select.grp-sel');
+        if (gsel) {
+          var vals = Array.prototype.map.call(body.querySelectorAll('tr[data-key][data-job="' + cssEsc(job) + '"] select.fix-in'), function (x) { return x.value; });
+          gsel.value = vals.every(function (v) { return v && v === vals[0]; }) ? vals[0] : '';
+        }
         if (s.value === '__new') handleNew(s);
         else renderFixEmails();
       });
@@ -2158,6 +2675,9 @@
   }
 
   // ---- "Hiring manager email addresses": every manager, saved address or a box to add one ----
+  function weekText(m) {
+    return m.open ? plural(m.open, 'open candidate') + (m.stuck ? ' (' + m.stuck + ' stuck)' : '') : 'only finished candidates (no email this week)';
+  }
   function emailsStepHtml(mgrs) {
     var missing = mgrs.filter(function (m) { return !m.email; }).length;
     var html = '<p class="fix-cat">' + plural(mgrs.length, 'hiring manager') + ' in this file. ' +
@@ -2166,10 +2686,9 @@
       'Saved addresses can be changed here too, and are remembered for next week.</p>' +
       '<div class="fix-table-wrap"><table class="fix-table emails-step"><tr><th>Hiring manager</th><th>This week</th><th>Email address</th></tr>' +
       mgrs.map(function (m) {
-        var week = m.open ? plural(m.open, 'open candidate') + (m.stuck ? ' (' + m.stuck + ' stuck)' : '') : 'only finished candidates (no email this week)';
         return '<tr data-pick="1"' + (m.email ? '' : ' data-possible="1"') + '><td><b>' + esc(m.name) + '</b>' +
           (m.fromFile ? '' : '<div class="muted small">assigned by you</div>') + '</td>' +
-          '<td class="small">' + esc(week) + '</td>' +
+          '<td class="small em-week">' + esc(weekText(m)) + '</td>' +
           '<td><input type="email" class="fix-in em-in" data-mgr="' + esc(m.name) + '" value="' + esc(m.email) + '" placeholder="name@company.com" autocomplete="off"> ' +
           (m.email ? '<span class="tag good">saved</span>' : '<span class="tag warn">not saved</span>') + '<div class="row-err"></div></td></tr>';
       }).join('') + '</table></div>' +
@@ -2244,7 +2763,7 @@
         }).join('');
         return '<tbody data-pick="1" data-person="' + esc(p.key) + '"' + (nSuggest || nCheck ? ' data-possible="1"' : '') + '>' + head + body + '</tbody>';
       }).join('') + '</table></div>' +
-      '<p class="fix-hint">Delete leaves the row out of this report only; the export file is not changed, and you can undo it on the page. Check in Discovered if unsure.</p>';
+      '<p class="fix-hint">Delete leaves the row out of this report only; the export file is not changed, and you can set it back to Keep here. Check in Discovered if unsure.</p>';
     return html;
   }
 
@@ -2352,6 +2871,7 @@
     var v = picked ? picked.value : '';
     if (!v) { delete state.rowChoices[key]; wiz.handled['conflict|' + key] = 'skipped'; return 0; }
     state.rowChoices[key] = v === 'hold' ? 'hold' : Number(v);
+    if (v !== 'hold') state.droppedList = state.droppedList.filter(function (d) { return d.lines.indexOf(Number(v)) === -1; });   // a new pick settles it
     wiz.handled['conflict|' + key] = v === 'hold' ? 'skipped' : 'saved';
     return v === 'hold' ? 0 : 1;
   }
@@ -2409,12 +2929,12 @@
   }
 
   /** "Please check": every fix on the screen is checked, then saved together. */
-  function saveCheck() {
+  function saveCheckParts() {
     var body = $('fixBody');
     var parts = Array.prototype.slice.call(body.querySelectorAll('.pc-part'));
     var errors = 0;
     parts.forEach(function (p) { errors += validateEl(p, p.getAttribute('data-part')); });
-    if (errors) { showSaveErrors(errors); return; }
+    if (errors) return { errors: errors, saved: 0 };
     var saved = 0, settingsChanged = false;
     parts.forEach(function (p) {
       var part = p.getAttribute('data-part'), key = p.getAttribute('data-key');
@@ -2425,6 +2945,25 @@
     });
     if (settingsChanged) saveSettings();
     render();   // recompute with the new values (lists stay held back)
+    return { errors: 0, saved: saved };
+  }
+  /**
+   * QA R5-4: leaving "Please check" (Back, Skip, Finish later, Esc) keeps what was typed instead of
+   * dropping it. Returns false if a typed answer has a mistake: the screen stays so it can be fixed.
+   */
+  function keepTyped() {
+    if (wiz.summary || wiz.cat !== 'check' || !$('fixBody')) return true;
+    if (wiz.phase !== 'fill') { if ($('fixBody').querySelector('.choice[data-kind]')) readChoices(); return true; }
+    if (!unsavedOnCheck()) return true;
+    var r = saveCheckParts();
+    if (r.errors) { showSaveErrors(r.errors); return false; }
+    if (r.saved) toast('Kept ' + plural(r.saved, 'answer') + ' you typed');
+    return true;
+  }
+  function saveCheck() {
+    var r = saveCheckParts();
+    if (r.errors) { showSaveErrors(r.errors); return; }
+    var saved = r.saved;
     toast(saved ? 'Saved ' + plural(saved, 'answer') : 'Nothing filled in');
     // An answer can bring up something else to check (a typed status shows the date is in the future...).
     var fresh = newOnCheck();
@@ -2443,12 +2982,11 @@
     Object.keys(groups).forEach(function (job) {
       var grpRow = body.querySelector('tr.grp[data-job="' + cssEsc(job) + '"]');
       var remember = grpRow && grpRow.querySelector('.grp-remember');
-      var picks = Array.prototype.map.call(body.querySelectorAll('tr[data-key][data-job="' + cssEsc(job) + '"] select.fix-in'), function (s) { return s.value; })
-        .filter(function (v) { return v && v !== '__new'; });
-      var grpSel = grpRow && grpRow.querySelector('.grp-sel');
-      // The job-wide manager: the "set all" choice, or the single pick when everyone got the same one.
-      var jobManager = grpSel && grpSel.value && grpSel.value !== '__new' ? grpSel.value :
-        (picks.length && picks.every(function (p) { return p === picks[0]; }) ? picks[0] : '');
+      var allPicks = Array.prototype.map.call(body.querySelectorAll('tr[data-key][data-job="' + cssEsc(job) + '"] select.fix-in'), function (s) { return s.value; });
+      var picks = allPicks.filter(function (v) { return v && v !== '__new'; });
+      // The job-wide manager: the pick when EVERY candidate in the job got the same one (none left on skip).
+      // The group box is not looked at: a row set back to skip, or to someone else, always wins over it (QA R5 recheck 1).
+      var jobManager = picks.length && picks.length === allPicks.length && picks.every(function (p) { return p === picks[0]; }) ? picks[0] : '';   // QA R5-17: a skipped row is never given a manager nobody chose
       if (job && remember && remember.checked && jobManager) {
         settings.jobDefaults[job] = { job: groups[job].job, manager: findManager(jobManager) ? findManager(jobManager).name : jobManager };
       } else if (job && remember && !remember.checked && settings.jobDefaults[job]) {
@@ -2457,9 +2995,15 @@
       groups[job].apps.forEach(function (a) {
         var s = body.querySelector('select.fix-in[data-key="' + cssEsc(a.key) + '"]');
         var v = s ? s.value : '';
-        var coveredByJob = job && remember && remember.checked && jobManager && v === jobManager;
+        // Following the saved rule is not a one-off pick (so forgetting the rule later frees them too).
+        var jobRule = job && settings.jobDefaults[job];
+        var coveredByJob = v && jobRule && Core.keyOf(v) === Core.keyOf(jobRule.manager);
         if (v && v !== '__new' && !coveredByJob) settings.assignments[a.key] = v;
         else if (!v || coveredByJob) delete settings.assignments[a.key];
+        // "Skip" beats the job's saved rule, now and when this candidate is in a later export (decision 76).
+        // The rule itself stays for the others, unless "remember" is unticked.
+        if (!v && jobRule) settings.skips[a.key] = todayIso();
+        else delete settings.skips[a.key];
         if (v && v !== '__new') { wiz.handled['manager|' + a.key] = 'saved'; savedCount++; }
         else wiz.handled['manager|' + a.key] = 'skipped';
       });
@@ -2503,7 +3047,7 @@
   function wizardSave() {
     if (wiz.summary || !wiz.cat) return;
     var catId = wiz.cat;
-    if (catId === 'check') { saveCheck(); return; }
+    if (catId === 'check') { if (wiz.phase === 'fill') saveCheck(); else saveChoices(); return; }
     if (catId === 'managers') { saveManagers(); return; }
     var body = $('fixBody');
     var errors = 0;
@@ -2520,7 +3064,8 @@
       });
       var after = Object.keys(state.removedLines).length;
       render();
-      toast(after ? plural(after, 'row') + ' removed from this report' + (after !== before ? '' : ' (no change)') : 'All rows kept');
+      toast((after ? plural(after, 'row') + ' removed from this report' + (after !== before ? '' : ' (no change)') : 'All rows kept') +
+        (state.droppedPicks ? '. ' + plural(state.droppedPicks, 'candidate') + ' had that row picked as the right one: in no email until you confirm what is left, on the summary' : ''));
       afterSave(catId);
       return;
     }
@@ -2551,6 +3096,7 @@
   }
 
   function wizardBack() {
+    if (!keepTyped()) return;
     // An extra screen goes back to where it was opened from.
     if (isExtra(wiz.cat) && wiz.returnTo) {
       var back = wiz.returnTo;
@@ -2558,6 +3104,7 @@
       if (back === 'summary') { wiz.cat = null; wiz.summary = true; showWizardSummary(); return; }
       wiz.cat = back; showWizardStep(); return;
     }
+    if (wiz.cat === 'check' && wiz.phase === 'fill' && !wiz.summary && choiceApps().length) { showChoices(); return; }
     if (!wiz.history.length) return;
     wiz.summary = false;
     wiz.cat = wiz.history.pop();
@@ -2570,7 +3117,11 @@
     if (catId === 'conflict') {
       var line = state.rowChoices[app.key];
       var others = (app.lines || []).filter(function (l) { return l !== Number(line); });
-      return 'Used line ' + line + (app.statusRaw ? ' (' + app.statusRaw + (app.date ? ', ' + Core.formatDate(app.date) : '') + ')' : '') +
+      var rowsC = app.conflictRows || [];
+      var usedRow = rowsC.filter(function (r) { return r.line === Number(line); })[0];
+      var otherMgrs = rowsC.filter(function (r) { return r.line !== Number(line) && r.manager && usedRow && Core.managerKey(r.manager) !== Core.managerKey(usedRow.manager); }).map(function (r) { return r.manager; });
+      var mgrNote = usedRow && usedRow.manager && otherMgrs.length ? ' (' + usedRow.manager + ' gets the email; the other ' + (otherMgrs.length === 1 ? 'row says ' : 'rows say ') + otherMgrs.join(', ') + ')' : '';
+      return 'Used line ' + line + mgrNote + (app.statusRaw ? ' (' + app.statusRaw + (app.date ? ', ' + Core.formatDate(app.date) : '') + ')' : '') +
         (others.length ? '; ' + (others.length === 1 ? 'line ' : 'lines ') + others.join(', ') + ' combined into it' : '');
     }
     if (catId === 'status') return 'Status → ' + (app.statusLabel || o.status);
@@ -2593,7 +3144,7 @@
     function n(v, sign, cls) {
       return v ? '<td class="num ' + (cls || '') + '">' + sign + v + '</td>' : '<td class="num muted">0</td>';
     }
-    var h = '<h4 class="sum-head">Each hiring manager: from the file to the email</h4>' +
+    var h = '<div id="sumBreakdown"><h4 class="sum-head">Each hiring manager: from the file to the email</h4>' +
       '<div class="fix-table-wrap mgr-wrap"><table class="fix-table mgr-table"><thead><tr>' +
       '<th>Hiring manager</th>' +
       '<th class="num" title="Candidate rows with this manager in the export file">In the file</th>' +
@@ -2618,7 +3169,7 @@
     h += '</tbody></table></div>' +
       '<p class="small muted mgr-note">Each line adds up: in the file − removed − combined ± moved = finished + being checked + on track + stuck. ' +
       'The email\'s follow-up list is the "Stuck" number; on track candidates are listed below it, and "being checked" ones are named at the end. ' +
-      'Finished candidates get no line. Candidates with no manager are not in any email (see "No managers assigned"). Click a name to see their rows below.</p>';
+      'Finished candidates get no line. ' + (state.result.held.length ? plural(state.result.held.length, 'candidate is', 'candidates are') + ' held for you (the right row is not settled yet): counted under "No manager in the file", and in no email. ' : '') + 'Candidates with no manager are not in any email until they get one in ' + stepRef('manager') + '. Click a name to see their rows below.</p></div>';
     return h;
   }
   function wireSummaryFilter() {
@@ -2654,8 +3205,14 @@
 
   /** What the tool assumed by itself (decision 54), each with a way to change it. */
   function assumedHtml() {
-    var conflicts = [], typos = [], scores = [];
+    var conflicts = [], typos = [], scores = [], undated = [];
     state.result.applications.forEach(function (a) {
+      var kinds = kindsOf(a);
+      if (kinds.length) {
+        undated.push({ a: a, text: 'Missing: ' + kinds.map(function (k) { return KIND_SHORT[k]; }).join(', ') + (a.outcome === 'stuck' ? '. Counted as stuck; ' : '. Still on track; ') +
+          (a.assignedManager ? 'left to ' + a.assignedManager + ', and the email asks for it' : 'nobody is asked for it until you choose a hiring manager'),
+          btn: '<button type="button" class="link asm-fill" data-kinds="' + esc(kinds.join(',')) + '">Fill it in myself</button>' });
+      }
       if (a.autoConflict) {
         var rowsText = (a.conflictRows || []).map(function (r) { return (r.statusRaw || 'no status') + ' on ' + r.dateText; }).join(', then ');
         conflicts.push({ a: a, text: 'Rows disagree (' + rowsText + '). Used ' + (a.autoConflict.statusRaw || 'no status') + ' (' + a.autoConflict.dateText + '), the furthest step' +
@@ -2671,10 +3228,10 @@
           btn: '<button type="button" class="link asm-open" data-cat="score">Add a score</button>' });
       }
     });
-    var items = conflicts.concat(typos, scores);
+    var items = undated.concat(conflicts, typos, scores);
     var nMulti = state.result.multiRow.length;
     if (!items.length && !nMulti) return '';
-    var h = '<h4 class="sum-head">What the tool assumed for you</h4>' +
+    var h = '<div id="sumAssumed"><h4 class="sum-head">What the tool assumed for you</h4>' +
       '<p class="fix-cat">So you have less to fill in, the tool decided these by itself. Check them, and change any that are wrong.</p>';
     if (items.length) {
       h += '<div class="fix-table-wrap"><table class="fix-table sum-table"><thead><tr><th>Candidate</th><th>Job</th><th>What the tool assumed</th><th></th></tr></thead><tbody>' +
@@ -2686,9 +3243,15 @@
       h += '<p class="small">' + plural(nMulti, 'person has', 'people have') + ' more than one row. Exact copies and older rows were combined by the tool (listed under "What you changed"). ' +
         '<button type="button" class="link asm-open" data-cat="multi">Review or delete rows</button></p>';
     }
-    return h;
+    return h + '</div>';
   }
   function wireAssumed() {
+    Array.prototype.forEach.call($('fixBody').querySelectorAll('.asm-fill'), function (b) {
+      b.addEventListener('click', function () {
+        b.getAttribute('data-kinds').split(',').forEach(function (k) { state.passOn[k] = 'fill'; });
+        openWizardAt('check');
+      });
+    });
     Array.prototype.forEach.call($('fixBody').querySelectorAll('.asm-open'), function (b) {
       b.addEventListener('click', function () { openWizardAt(b.getAttribute('data-cat')); });
     });
@@ -2701,6 +3264,33 @@
         openWizardAt('check');
       });
     });
+  }
+
+  /** A picked row was removed: the candidate is held until the office confirms the row that is left (decision 76). */
+  function droppedPickHtml() {
+    if (!state.droppedList.length) return '';
+    return '<div class="needs-you" id="sumDropped" role="note">' + state.droppedList.map(function (d, i) {
+      var a = state.result.applications.filter(function (x) { return x.lines.some(function (l) { return d.lines.indexOf(l) !== -1; }); })[0];
+      var ok = '<button type="button" class="link dropped-ok"' + (i ? '' : ' id="sumDroppedOk"') + ' data-i="' + i + '">That is right</button>';
+      var now = !a ? 'No other row is left, so this candidate is out of the report. ' + ok
+        : a.conflict ? 'The rows that are left still clash, so this candidate is in no email until you pick one under Please check.'
+        : 'The row that is left says <b>' + esc(a.statusLabel || a.statusRaw || 'no status') + '</b>' + (a.date ? ', ' + esc(Core.formatDate(a.date)) : '') +
+          (a.assignedManager ? ', under <b>' + esc(a.assignedManager) + '</b>' : ', with no hiring manager') +
+          (currentRules().closedStatuses[a.statusKey] ? ' (finished, so in no email)' : '') + '. This candidate is in no email until you confirm it. ' + ok;
+      return '<p style="margin:0 0 6px"><b>' + esc(d.name || '(no name)') + '</b>: you removed the row you had picked. ' + now + '</p>';
+    }).join('') + '<button type="button" class="link asm-open" data-cat="multi">Review rows again</button></div>';
+  }
+  function needsYouHtml() {
+    var seen = {}, list = [];
+    state.result.applications.forEach(function (a) {
+      if (seen[a.key]) return;
+      // Held out of every email until the office fixes it (a blank box is passed on to the manager, so it is not listed here).
+      if (a.outcome === 'review' && !a.unconfirmed) { seen[a.key] = true; list.push(a); }
+    });
+    if (!list.length) return '';
+    var names = list.slice(0, 8).map(function (a) { return esc(a.name || '(no name)'); }).join(', ') + (list.length > 8 ? ' and ' + (list.length - 8) + ' more' : '');
+    return '<div class="needs-you" role="note"><b>' + plural(list.length, 'candidate needs', 'candidates need') + ' you:</b> ' + names + '. ' +
+      (list.length === 1 ? 'This candidate is' : 'These candidates are') + ' in no manager\'s list until fixed. <button type="button" class="link" id="sumFixThem">Fix ' + (list.length === 1 ? 'it' : 'them') + '</button></div>';
   }
 
   function showWizardSummary() {
@@ -2716,9 +3306,9 @@
       if (wiz.handled[k] === 'saved') {
         (byCat[catId] = byCat[catId] || []).push({ app: app, text: changeText(catId, app) }); nSaved++;
         // e.g. a date picked under Needs your attention that is more than a year old
-        if (catById(catId).need(app)) skipped.push({ app: app, text: (MISSING_TEXT[catId] || 'Still to check') + ': ' + (app.reviewReasons[0] || '') });
+        if (catById(catId).need(app)) skipped.push({ app: app, text: (kindsOf(app).length ? 'Still not clear: left to the hiring manager' : (MISSING_TEXT[catId] || 'Still to check') + ': ' + (app.reviewReasons[0] || '')) });
       }
-      else if (catById(catId).need(app)) skipped.push({ app: app, text: MISSING_TEXT[catId] || 'Skipped' });
+      else if (catById(catId).need(app)) skipped.push({ app: app, text: kindsOf(app).length ? 'Left to the hiring manager' : MISSING_TEXT[catId] || 'Skipped' });
     });
     var removed = state.result.removed || [];
     // Damaged rows corrected in step 8 (their candidate may now have a different key).
@@ -2778,8 +3368,10 @@
     html += '<h4 class="sum-head">This week\'s results, with your changes</h4><div class="stats sum-stats">' + $('stats').innerHTML + '</div>' +
       '<div class="small muted sum-reconcile' + ($('reconcile').classList.contains('note') ? ' note' : '') + '">' + esc($('reconcile').textContent) + '</div>' +
       breakdownHtml(breakdown) +
+      droppedPickHtml() +
+      needsYouHtml() +
       assumedHtml() +
-      '<h4 class="sum-head">What you changed</h4>';
+      '<div id="sumChanged"><h4 class="sum-head">What you changed</h4>';
     html += '<p class="fix-cat ms-intro">' +
       '<span class="ms-stat good">' + plural(nSaved, 'detail') + ' filled in</span>' +
       (removed.length ? '<span class="ms-stat bad">' + plural(removed.length, 'row') + ' removed</span>' : '') +
@@ -2788,7 +3380,7 @@
 
     if (!nSaved && !removed.length && !skipped.length && !combined.length && !typedIn.length && !typedScore.length) {
       var left = fixRemaining(state.result, false);
-      html += left.total ? '<p>You haven\'t changed anything yet. ' + plural(left.total, 'detail is', 'details are') + ' still missing (see the steps above); those candidates stay in "Needs your attention" or "No managers assigned".</p>'
+      html += left.total ? '<p>You haven\'t changed anything yet. ' + plural(left.total, 'detail is', 'details are') + ' still open (see the steps above); those candidates are left out of the managers\' lists until that is fixed.</p>'
         : '<p>Nothing needed changing. The lists are ready.</p>';
     } else {
       html += '<div class="sum-filter"><label>Show rows for <select id="sumMgr"><option value="*">all hiring managers</option>' +
@@ -2835,12 +3427,17 @@
       }
       html += '</tbody></table></div>';
     }
-    if (skipped.length) html += '<p class="fix-hint">Candidates with something still missing stay in "Needs your attention" or "No managers assigned" and are left out of the managers\' main lists.</p>';
+    html += '</div>';   // #sumChanged
+    if (skipped.length) html += '<p class="fix-hint">What you left blank is left to the hiring manager: the email asks for it. Candidates who need you (a status the tool does not know, a damaged row) or have no hiring manager are left out of the managers\' lists until that is fixed.</p>';
     if (noAddr.length) html += '<p class="fix-hint">No email address yet for ' + esc(noAddr.join(', ')) + '. Their emails can still be copied.</p>';
-    html += '<p class="fix-hint">Nothing in the export file is changed. You can undo any of this under "Details you filled in" on the page.</p></div>';
+    html += '<p class="fix-hint">Nothing in the export file is changed. To undo something, go ← Back to its screen and clear it.</p></div>';
     $('fixBody').innerHTML = html;
     wireSummaryFilter();
     wireAssumed();
+    Array.prototype.forEach.call($('fixBody').querySelectorAll('.dropped-ok'), function (b) {
+      b.addEventListener('click', function () { state.droppedList.splice(+b.getAttribute('data-i'), 1); render(); showWizardSummary(); });
+    });
+    if ($('sumFixThem')) $('sumFixThem').addEventListener('click', function () { openWizardAt('check'); });
     $('fixBack').classList.toggle('hidden', !wiz.history.length);
     $('fixBack').disabled = false;
     $('fixSkip').classList.add('hidden');
@@ -2869,10 +3466,8 @@
   function sendNext() {
     if (wiz.sendIdx >= sendItems().length) {
       closeWizard();
-      var el = $('emailsWrap');
-      if (el) el.scrollIntoView();
-      var n = state.result.managers.length, s = state.result.managers.filter(sentFor).length;
-      toast(n ? s + ' of ' + n + ' emails sent. The lists stay below under "Emails to send".' : 'Done');
+      var n = state.result.managers.length, s = state.result.managers.filter(settledFor).length;
+      toast(n ? s + ' of ' + n + ' emails sent. Click "Continue" under the file to open them again.' : 'Done');
       return;
     }
     wiz.sendIdx++;
@@ -2892,10 +3487,10 @@
     return wiz.previews[k];
   }
   var SENT_HOW = {
-    web: 'In the email window: click in the message, paste the email (' + PASTE_KEYS + ', or right-click and choose Paste), attach the PDF from your Downloads folder (paperclip), then press Send there.',
+    web: 'In the email window: click in the message, paste the email (' + PASTE_KEYS + ', or right-click and choose Paste), attach the PDF from {where} (paperclip), then press Send there.',
     desktop: 'The email opens in your email app with the table and the PDF already in it (if it does not, click the download). Press Send there.',
-    save: 'The ready email file and the PDF are in your Downloads folder. To send it, open the email file in an email app (the table and the PDF are already in it) and press Send there, or attach the PDF to an email anywhere.',
-    copy: 'The email is copied and the PDF is in your Downloads folder. Open a new message in any email you are signed in to (on this computer or another), paste the email with ' + PASTE_KEYS + ', attach the PDF and press Send.'
+    save: 'The ready email file and the PDF are in {where}. To send it, open the email file in an email app (the table and the PDF are already in it) and press Send there, or attach the PDF to an email anywhere.',
+    copy: 'The email is copied and the PDF is in {where}. Open a new message in any email you are signed in to (on this computer or another), paste the email with ' + PASTE_KEYS + ', attach the PDF and press Send.'
   };
 
   /** Everyone on the send screens: managers to email, then those with nothing to send. */
@@ -2904,9 +3499,9 @@
   }
   function sendNavHtml(mgrs, i) {
     return '<div class="send-nav" aria-label="Managers">' + mgrs.map(function (x, j) {
-      var cls = (j === i ? ' current' : '') + (x.finishedOnly ? ' none' : sentFor(x) ? ' sent' : '');
+      var cls = (j === i ? ' current' : '') + (x.finishedOnly ? ' none' : settledFor(x) ? ' sent' : '');
       return '<button type="button" class="send-chip' + cls + '" data-j="' + j + '"' + (x.finishedOnly ? ' title="No email needed"' : '') + '>' +
-        esc(x.name) + (x.finishedOnly ? ' –' : sentFor(x) ? ' ✓' : '') + '</button>';
+        esc(x.name) + (x.finishedOnly ? ' –' : settledFor(x) ? ' ✓' : '') + '</button>';
     }).join('') + '</div>';
   }
   function wireSendNav() {
@@ -2954,10 +3549,14 @@
       '<div class="send-actions">' +
         '<button type="button" class="primary" id="sendNow">' + esc(sendLabel()) + '</button>' +
         (sendChoice() ? '<button type="button" class="link" id="sendChange" title="Choose another email app">change</button>' : '') +
-        (sent ? '<span class="sent-mark"><span class="tag good">Sent ✓</span> <span class="muted small">' + esc(sentText(sent)) + '</span> <button type="button" class="link" id="sendUndo">undo</button></span>'
+        (sent ? '<span class="sent-mark">' + (needsResend(m) ? '<span class="tag warn">Changed since sent</span>' : '<span class="tag good">Sent ✓</span>') + ' <span class="muted small">' + esc(sentText(sent)) + '</span> <button type="button" class="link" id="sendUndo">undo</button></span>'
+              : addedSinceSent(m) ? '<span class="tag warn">Send again</span> <span class="small">' + plural(addedSinceSent(m), 'candidate was', 'candidates were') + ' added after you sent this email</span>'
               : '<span class="muted small">Not sent yet</span>') +
       '</div>' +
-      (sent ? '<p class="send-how">' + esc(SEND_APPS[sent.app].save ? SENT_HOW.save : SEND_APPS[sent.app].copy ? SENT_HOW.copy : SEND_APPS[sent.app].web ? SENT_HOW.web : SENT_HOW.desktop) + '</p>' : '') +
+      (sent && needsResend(m) ? '<p class="send-fail" role="alert" id="sendChanged">The email below is different from the one you sent (new date, counts or wording). Send it again, or say that the one you sent is fine. <button type="button" class="link" id="sendAccept">The email I sent is fine</button></p>'
+        : sent && changedSinceSent(m) ? '<p class="small muted" id="sendAccepted">The email has changed since you sent it. You said the one you sent is fine.</p>' : '') +
+      (state.sendFail[Core.keyOf(m.name)] && !sent ? '<p class="send-fail" role="alert">' + esc(state.sendFail[Core.keyOf(m.name)]) + '</p>' : '') +
+      (sent && !needsResend(m) ? '<p class="send-how">' + esc(SEND_APPS[sent.app].save ? SENT_HOW.save : SEND_APPS[sent.app].copy ? SENT_HOW.copy : SEND_APPS[sent.app].web ? SENT_HOW.web : SENT_HOW.desktop).replace('{where}', esc(saveWhere(sent.place))) + '</p>' : '') +
       '<div class="send-preview" aria-label="Email preview">' + sendPreview(m) + '</div>' +
       sendReconcileHtml(m) +
       '<p class="fix-hint">Clicking Send marks the email as sent: the tool cannot see your email app, so use undo if you did not send it. Sent marks are for this report only.</p>' +
@@ -2969,9 +3568,10 @@
       if (choice) sendWith(choice, m); else openSendDialog(m);
     });
     if ($('sendChange')) $('sendChange').addEventListener('click', function () { openSendDialog(m); });
+    if ($('sendAccept')) $('sendAccept').addEventListener('click', function () { acceptSent(m); toast('Kept as sent'); });
     if ($('sendUndo')) $('sendUndo').addEventListener('click', function () { unmarkSent(m); });
     if ($('sendAddEmail')) $('sendAddEmail').addEventListener('click', function () { openWizardAt('managers'); });
-    setTimeout(function () { (sent ? $('fixCreate') : $('sendNow')).focus(); }, 0);
+    setTimeout(function () { (settledFor(m) ? $('fixCreate') : $('sendNow')).focus(); }, 0);
   }
 
   // Under the preview: how this manager's rows in the file become this email, and every
@@ -3009,6 +3609,7 @@
       if (it.what === 'removed') return '<span class="bad">Removed by you</span>' + (it.status ? ', status ' + esc(it.status) : '');
       if (it.what === 'combined') return 'Combined into row ' + esc(it.intoRow || it.intoLine) + ' (same person and job)' + (it.status ? '; this row said ' + esc(it.status) : '');
       if (it.what === 'movedOut') return it.to ? 'Moved to <b>' + esc(it.to) + '</b> (' + esc(how(it)) + ')'
+        : it.how === 'held' ? 'Held for you: in no email until you pick or confirm the right row'
         : 'No manager now (' + esc(how(it)) + '): see "Needs your attention"';
       var pre = it.moved ? '<span class="good">Added</span>: ' + (it.from ? 'the file says ' + esc(it.from) : 'no manager in the file') + ', ' + esc(how(it)) + '; ' : '';
       if (it.what === 'finished') return pre + 'Finished (' + esc(it.status || '—') + '): no line in the email';
@@ -3049,12 +3650,28 @@
     var items = sendItems();
     var mgrs = state.result.managers, n = mgrs.length;
     var nSent = mgrs.filter(sentFor).length;
-    $('fixTitle').textContent = 'All done';
-    var body = '<div class="fix-summary">';
+    var notSent = n - nSent;
+    var changed = mgrs.filter(needsResend), nChanged = changed.length;   // decision 77
+    // QA R5 question 5: candidates in no email (no hiring manager, or still waiting for the office) are not "completed".
+    var inNoEmail = state.result.applications.filter(function (a) { return a.outcome === 'review' || catById('manager').need(a); }).length;
+    var allDone = items.length && !notSent && !nChanged && !inNoEmail;
+    $('fixTitle').textContent = !items.length ? 'No emails to send' : !allDone ? 'Almost done' : 'All done';
+    $('fixLater').classList.add('hidden');   // Close does the same here
+    if (allDone && $('fixNoMgr').classList.contains('hidden')) $('fixSub').textContent = 'This file is finished.';
+    // The closing note: finished, or what is left; either way, start again with another file.
+    var body = '<div class="fix-summary"><div class="done-note' + (allDone ? '' : ' left') + '" id="doneNote" role="status">' +
+      (!items.length ? '<h4>There are no emails to send</h4><p>Assign hiring managers first, or start again with another file.</p>'
+        : notSent ? '<h4>' + plural(notSent, 'email is', 'emails are') + ' not marked as sent yet</h4><p>Click <b>Open</b> below to send ' + (notSent === 1 ? 'it' : 'them') + '. If you are finished with this file, you can start again with another one.</p>'
+        : nChanged ? '<h4>' + plural(nChanged, 'email has', 'emails have') + ' changed since you sent ' + (nChanged === 1 ? 'it' : 'them') + '</h4><p>For ' + esc(list(changed.map(function (m) { return m.name; }))) + '. Click <b>Review</b> below, then send ' + (nChanged === 1 ? 'it' : 'each one') + ' again or say that the email you sent is fine.</p>'
+        : inNoEmail ? '<h4>The emails are sent, but ' + plural(inNoEmail, 'candidate is', 'candidates are') + ' in no manager\'s list</h4><p>' + (inNoEmail === 1 ? 'This candidate has' : 'These candidates have') + ' no hiring manager, or still ' + (inNoEmail === 1 ? 'needs' : 'need') + ' you, so no manager was asked to follow up. Go back to fix ' + (inNoEmail === 1 ? 'it' : 'them') + ', or start again with another file.</p>'
+        : '<h4>✓ You have completed the process</h4><p>' + (n ? (n === 1 ? 'The email is' : n === 2 ? 'Both emails are' : 'All ' + n + ' emails are') + ' marked as sent. ' : 'Every candidate in this file is finished, so no emails were needed. ') +
+          'You can close this page, or start again with another file.</p>') +
+      '<div class="done-ask"><button type="button"' + (allDone ? ' class="primary"' : '') + ' id="startAgain">Start again with a new file</button></div></div>';
     if (!items.length) {
-      body += '<p>No candidate has a hiring manager yet, so there are no emails to send. Assign managers in ' + stepRef('manager') + ', or on the page under "No managers assigned".</p>';
+      body += '<p>No candidate has a hiring manager yet, so there are no emails to send. Assign managers in ' + stepRef('manager') + '.</p>';
     } else {
-      body += '<p class="fix-cat ms-intro"><span class="ms-stat ' + (nSent === n ? 'good' : 'warn') + '">' + nSent + ' of ' + plural(n, 'email') + ' sent</span>' +
+      body += '<p class="fix-cat ms-intro"><span class="ms-stat ' + (nSent === n && !nChanged ? 'good' : 'warn') + '">' + (nSent - nChanged) + ' of ' + plural(n, 'email') + ' sent</span>' +
+        (nChanged ? '<span class="ms-stat warn">' + nChanged + ' changed since sent</span>' : '') +
         (items.length > n ? '<span class="ms-stat">' + plural(items.length - n, 'manager') + ' with no email needed</span>' : '') +
         (nSent < n ? '<span class="ms-stat">' + (n - nSent) + ' not sent</span>' : '') + '</p>' +
         '<div class="fix-table-wrap"><table class="fix-table sum-table"><thead><tr><th>Manager</th><th>To</th><th class="num">Stuck</th><th>Email</th></tr></thead><tbody>' +
@@ -3067,13 +3684,24 @@
           var s = sentFor(m);
           return '<tr><td><b>' + esc(m.name) + '</b></td><td>' + (rec.email ? esc(rec.email) : '<span class="send-noaddr">No address</span>') + '</td>' +
             '<td class="num">' + m.stuck.length + '</td>' +
-            '<td>' + (s ? '<span class="tag good">Sent ✓</span> <span class="muted small">' + esc(sentText(s)) + '</span>'
-                        : '<span class="tag warn">Not sent</span> <button type="button" class="link send-open" data-j="' + j + '">Open</button>') + '</td></tr>';
+            '<td>' + (s && needsResend(m) ? '<span class="tag warn">Changed since sent</span> <button type="button" class="link send-open" data-j="' + j + '">Review</button>'
+              : s ? '<span class="tag good">Sent ✓</span> <span class="muted small">' + esc(sentText(s)) + '</span>'
+                        : '<span class="tag warn">' + (addedSinceSent(m) ? 'Send again: list changed' : 'Not sent') + '</span> <button type="button" class="link send-open" data-j="' + j + '">Open</button>') + '</td></tr>';
         }).join('') + '</tbody></table></div>';
     }
-    body += '<p class="fix-hint">The lists stay on the page under "Emails to send", where each email can also be copied or downloaded as a PDF.</p></div>';
+    body += '<p class="fix-hint">To see an email again, click "Continue" under the file on the page.</p></div>';
     $('fixBody').innerHTML = body;
     $('fixCreate').textContent = 'Close';
+    $('startAgain').addEventListener('click', function () {
+      if (items.length && !notSent && !nChanged) { startAgain(); return; }
+      // Not finished: ask first, because the answers for this file are cleared.
+      var ask = $('doneNote').querySelector('.done-ask');
+      ask.innerHTML = '<span>Start again' + (notSent ? ' without sending ' + (notSent === 1 ? 'it' : 'them') : nChanged ? ' without sending the changed ' + (nChanged === 1 ? 'email' : 'emails') : '') + '? What you filled in for this file will be cleared.</span>' +
+        '<button type="button" id="startYes">Yes, start again</button><button type="button" class="primary" id="startNo">No, stay here</button>';
+      $('startYes').addEventListener('click', startAgain);
+      $('startNo').addEventListener('click', showSendStep);
+      $('startNo').focus();
+    });
     Array.prototype.forEach.call($('fixBody').querySelectorAll('.send-open'), function (b) {
       b.addEventListener('click', function () { wiz.sendIdx = +b.getAttribute('data-j'); showSendStep(); });
     });
@@ -3095,12 +3723,19 @@
   $('sendGuide').addEventListener('click', function () {
     var mgrs = state.result ? state.result.managers : [];
     var first = 0;
-    while (first < mgrs.length && sentFor(mgrs[first])) first++;
+    while (first < mgrs.length && settledFor(mgrs[first])) first++;
     goToSend(first < mgrs.length ? first : 0);
   });
-  $('fixLater').addEventListener('click', function () { closeWizard(); toast('You can carry on from "Fix missing details" in the menu'); });
+  $('fixLater').addEventListener('click', function () { if (!keepTyped()) return; closeWizard(); toast('Click "Continue" under the file to carry on'); });
+  $('continueBtn').addEventListener('click', function () {
+    if (!state.result || state.result.fatal) return;
+    // Coming back after finishing: start again on whatever is still missing.
+    if (wiz.summary && !wiz.sending && fixRemaining(state.result).total > 0) restartWizard();
+    openWizard();
+  });
   $('fixDialog').addEventListener('keydown', function (e) {
     // Enter in a text/number/date box saves the screen (not inside dropdowns or buttons).
+    if (e.key === 'Enter' && e.target.id === 'fixDate') { e.preventDefault(); return; }
     if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') { e.preventDefault(); wizardSave(); }
   });
   $('navFix').addEventListener('click', function (e) {
@@ -3108,7 +3743,7 @@
     if (!state.result || state.result.fatal) return;
     if (isNarrow()) { document.body.classList.remove('menu-open'); updateMenuBtn(); }
     // Coming back after finishing: start again on whatever is still missing.
-    if (wiz.summary && !wiz.sending && fixRemaining(state.result).total > 0) resetWizard();
+    if (wiz.summary && !wiz.sending && fixRemaining(state.result).total > 0) restartWizard();
     openWizard();
   });
 
@@ -3208,6 +3843,10 @@
     var d = Core.toReportDate(state.reportDate);
     $('navDate').textContent = WEEKDAYS[d.getUTCDay()].slice(0, 3) + ' ' + Core.formatDate(d) + (state.reportDate === todayIso() ? ' (today)' : '');
     var fixLeft = r && !r.fatal && state.csvText !== null ? fixRemaining(r).total : 0;
+    // The only way back into the window once it is closed (decision 56).
+    var canContinue = !!(r && !r.fatal && state.csvText !== null);
+    $('continueBtn').classList.toggle('hidden', !canContinue);
+    if (canContinue) $('continueBtn').textContent = 'Continue with ' + (state.fileName || 'this file') + ' →';
     $('navFix').classList.toggle('disabled', !(r && !r.fatal && state.csvText !== null));
     setCount('navFixCount', fixLeft ? fixLeft : (r && !r.fatal ? '✓' : ''), fixLeft ? 'warn' : (r && !r.fatal ? 'good' : ''));
 
@@ -3235,7 +3874,7 @@
     // While the lists are held back (missing details not yet fixed), the managers'
     // email cards are hidden, so don't offer links to them.
     $('navManagers').innerHTML = state.fixStatus === 'pending' ? '' : r.managers.map(function (m, idx) {
-      return '<a class="sub" href="#mgr-' + idx + '" data-target="mgr-' + idx + '">' + esc(m.name) + (sentFor(m) ? ' <span class="sent-tick" title="Email sent">✓</span>' : '') +
+      return '<a class="sub" href="#mgr-' + idx + '" data-target="mgr-' + idx + '">' + esc(m.name) + (settledFor(m) ? ' <span class="sent-tick" title="Email sent">✓</span>' : '') +
         ' <span class="count ' + (m.stuck.length ? 'bad' : 'good') + '">' + m.stuck.length + '</span></a>';
     }).join('') + (state.fixStatus === 'pending' ? '' : (r.finishedManagers || []).map(function (fm, idx) {
       return '<a class="sub muted-link" href="#fmgr-' + idx + '" data-target="fmgr-' + idx + '" title="All candidates finished: no email needed">' + esc(fm.name) + ' <span class="count">–</span></a>';
@@ -3339,98 +3978,305 @@
   updateMenuBtn();
 
   // ------------------------------------------------------------------- tour
-  // A short guided tour (decision 55, product owner 15 Dec), so nobody needs the README. It starts
-  // by itself on the first visit and comes in two parts: the upload area first; after the first
-  // upload it carries on with what's missing, the results and sending. Skip or Finish marks it as
-  // done in this browser; "Take the tour" in the menu starts it again.
-  var TOUR_KEY = 'stuckCandidates.tourDone';
-  // step: on show (-1 = none); waiting: 'upload' (after step 1) | 'wizard' (fix window open) | null;
-  // afterUpload: this run continued after an upload, so "Fill in what's missing" opens the window.
-  var tour = { step: -1, waiting: null, afterUpload: false, unhid: false };
+  // A short guided tour (decisions 55, 56 and 58), so nobody needs the README. It starts every time
+  // the page opens, unless switched off in Settings (stored as '1'). Step 1 is on the page (the
+  // upload area) and step 2 on the upload log, when it has finished (left out if the log is switched
+  // off; decision 59). The others are tips inside the Fix missing details window, each shown the
+  // first time its screen opens: Please check, Hiring managers, the summary, Send emails. Skip and
+  // Finish last until the page is opened again; "Take the tour" at the top right starts it at any time.
+  var TOUR_OFF_KEY = 'stuckCandidates.tourOff';
+  // running: the tour is on (tips show as their screens open); shown: tips already shown this run;
+  // cur: index of the tip on show (-1 = none).
+  // side: per window screen, once "Got it" was clicked on its tip, where the card beside the window
+  // is (see SIDE_TIPS below).
+  var tour = { running: false, shown: {}, side: {}, cur: -1 };
   function visible(el) { return !!el && el.getClientRects().length > 0 && !el.closest('.hidden'); }
+  function fileLoaded() { return !!(state.result && !state.result.fatal && state.csvText !== null); }
   var TOUR_STEPS = [
-    { title: 'Upload your weekly export',
+    { id: 'upload', title: 'Upload your weekly export',
       target: function () { return $('drop'); },
       text: function () {
-        return state.result ? 'Each Monday, export last week\'s applicants from Discovered as a CSV file and drop it here, or click Choose file. The file stays on this computer.'
-          : 'Export last week\'s applicants from Discovered as a CSV file. Then drag it here, or click Choose file. The file stays on this computer: it is not sent anywhere.';
+        return fileLoaded() ? 'To start a new week, drop the new export here. Click Next to carry on with this file in the window.'
+          : 'Export last week\'s applicants from Discovered as a CSV file, then drag it here or click Choose file. A window then walks you through the rest, one screen at a time. The file stays on this computer.';
       },
-      next: function () { return state.result ? 'Next →' : 'Got it'; } },
-    { title: 'Fill in what\'s missing',
-      target: function () { return $('navFix'); },
+      next: function () { return fileLoaded() ? 'Next →' : 'Got it'; } },
+    { id: 'log', title: 'Your file is loaded',
+      target: function () { return $('logClose'); },
       text: function () {
-        if (tour.afterUpload && state.fixStatus === 'pending') {
-          return 'The tool works out most things by itself. A short window now asks only about what it can\'t, such as a missing date or who manages a job. Leave anything you don\'t know blank: you can come back to it here.';
-        }
-        return 'If something is missing from the file, such as a date or who manages a job, click here. A short window asks only about what the tool can\'t work out by itself.';
+        var n = state.result.counts.dataRows;
+        return 'The tool has finished loading your file and read ' + (n === 1 ? 'its 1 row' : 'all ' + n + ' rows') + '. ' +
+          (log.steps.some(function (s) { return s.kind === 'warn'; }) ? 'Lines marked "!" need a look, and the next screens help you with them. ' : '') +
+          'Click Review Data to go to the next step.';
       },
-      next: function () { return tour.afterUpload && state.fixStatus === 'pending' ? 'Open it →' : 'Next →'; } },
-    { title: 'Check the date and the results',
-      target: function () { return $('datebar'); },
+      next: function () { return 'Next →'; } },
+    { id: 'check', title: 'Who fills in what is missing?',
+      target: function () { return $('choiceList'); },
+      text: function () { return 'Some details are missing in your file. "Leave it to the hiring manager" is already picked: the email asks for the missing details (candidates with no usable date or status count as stuck; the others stay on track while they are within the time limit). Want to type some yourself? Pick "I\'ll fill it in now" on that line. Not sure? Just click Continue.'; } },
+    { id: 'fill', title: 'Fill in what you know',
+      target: function () { return $('fixBody').querySelector('.fix-table-wrap'); },
+      text: function () { return 'These are the candidates you chose to fill in, and any that only you can fix. Look each one up in Discovered and type what you know on the right. A box you leave blank is left to the hiring manager.'; } },
+    { id: 'managers', title: 'Hiring managers',
+      target: function () { return $('mgrPart') ? $('mgrPart').querySelector('.fix-table-wrap') : $('emPart'); },
       text: function () {
-        return 'Days are counted up to this date: today, unless you change it. If your export is older, pick the day you exported it. ' +
-          (state.result && !state.result.fatal ? 'The boxes below show how many candidates are stuck, on track or need your attention.' : 'Once a file is uploaded, the boxes below show who is stuck.');
+        return $('mgrPart') ? 'These candidates have no hiring manager in the export. Choose one for each, or use "Set all to" for a whole job at once. Leave it on "skip" to decide later.'
+          : 'Every candidate has a hiring manager. Add any email address that is missing: it goes in the "To" line of their email and is remembered for next week.';
       } },
-    { title: 'Send the emails',
-      target: function () { return visible($('sendGuide')) && !state.result.fatal && state.fixStatus !== 'pending' ? $('sendGuide') : visible($('fixGate')) ? $('fixGate') : $('emailsWrap'); },
-      text: function () {
-        if (state.fixStatus === 'pending' && visible($('fixGate'))) {
-          return 'The emails are made once the questions are done. Click "Fill them in now" to finish them, or skip to make the lists anyway. Then each hiring manager gets one email with their list.';
-        }
-        return 'Each hiring manager gets one email with their list. Click here to go through them one at a time: you see each email first, and nothing is sent until you press Send in your email app.';
-      } },
-    { title: 'Need this again?',
-      target: function () { return $('navTour'); },
-      text: function () { return 'Click "Take the tour" any time to see these steps again.'; },
+    { id: 'summary', title: 'This week\'s results',
+      target: function () { return $('fixBody').querySelector('.sum-stats'); },
+      text: function () { return 'These are this week\'s numbers, with your answers counted in: how many candidates are stuck, on track, or still need your attention.'; } },
+    { id: 'send', title: 'Send the emails',
+      target: function () { return $('sendNow'); },
+      text: function () { return 'Each hiring manager gets one email with their list. Click here, choose your email app and press Send there; then click "Next manager". Nothing is sent until you press Send.' +
+        ($('fixNoMgr').classList.contains('hidden') ? '' : ' Before you finish, look at the red bar above: those candidates have no hiring manager, so they are in no email.'); },
       next: function () { return 'Finish'; } }
   ];
+  function tourIndex(id) { for (var i = 0; i < TOUR_STEPS.length; i++) if (TOUR_STEPS[i].id === id) return i; return -1; }
+  /** Which tip belongs to the window screen on show (null: none, or the window is closed). */
+  function windowStepId() {
+    if (!$('fixDialog').open) return null;
+    if (wiz.sending) return state.result && wiz.sendIdx < sendItems().length && $('sendNow') ? 'send' : null;
+    if (wiz.summary) return 'summary';
+    if (wiz.cat === 'check') return wiz.phase === 'fill' ? 'fill' : 'check';
+    return wiz.cat === 'managers' ? 'managers' : null;
+  }
 
-  function tourDone() { try { return localStorage.getItem(TOUR_KEY) === '1'; } catch (e) { return false; } }
+  function tourOff() { try { return localStorage.getItem(TOUR_OFF_KEY) === '1'; } catch (e) { return false; } }
   function tourStart() {
-    tour.waiting = null;
-    tour.afterUpload = false;
-    showTourStep(0);
+    tour.running = true;
+    tour.shown = {};
+    tour.side = {};
+    showTip(0);
   }
   function tourEnd() {
-    hideTour();
-    tour.waiting = null;
-    try { localStorage.setItem(TOUR_KEY, '1'); } catch (e) { /* not remembered; it starts again next visit */ }
+    tour.running = false;
+    hideTip();
   }
-  function hideTour() {
-    tour.step = -1;
+  function hideTip() {
+    tour.cur = -1;
     $('tour').classList.add('hidden');
-    if (tour.unhid) { document.body.classList.add('sidebar-hidden'); tour.unhid = false; updateMenuBtn(); }
-    if (isNarrow()) { document.body.classList.remove('menu-open'); updateMenuBtn(); }
+    if ($('tour').parentNode !== document.body) document.body.appendChild($('tour'));
+    updateSide();
   }
-  function showTourStep(i) {
+  // ---- the card beside the window (decisions 60 to 62) ----
+  // After "Got it" on a screen's main tip, the guide goes on without the dark background, so the
+  // boxes can be used: one card for each further part of the screen, shown when the user scrolls to
+  // it or clicks Next (which scrolls there), and last the button that goes to the next screen. That
+  // button has a ring all the time.
+  // tour.side[screen] = { seen: parts already shown, cur: the part on show, or 'more' (there are
+  // parts out of view), 'save' (the last card), 'done' (Got it on the last card) or 'closed' (Esc) }.
+  var SIDE_TIPS = {
+    check: [
+      { id: 'date', title: 'The report date', el: function () { return $('fixDateBar'); },
+        text: function () { return 'Days are counted up to this date. If your export is from another day, change it here and everything is counted again.'; } }
+    ],
+    fill: [
+      { id: 'tools', title: 'For long lists', el: function () { return $('fixBody').querySelector('.fix-tools'); },
+        text: function () { return 'Type a name, email or job to find a candidate.' + ($('fixBody').querySelector('.fixBulkApply') ? ' "Fill" puts the same answer in every blank box at once.' : ''); } }
+    ],
+    managers: [
+      { id: 'chosen', title: 'The managers you chose', el: function () { return $('fixEmails'); },
+        text: function () { return 'Type the email address of each manager you just chose. It goes in the "To" line of their email. You can leave it blank.'; } },
+      { id: 'emails', title: 'Email addresses', el: function () { return $('mgrPart') ? $('emPart') : null; },
+        text: function () { return 'These are the managers named in your file. Add or correct their email addresses; they are remembered for next week. You can leave them blank.'; } }
+    ],
+    summary: [
+      { id: 'nomanager', title: 'No hiring manager', el: function () { return $('fixNoMgr'); },
+        text: function () { return 'These candidates are in no email, because the tool doesn\'t know who to tell. Click "Choose a hiring manager" to fix it now, or Next to carry on without them.'; } },
+      { id: 'breakdown', title: 'Each hiring manager', el: function () { return $('sumBreakdown'); },
+        text: function () { return 'How each manager\'s rows in your file became their email. "Stuck" is the number on their follow-up list. Click a name to see their rows.'; } },
+      { id: 'assumed', title: 'What the tool decided', el: function () { return $('sumAssumed'); },
+        text: function () { return 'To save you time, the tool decided these by itself. Check them, and change any that are wrong.'; } },
+      { id: 'changed', title: 'What you changed', el: function () { return $('sumChanged'); },
+        text: function () { return 'Everything you filled in, skipped or removed, and the rows the tool combined. To undo something, go Back to its screen.'; } }
+    ]
+  };
+  function nextButton(id) { return id === 'summary' ? $('fixCreate') : $('fixSave'); }
+  function sideParts(id) {
+    return SIDE_TIPS[id].filter(function (p) { var el = p.el(); return visible(el) && el.offsetHeight > 10; });
+  }
+  /** The part of the window between its top and its button bar. */
+  function viewBand() {
+    return { top: Math.max(0, $('fixDialog').getBoundingClientRect().top), bottom: $('fixDialog').querySelector('.fix-foot').getBoundingClientRect().top };
+  }
+  function inView(el) {
+    var r = el.getBoundingClientRect(), v = viewBand();
+    return r.top < v.bottom - 70 && r.bottom > v.top + 50;
+  }
+  function partById(id, partId) { return sideParts(id).filter(function (p) { return p.id === partId; })[0] || null; }
+  function unseenParts(id) { return sideParts(id).filter(function (p) { return !tour.side[id].seen[p.id]; }); }
+  function showPart(id, p) { tour.side[id].seen[p.id] = true; tour.side[id].cur = p.id; }
+
+  /** "Got it" on a screen's main tip: carry on beside the window. */
+  function startSide(id) {
+    tour.side[id] = { seen: {}, cur: 'more' };
+    var p = sideParts(id).filter(function (x) { return inView(x.el()); })[0];
+    if (p) {
+      showPart(id, p);
+      if (p.el().getBoundingClientRect().top < viewBand().top + 8) p.el().scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+    hideTip();
+  }
+  /** Next on the card: the next part, scrolled into view; after the last one, the button. */
+  function sideNext() {
+    var id = windowStepId(), st = tour.side[id];
+    if (!st) return;
+    var parts = sideParts(id), at = -1;
+    parts.forEach(function (p, i) { if (p.id === st.cur) at = i; });
+    if (st.cur === 'save') st.cur = 'done';
+    else {
+      // The next part; after the last one, any that was jumped over.
+      var p = parts.filter(function (x, i) { return i > at && !st.seen[x.id]; })[0] || unseenParts(id)[0];
+      if (!p) st.cur = 'save';
+      else {
+        showPart(id, p);
+        var r = p.el().getBoundingClientRect(), v = viewBand();
+        if (r.top < v.top + 8 || r.bottom > v.bottom - 8) p.el().scrollIntoView({ block: 'start', behavior: 'instant' });
+      }
+    }
+    updateSide();
+  }
+  function closeSide() { var st = tour.side[windowStepId()]; if (st) st.cur = 'closed'; updateSide(); }
+
+  /** Works out which card belongs beside the window now, and shows it. */
+  function updateSide() {
+    var id = tour.running && tour.cur < 0 ? windowStepId() : null;
+    var st = id && SIDE_TIPS[id] ? tour.side[id] : null;
+    Array.prototype.forEach.call($('fixDialog').querySelectorAll('.tour-outline'), function (el) { el.classList.remove('tour-outline'); });
+    $('fixSave').classList.toggle('nudged', !!st && id !== 'summary');
+    $('fixCreate').classList.toggle('nudged', !!st && id === 'summary');
+    if (st) {
+      var cur = partById(id, st.cur), vTop = viewBand().top;
+      var left = unseenParts(id), near = left.filter(function (p) { return inView(p.el()); });
+      // (best one whose heading can be seen, not just its last lines)
+      var fresh = near.filter(function (p) { return p.el().getBoundingClientRect().top >= vTop - 10; })[0] || near[0];
+      // A part stays on show while its heading is in view; once that has scrolled away, the first
+      // new part that comes into view takes over.
+      if (!cur || !inView(cur.el()) || (fresh && cur.el().getBoundingClientRect().top < vTop - 10)) {
+        if (fresh) showPart(id, fresh);
+        else if (left.length && st.cur !== 'closed') st.cur = 'more';   // also a part that has just appeared
+        else if (st.cur !== 'done' && st.cur !== 'closed') st.cur = 'save';
+      }
+    }
+    var on = !!st && st.cur !== 'closed' && st.cur !== 'done';
+    $('saveTip').classList.toggle('hidden', !on);
+    if (on) {
+      var step = TOUR_STEPS[tourIndex(id)], part = partById(id, st.cur), last = st.cur === 'save';
+      var title, html;
+      if (part) { title = part.title; html = esc(part.text()); part.el().classList.add('tour-outline'); }
+      else if (last) {
+        title = 'When you are done';
+        html = 'Click <b>' + esc(nextButton(id).textContent.replace(/\s*→\s*$/, '')) + '</b> to go to the next step.';
+      } else {
+        var up = unseenParts(id)[0].el().getBoundingClientRect().top < viewBand().top;
+        title = 'There is more ' + (up ? 'above' : 'below');
+        html = 'When you are done here, scroll ' + (up ? 'up' : 'down') + ' to the next part, or click Next.';
+      }
+      $('saveTipCount').textContent = 'Step ' + (tourSteps().indexOf(step) + 1) + ' of ' + tourSteps().length;
+      $('saveTipTitle').textContent = title;
+      if ($('saveTipText').innerHTML !== html) $('saveTipText').innerHTML = html;
+      $('saveTipOk').textContent = last ? 'Got it' : 'Next →';
+    }
+    placeSide();
+  }
+  /** While the tour is on, the window moves left if that makes room for the card on its right. */
+  function placeWindow() {
+    var d = $('fixDialog'), W = window.innerWidth, room = 250 + 16 + 12;
+    var dw = d.open ? d.offsetWidth : 0;
+    var shift = tour.running && dw && W - dw >= room + 12 && (W - dw) / 2 < room;
+    d.style.marginLeft = shift ? (W - room - dw) + 'px' : '';
+    d.style.marginRight = shift ? 'auto' : '';
+    return W - dw >= room + 12;
+  }
+  /** Puts the card to the right of the window, level with what it is about; on a narrow screen,
+      inside the window above its buttons (or above the part, if it would cover it). */
+  function placeSide() {
+    var right = placeWindow(), card = $('saveTip');
+    if (card.classList.contains('hidden') || !$('fixDialog').open) return;
+    var id = windowStepId(), st = tour.side[id];
+    if (!st) return;
+    var W = window.innerWidth, H = window.innerHeight, edge = 12, v = viewBand();
+    var cw = card.offsetWidth, ch = card.offsetHeight;
+    var part = partById(id, st.cur), b = nextButton(id).getBoundingClientRect();
+    var left, top, aim;
+    if (right) {
+      left = $('fixDialog').getBoundingClientRect().right + 16;
+      if (part) {
+        var r = part.el().getBoundingClientRect(), t = Math.max(r.top, v.top), m = (t + Math.min(r.bottom, v.bottom)) / 2;
+        aim = Math.min(t + 30, m); top = aim - 30;
+      } else { aim = b.top + b.height / 2; top = aim - ch + 36; }
+    } else {
+      left = b.right - cw; top = b.top - ch - 18; aim = b.left + b.width / 2;
+      if (part) {
+        var pr = part.el().getBoundingClientRect();
+        if (pr.bottom > top && pr.top - ch - 14 >= edge) top = pr.top - ch - 14;
+      }
+    }
+    left = Math.max(edge, Math.min(left, W - cw - edge)); top = Math.max(edge, Math.min(top, H - ch - edge));
+    card.classList.toggle('right', right && st.cur !== 'more');
+    card.classList.toggle('above', !right && st.cur === 'save');
+    card.style.left = left + 'px'; card.style.top = top + 'px';
+    card.style.setProperty('--arrow', Math.max(16, Math.min(aim - (right ? top : left), (right ? ch : cw) - 16)) + 'px');
+  }
+  $('saveTipOk').addEventListener('click', sideNext);
+  $('saveTipSkip').addEventListener('click', function () { tourSkip(); });
+  function tipId() { return tour.cur < 0 ? null : TOUR_STEPS[tour.cur].id; }
+  /** The steps of this tour: the upload log's only when the log is shown after an upload. */
+  function tourSteps() { 
+    var loaded = fileLoaded();
+    return TOUR_STEPS.filter(function (s) {
+      if (tour.shown[s.id]) return true;
+      if (s.id === 'log') return logEnabled();
+      if (s.id === 'check') return !loaded || choiceApps().length > 0;      // who fills in what
+      if (s.id === 'fill') return loaded && checkRows().length > 0;         // only with something to fill in
+      return true;
+    });
+  }
+  /** The upload log has finished: point at "Review Data" (not if the file could not be read). */
+  function tourOnLog() {
+    if (tour.running && !tour.shown.log && $('logDialog').open && log.finished && !log.failed) showTip(tourIndex('log'));
+  }
+  /** Opens the finished log again (Back from Please check, or a tour restarted with a file loaded). */
+  function tourToLog() {
+    state.autoWizard = true;   // "Review Data" opens the window
+    tour.shown.log = false;
+    openLogDialog();
+    finishLog();
+  }
+  /** A window screen has just been drawn: show its tip the first time, while the tour is on. */
+  function tourOnScreen() {
+    updateSide();
+    if (!tour.running || tipId() === 'log') return;
+    var id = windowStepId();
+    if (!id) { if (tour.cur > 0) hideTip(); return; }
+    if (tour.shown[id]) { if (tour.cur > 0 && TOUR_STEPS[tour.cur].id !== id) hideTip(); return; }
+    showTip(tourIndex(id));
+  }
+  function showTip(i) {
     var s = TOUR_STEPS[i];
-    // Steps 2-4 point at the results, which only exist after an upload.
-    if (i > 0 && (!state.result || state.result.fatal) && i < TOUR_STEPS.length - 1) i = TOUR_STEPS.length - 1, s = TOUR_STEPS[i];
-    tour.step = i;
-    showView('report');
-    var el = s.target();
-    // Menu items: show the menu for this step (without changing the saved choice).
-    var inMenu = !!(el && el.closest('#sidebar'));
-    if (inMenu && isNarrow()) { document.body.classList.add('menu-open'); updateMenuBtn(); }
-    else if (isNarrow()) { document.body.classList.remove('menu-open'); updateMenuBtn(); }
-    if (inMenu && !isNarrow() && document.body.classList.contains('sidebar-hidden')) { document.body.classList.remove('sidebar-hidden'); tour.unhid = true; updateMenuBtn(); }
-    else if (!inMenu && tour.unhid) { document.body.classList.add('sidebar-hidden'); tour.unhid = false; updateMenuBtn(); }
-    $('tourCount').textContent = 'Step ' + (i + 1) + ' of ' + TOUR_STEPS.length;
+    tour.cur = i;
+    tour.shown[s.id] = true;
+    // Inside the window, the tip must be part of it (the window is above the page and blocks it).
+    var holder = s.id === 'log' ? $('logDialog') : i > 0 && $('fixDialog').open ? $('fixDialog') : document.body;
+    if ($('tour').parentNode !== holder) holder.appendChild($('tour'));
+    if (i === 0) showView('report');
+    $('tourCount').textContent = 'Step ' + (tourSteps().indexOf(s) + 1) + ' of ' + tourSteps().length;
     $('tourTitle').textContent = s.title;
     $('tourText').textContent = s.text();
-    $('tourNext').textContent = s.next ? s.next() : 'Next →';
+    $('tourNext').textContent = s.next ? s.next() : 'Got it →';
     $('tourBack').disabled = i === 0;
     $('tour').classList.remove('hidden');
+    updateSide();   // the card beside the window is put away while a tip is open
+    var el = s.target();
     // Jump, don't glide (the page scrolls smoothly otherwise), so the highlight and card are in place at once.
-    if (el && !inMenu) el.scrollIntoView({ block: 'center', behavior: 'instant' });
+    if (el) el.scrollIntoView({ block: i === 0 ? 'center' : 'nearest', behavior: 'instant' });
     placeTour();
-    setTimeout(placeTour, 60);   // after the scroll and any menu change have settled
+    setTimeout(placeTour, 60);
     setTimeout(function () { $('tourNext').focus(); }, 0);
   }
   /** Darkens everything but the element, rings it, and puts the card next to it. */
   function placeTour() {
-    if (tour.step < 0) return;
-    var el = TOUR_STEPS[tour.step].target();
+    if (tour.cur < 0) return;
+    var el = TOUR_STEPS[tour.cur].target();
     var W = window.innerWidth, H = window.innerHeight, pad = 6;
     var r = el && visible(el) ? el.getBoundingClientRect() : null;
     var box = r ? { l: Math.max(0, r.left - pad), t: Math.max(0, r.top - pad), r: Math.min(W, r.right + pad), b: Math.min(H, r.bottom + pad) }
@@ -3445,65 +4291,86 @@
     ring.display = r ? '' : 'none';
     ring.left = box.l + 'px'; ring.top = box.t + 'px'; ring.width = (box.r - box.l) + 'px'; ring.height = (box.b - box.t) + 'px';
     var card = $('tour').querySelector('.tour-card');
-    var cw = card.offsetWidth, ch = card.offsetHeight, gap = 14, left, top;
+    // Beside the window if there is room (a little narrower if need be), so it covers nothing.
+    var gap = 14, beside = tour.cur > 0 && r ? W - 12 - (box.r + gap) : 0;
+    card.style.width = beside >= 240 && beside < 360 ? beside + 'px' : '';
+    var cw = card.offsetWidth, ch = card.offsetHeight, left, top;
     if (!r) { left = (W - cw) / 2; top = (H - ch) / 2; }
-    else if (box.r + gap + cw <= W - 12 && box.r - box.l < W / 2) { left = box.r + gap; top = box.t; }     // to the right (menu items)
+    else if (box.r + gap + cw <= W - 12 && (box.r - box.l < W / 2 || beside >= 240)) { left = box.r + gap; top = box.t; }     // to the right
     else if (box.b + gap + ch <= H - 12) { left = box.l; top = box.b + gap; }                              // below
     else if (box.t - gap - ch >= 12) { left = box.l; top = box.t - gap - ch; }                            // above
-    else { left = (W - cw) / 2; top = H - ch - 12; }
+    else { left = W - cw - 24; top = H - ch - 24; }                                                       // over a big element: bottom right
     card.style.left = Math.max(12, Math.min(left, W - cw - 12)) + 'px';
     card.style.top = Math.max(12, Math.min(top, H - ch - 12)) + 'px';
   }
-  window.addEventListener('resize', placeTour);
-  window.addEventListener('scroll', placeTour, true);
+  window.addEventListener('resize', function () { updateSide(); placeTour(); });
+  window.addEventListener('scroll', function () {
+    placeTour();
+    placeSide();
+    clearTimeout(tour.scrollTimer);   // a new part may have come into view: look when the scrolling stops
+    tour.scrollTimer = setTimeout(updateSide, 150);
+  }, true);
+  // An answer can bring up a new part (a manager chosen: a box for their address).
+  $('fixBody').addEventListener('change', function () { setTimeout(updateSide, 0); });
 
   $('tourNext').addEventListener('click', function () {
-    var i = tour.step;
-    if (i === 0 && (!state.result || state.result.fatal)) {
-      // Part 1 ends here: the tour carries on after the first upload.
-      hideTour();
-      tour.waiting = 'upload';
-      return;
+    var i = tour.cur;
+    if (i === TOUR_STEPS.length - 1) { tourEnd(); toast('That\'s the whole tour.' + tourAgainText()); return; }
+    if (tipId() === 'log') { $('logClose').click(); return; }
+    if (SIDE_TIPS[tipId()]) { startSide(tipId()); return; }
+    hideTip();
+    // Step 1: with a file loaded, carry on in the window; with none, the next tip shows after the upload.
+    // A restarted tour opens the window at its first screen, so every tip can be seen (answers are kept).
+    if (i === 0 && fileLoaded()) {
+      wiz.summary = false; wiz.sending = false; wiz.returnTo = null; wiz.history = []; wiz.phase = 'choose'; wiz.cat = nextCat(null);
+      if (logEnabled() && log.steps.length) tourToLog(); else openWizard();
     }
-    if (i === 1 && tour.afterUpload && state.fixStatus === 'pending') {
-      hideTour();
-      tour.waiting = 'wizard';
-      openWizard();
-      return;
-    }
-    if (i === TOUR_STEPS.length - 1) { tourEnd(); toast('That\'s it. "Take the tour" in the menu shows these steps again'); return; }
-    showTourStep(i + 1);
   });
-  $('tourBack').addEventListener('click', function () { if (tour.step > 0) showTourStep(tour.step - 1); });
-  $('tourSkip').addEventListener('click', tourEnd);
+  // Back: the window goes back a screen and shows that screen's tip; from the first
+  // screen, back to the upload log (or to step 1 if the log is switched off).
+  $('tourBack').addEventListener('click', function () {
+    var i = tour.cur;
+    if (i <= 0) return;
+    for (var j = 0; j <= i; j++) { tour.shown[TOUR_STEPS[j].id] = false; delete tour.side[TOUR_STEPS[j].id]; }
+    var id = TOUR_STEPS[i].id;
+    hideTip();
+    if (id === 'send') { wiz.sendIdx = 0; sendBack(); return; }
+    if (id === 'fill' && choiceApps().length) { wizardBack(); return; }
+    if (id !== 'check' && id !== 'log' && wiz.history.length) { wizardBack(); return; }
+    closeWizard();
+    if (id !== 'log' && logEnabled() && log.steps.length) { tourToLog(); return; }
+    if ($('logDialog').open) $('logDialog').close();
+    showTip(0);
+  });
+  function tourAgainText() {
+    return tourOff() ? ' "Take the tour" at the top right shows it again' : ' It shows again next time you open the page; you can switch it off in ⚙ Settings';
+  }
+  function tourSkip() { tourEnd(); toast('Tour skipped.' + tourAgainText()); }
+  $('tourSkip').addEventListener('click', tourSkip);
   document.addEventListener('keydown', function (e) {
-    if (tour.step < 0) return;
-    if (e.key === 'Escape') { e.preventDefault(); tourEnd(); }
-  });
-  $('navTour').addEventListener('click', function (e) {
-    e.preventDefault();
-    tourStart();
-  });
-  /** A file was chosen while the tour was on show: step aside until it has been read. */
-  function tourOnUpload() {
-    if (tour.step >= 0 || tour.waiting === 'upload') { hideTour(); tour.waiting = 'upload'; }
-  }
-  /** After the upload (and its log): carry on with part 2. Returns true if the tour took over. */
-  function tourAfterUpload() {
-    if (tour.waiting !== 'upload' || !state.result || state.result.fatal) return false;
-    tour.waiting = null;
-    tour.afterUpload = true;
-    setTimeout(function () { showTourStep(1); }, 150);
-    return true;
-  }
-  // When the fix window closes, the tour carries on with the results.
+    // Esc closes the card on the save button first, not the window with what is typed in it.
+    if (e.key === 'Escape' && tour.cur < 0 && $('fixDialog').open && !$('saveTip').classList.contains('hidden')) { e.preventDefault(); e.stopPropagation(); closeSide(); return; }
+    if (tour.cur < 0) return;
+    // Esc skips the tour (and does not close the window behind it).
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); tourSkip(); }
+  }, true);
+  $('fixDialog').addEventListener('cancel', function (e) { if (tour.cur > 0) e.preventDefault(); });
+  // "close" comes a moment later, when the next tip may already be on show in the other window.
   $('fixDialog').addEventListener('close', function () {
-    if (tour.waiting !== 'wizard') return;
-    tour.waiting = null;
-    setTimeout(function () { showTourStep(2); }, 250);
+    if (tour.cur > 0 && tipId() !== 'log') hideTip();
+    keepTyped();   // Esc or the corner button: what was typed is kept (QA R5-4)
   });
-  // First visit in this browser: start by itself.
-  if (!tourDone()) setTimeout(tourStart, 400);
+  $('logDialog').addEventListener('close', function () { if (tipId() === 'log') hideTip(); });
+  $('tourBtn').addEventListener('click', tourStart);
+  /** A file was chosen while step 1 was on show: step aside (the next tip shows in the window). */
+  function tourOnUpload() { if (tour.cur === 0) hideTip(); }
+  $('tourEvery').checked = !tourOff();
+  $('tourEvery').addEventListener('change', function (e) {
+    try { localStorage.setItem(TOUR_OFF_KEY, e.target.checked ? '0' : '1'); } catch (err) { /* not saved */ }
+    if (!e.target.checked) tourEnd();   // a tour still waiting for an upload stops too
+  });
+  // Every time the page opens (decision 58), unless switched off in Settings.
+  if (!tourOff()) setTimeout(tourStart, 400);
 
   render();
 })();

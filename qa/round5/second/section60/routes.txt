@@ -1,0 +1,44 @@
+﻿Rosa selection [
+  'Rosa Smith\n' +
+    'rosa.smith@example.com · line 8\n' +
+    '\tOffer Sent\t\n' +
+    '— skip —\n' +
+    'Dana Wu\n' +
+    'Mike Torres\n' +
+    '+ Add a new manager…\n' +
+    'from your saved rule',
+  '— skip —'
+]
+existing [ 'Dana Wu\t20\t0\t0\t+9\t1\t0\t7\t21' ]
+[
+  'To: dana@example.com',
+  'Subject: Follow-up needed: 21 candidates (as of 1 Dec 2026)'
+]
+download Follow-up email - Dana Wu - 2026-12-01.eml
+[
+  '   Note: Also applied for HVAC Technician (Mike Torres · Interview Requested, no clear status date); Also applied for Plumber (Mike Torres · Interview Requested, 16 days)',
+  '   Note: Also applied for Plumber (Mike Torres · Interview Scheduled, 6 days)',
+  '   Note: Please reply with the date they reached this status; Also applied for Office Assistant (Dana Wu · Interview Scheduled, 2 days)',
+  '   Note: Please reply with the date they reached this status; Also applied for Electrician (Dana Wu · Assessment Completed, 1 day)'
+] PNG equals preview true
+download Follow-up list - Dana Wu - 2026-12-01.pdf
+common [
+  "1 candidate needs you: Alex Lee. This candidate is in no manager's list until fixed. Fix it"
+]
+[
+  'To: No email address saved Add it in step 2 (Hiring managers)',
+  'Subject: Follow-up needed: 1 candidate (as of 1 Dec 2026)'
+]
+download Follow-up email - Chris - 2026-12-01.eml
+[] PNG equals preview true
+download Follow-up list - Chris - 2026-12-01.pdf
+invalid []
+[
+  'To: No email address saved Add it in step 2 (Hiring managers)',
+  'Subject: Follow-up needed: 1 candidate (as of 1 Dec 2026)'
+]
+download Follow-up email - Dana Wu - 2026-12-01.eml
+[
+  '1. Alex Lee (Tech) | Offer Sent since 1 Nov 2026, 30d, 23d overdue | Chase the offer decision'
+] PNG equals preview true
+download Follow-up list - Dana Wu - 2026-12-01.pdf

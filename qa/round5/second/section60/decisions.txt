@@ -1,0 +1,117 @@
+﻿Rejected 2026-11-12 closed []
+Rejected 2026-11-15 closed []
+Rejected 2026-11-16 stuck [ true ]
+Hired 2026-11-12 closed []
+Hired 2026-11-15 closed []
+Hired 2026-11-16 stuck [ true ]
+Withdrawn 2026-11-12 closed []
+Withdrawn 2026-11-15 closed []
+Withdrawn 2026-11-16 stuck [ true ]
+conflict [
+  [ 'Ben', 'on-track', 'Dana', false ],
+  [ 'Cat', 'on-track', 'Mike', false ],
+  [ 'Ada', 'review', 'Dana', true ]
+]
+Dana Hi Dana,
+
+Good news: none of your candidates are stuck as of 1 Dec 2026. 1 candidate is on track (listed below).
+
+On track (no action needed yet):
+- Ben (Tech) | Offer Sent since 30 Nov 2026, 1d, 6 days left
+
+Thanks,
+
+Mike Hi Mike,
+
+Good news: none of your candidates are stuck as of 1 Dec 2026. 1 candidate is on track (listed below).
+
+On track (no action needed yet):
+- Cat (Tech) | Offer Sent since 30 Nov 2026, 1d, 6 days left
+
+Thanks,
+
+invalid address [
+  [ 'Ada', 'stuck', 'Dana', false ],
+  [ 'Bob', 'stuck', 'Mike', false ]
+]
+Dana Hi Dana,
+
+1 candidate needs a next step, most overdue first (as of 1 Dec 2026). We are missing details: please reply with what is asked for under the name. If a status is out of date, just let me know.
+
+1. Ada (Tech) | Offer Sent since 11 Oct 2026, 51d, 44d overdue | Chase the offer decision
+   Note: Please reply with the correct email address
+
+Thanks,
+
+Mike Hi Mike,
+
+1 candidate needs a next step, most overdue first (as of 1 Dec 2026). We are missing details: please reply with what is asked for under the name. If a status is out of date, just let me know.
+
+1. Bob (Tech) | Offer Sent since 1 Nov 2026, 30d, 23d overdue | Chase the offer decision
+   Note: Please reply with the correct email address
+
+Thanks,
+
+missing [
+  [ '', 'on-track', 'Dana', false ],
+  [ 'Dee', 'on-track', 'Dana', false ],
+  [ 'Ed', 'stuck', 'Dana', false ],
+  [ 'Flo', 'stuck', 'Dana', false ],
+  [ 'Ali', 'on-track', 'Dana', false ],
+  [ 'Bob', 'on-track', 'Dana', false ]
+]
+Dana Hi Dana,
+
+2 candidates need a next step, most overdue first (as of 1 Dec 2026). We are missing details for all of them: please reply with what is asked for under the name. If a status is out of date, just let me know. 4 other candidates are on track (listed below, no action needed yet).
+
+1. Ed (Tech) | No status on file since 30 Nov 2026, 1d | Confirm the status
+   Note: Please reply with their current status
+2. Flo (Tech) | Offer Sent, no date on file, waiting time unknown | Chase the offer decision
+   Note: Please reply with the date they reached this status
+
+On track (no action needed yet):
+- Dee (Tech) | Assessment Completed since 29 Nov 2026, 2d, last day
+  Note: Please reply with the correct score (the file says 105)
+- (no name, c@example.com) (Tech) | Offer Sent since 30 Nov 2026, 1d, 6 days left
+  Note: Please reply with their name
+- Ali (Tech) | Offer Sent since 30 Nov 2026, 1d, 6 days left
+  Note: Please reply with their email address
+- Bob (Tech) | Offer Sent since 30 Nov 2026, 1d, 6 days left
+  Note: Please reply with the correct email address
+
+Thanks,
+
+pair 0 [
+  [ 'Bea', 'review', 'Dana', false ],
+  [ 'Bea', 'review', 'Dana', false ]
+]
+Dana Hi Dana,
+
+Good news: none of your candidates are stuck as of 1 Dec 2026.
+
+Also checking 1 record before they can be judged: Bea (Tech): email missing or wrong.
+
+Thanks,
+
+pair 1 [
+  [ 'Bea', 'review', 'Dana', false ],
+  [ 'Bea', 'review', 'Dana', false ]
+]
+Dana Hi Dana,
+
+Good news: none of your candidates are stuck as of 1 Dec 2026.
+
+Also checking 1 record before they can be judged: Bea (Tech): email missing or wrong.
+
+Thanks,
+
+pair 2 [ [ 'Bea', 'on-track', 'Dana', false ] ]
+Dana Hi Dana,
+
+Good news: none of your candidates are stuck as of 1 Dec 2026. 1 candidate is on track (listed below).
+
+On track (no action needed yet):
+- Bea (Tech) | Offer Sent since 30 Nov 2026, 1d, 6 days left
+
+Thanks,
+

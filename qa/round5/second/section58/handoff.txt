@@ -1,0 +1,68 @@
+﻿copy 1. Please check ✓
+2. Hiring managers (1 missing)
+3. Send emails (0 of 1 sent) [
+  'Nothing was copied, so Dana Wu is not marked as sent. Click the button to try again, or choose another way to send it ("change").'
+]
+alert true
+1 email is not marked as sent yet
+
+Click Open below to send it. If you are finished with this file, you can start again with another one.
+
+S
+download Follow-up list - Dana Wu - 2026-12-01.pdf
+gmail 1. Please check ✓
+2. Hiring managers (1 missing)
+3. Send emails (0 of 1 sent) [
+  'Your browser blocked the Gmail window, so Dana Wu is not marked as sent. Allow pop-ups for this page (the icon at the right of the address bar) and click the button again, or paste the email (Ctrl+V (Windows) or ⌘ Cmd+V (Mac)) into Gmail yourself.'
+]
+alert true
+1 email is not marked as sent yet
+
+Click Open below to send it. If you are finished with this file, you can start again with another one.
+
+S
+download Follow-up list - Dana Wu - 2026-12-01.pdf
+outlookweb 1. Please check ✓
+2. Hiring managers (1 missing)
+3. Send emails (0 of 1 sent) [
+  'Your browser blocked the Outlook on the web window, so Dana Wu is not marked as sent. Allow pop-ups for this page (the icon at the right of the address bar) and click the button again, or paste the email (Ctrl+V (Windows) or ⌘ Cmd+V (Mac)) into Outlook on the web yourself.'
+]
+alert true
+1 email is not marked as sent yet
+
+Click Open below to send it. If you are finished with this file, you can start again with another one.
+
+S
+download Follow-up list - Dana Wu - 2026-12-01.pdf
+retry 1. Please check ✓
+2. Hiring managers (1 missing)
+3. Send emails (0 of 1 sent) [
+  'Your browser blocked the Gmail window, so Dana Wu is not marked as sent. Allow pop-ups for this page (the icon at the right of the address bar) and click the button again, or paste the email (Ctrl+V (Windows) or ⌘ Cmd+V (Mac)) into Gmail yourself.'
+]
+retry 1. Please check ✓
+2. Hiring managers (1 missing)
+3. Send emails (1 of 1 sent)
+alert false
+✓ You have completed the process
+
+The email is marked as sent. You can close this page, or start again with another file.
+
+Start again with 
+download Follow-up list - Dana Wu - 2026-12-01.pdf
+closing 1. Please check (1 missing)
+2. Hiring managers (2 missing)
+3. Send emails (1 of 1 sent) []
+alert false
+The emails are sent, but 2 candidates are in no email
+
+These candidates have no hiring manager, or still need you, so nobody was told. Go ba
+download Follow-up list - Dana Wu - 2026-12-01.pdf
+complete 1. Please check ✓
+2. Hiring managers (1 missing)
+3. Send emails (1 of 1 sent) []
+alert false
+✓ You have completed the process
+
+The email is marked as sent. You can close this page, or start again with another file.
+
+Start again with 

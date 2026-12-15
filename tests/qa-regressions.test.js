@@ -86,13 +86,13 @@ test('DT-22: dates in a day-first (DD/MM) file', () => {
   // Only one or two day-first dates (likely typos): month-first, but either-way dates are marked "check".
   const typo = run(H + 'A One,a@x.com,Plumber,Mike Torres,Offer Sent,25/11/2026,\nB Two,b@x.com,Plumber,Mike Torres,Offer Sent,05/11/2026,\n');
   const b = typo.applications.find((a) => a.name === 'B Two');
-  assert.ok(b.outcome === 'review' || b.warnings.some((w) => /day-first|other way round/.test(w)));
+  assert.ok(b.undated || b.warnings.some((w) => /day-first|other way round/.test(w)));
   // 25/11/2026 can only be 25 Nov: read, not held (product owner, 13 Dec, decision 45; was dateProblem 'day-first').
   assert.equal(Core.isoDate(typo.applications.find((a) => a.name === 'A One').date), '2026-11-25');
   // Both kinds common: either-way dates are not guessed.
   const mixed = run(H + ['25/11/2026', '13/11/2026', '20/11/2026', '11/25/2026', '11/13/2026', '11/20/2026', '05/11/2026']
     .map((d, i) => `P${i},p${i}@x.com,Plumber,M,New candidate,${d},`).join('\n') + '\n');
-  assert.equal(mixed.applications.find((a) => a.dateRaw === '05/11/2026').outcome, 'review');
+  assert.equal(mixed.applications.find((a) => a.dateRaw === '05/11/2026').undated, true);
   // The sample (month-first, 11/30/2026) is unaffected.
   assert.equal(run(sample).stats.dateConvention, 'mdy');
 });
@@ -168,7 +168,9 @@ test('EM-03: the email gives the real reason a record is being checked', () => {
   const em = Core.buildEmail(r.managers.find((m) => m.name === 'Mike Torres'), r.reportDate);
   const line = em.body.split('\n').find((l) => /Also checking/.test(l));
   assert.match(line, /Tara Reyes \(HVAC Technician\): conflicting records/);
-  assert.match(line, /Carla Nguyen \(HVAC Technician\): date missing or unreadable/);
+  // Without a date she is in the stuck list now, not "being checked" (decision 64).
+  assert.doesNotMatch(line, /Carla Nguyen/);
+  assert.match(em.body, /\n\d+\. Carla Nguyen \(HVAC Technician\) \| Interview Scheduled, no date on file, waiting time unknown \|/);
   assert.doesNotMatch(line, /missing details/);
 });
 

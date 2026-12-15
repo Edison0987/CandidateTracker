@@ -1,5 +1,5 @@
 /*
- * Stuck Candidates — core logic.
+ * Pulse — core logic.
  *
  * Pure functions only: no DOM, no network, no storage. The browser page
  * (index.html + src/app.js) and the automated tests (tests/*.test.js) both use
@@ -523,12 +523,18 @@
    *   rules        thresholds/statuses (defaults to DEFAULT_RULES)
    *   assignments  { [applicationKey]: managerName }  manual picks for one application
    *   jobDefaults  { [jobTitleLowercase]: managerName } "Electrician -> Sam" style defaults
+   *   skips        { [applicationKey]: true } candidates left on "skip": no manager, even if the job
+   *                has a default. A manager in the file still counts.
+   *   unconfirmedLines { [lineNumber]: true } rows of a candidate whose picked row was removed: held
+   *                (in nobody's email) until the office confirms what is left.
    *   removedLines { [lineNumber]: true } rows the office manager deleted for this
    *                report (the file is not changed). They are left out of every
    *                list but still counted and shown as "removed by you".
    *   rowChoices   { [applicationKey]: lineNumber | 'hold' } which of several disagreeing rows
    *                for the same application to use (picked by the office manager); 'hold'
    *                keeps that candidate out of the lists until a row is picked.
+   *   askManager   true: candidates who only miss details (status, name, email, an odd score, a very old
+   *                date) are stuck, and their manager's email asks for them (decision 68).
    *   guess        true: the tool makes the guesses of decision 54 by itself (the app passes
    *                true; the default false keeps the earlier behaviour for direct callers):
    *                rows that clash use the furthest-along status, and a status one or two
@@ -547,9 +553,14 @@
     var assignments = options.assignments || {};
     var rowChoices = options.rowChoices || {};
     var guess = !!options.guess;
+    // askManager: a candidate whose only problems are missing or odd details (no status, name or
+    // email, an odd score, a very old date) is stuck, and the manager's email asks for them (decision 68).
+    var askManager = !!options.askManager;
     var noStatusGuess = options.noStatusGuess || {};
     var removedLines = options.removedLines || {};
     var jobDefaults = options.jobDefaults || {};
+    var skips = options.skips || {};
+    var unconfirmedLines = options.unconfirmedLines || {};
     var overrides = options.overrides || {};
     var rowEdits = options.rowEdits || {};
     var cellEdits = options.cellEdits || {};   // { line: { email, name, score, keep } } typed in step 8 for a sound row, this report only    // { line: { name, email, job, manager, status, date, score } } damaged rows corrected by the office
@@ -566,6 +577,7 @@
       },
       applications: [],     // every application, whatever its outcome
       managers: [],         // [{ name, key, stuck: [app], review: [app] }]
+      held: [],             // rows naming different managers, not picked yet: in nobody's email (decision 71)
       unassigned: [],       // apps (stuck or review) with no manager from any source
       review: [],           // apps needing a human decision before they can be judged
       multiJobCandidates: [],
@@ -851,8 +863,9 @@
     var namesByEmailJob = {};
     records.forEach(function (rec) {
       if (rec.malformed) { singles.push([rec]); return; }
-      if (!rec.email || !rec.job) {
-        rec.notes.push(!rec.email && !rec.job ? 'No email or job title, so it could not be checked for duplicates'
+      if (!idEmail(rec.email) || !rec.job) {
+        rec.notes.push(rec.email && !idEmail(rec.email) ? 'The email is not a real address, so it could not be checked for duplicates'
+          : !rec.email && !rec.job ? 'No email or job title, so it could not be checked for duplicates'
           : !rec.email ? 'No email, so it could not be checked for duplicates'
             : 'No job title, so it could not be checked for duplicates');
         singles.push([rec]);
@@ -865,9 +878,10 @@
       (namesByEmailJob[ej] = namesByEmailJob[ej] || {})[keyOf(rec.name)] = rec.name;
     });
     records.forEach(function (rec) {
-      if (rec.malformed || !rec.email || !rec.job) return;
+      if (rec.malformed || !idEmail(rec.email) || !rec.job) return;
       var names = namesByEmailJob[rec.email + '|' + keyOf(rec.job)];
       var others = Object.keys(names).filter(function (n) { return n !== keyOf(rec.name); }).map(function (n) { return names[n] || '(no name)'; });
+      // For the office's own screens. What a manager's email says is worked out below, once it is known who is held.
       if (others.length) rec.sharedWith = 'Shares the email ' + rec.email + ' and job with ' + others.join(', ') + '; kept as separate people. Check they really are different candidates';
     });
 
@@ -925,18 +939,69 @@
         }
       }
     }
+    // Decision 73: rows with the same name and job and no usable email in the file may be one person.
+    // Only the office can tell, so all of them wait for the office until every one is settled: a real
+    // email typed (the same one joins them, different ones keep them apart) or "Keep as is" ticked.
+    var sameNoEmail = {};
+    result.applications.forEach(function (app) {
+      if (!app.name || !app.job || app.malformed) return;
+      var fileHadEmail = app.allRecords.every(function (r) { return idEmail(r.keyEmail != null ? r.keyEmail : r.email); });
+      if (fileHadEmail) return;
+      var nk = keyOf(app.name) + '|' + keyOf(app.job);
+      (sameNoEmail[nk] = sameNoEmail[nk] || []).push(app);
+    });
+    Object.keys(sameNoEmail).forEach(function (nk) {
+      var apps = sameNoEmail[nk];
+      var open = apps.filter(function (a) { return !idEmail(a.email) && !a.keepAsIs && !a.keepId; });
+      var allFinished = apps.every(function (a) { var s = statusInfo(a.statusKey, rules); return s && s.kind === 'closed'; });
+      if (apps.length < 2 || !open.length || allFinished) return;
+      apps.forEach(function (a) {
+        a.pairHold = true;
+        a.pairOpen = open.indexOf(a) !== -1;   // this row itself still needs an answer
+        a.pairWith = [].concat.apply([], apps.filter(function (o) { return o !== a; }).map(function (o) { return o.lines; })).sort(function (x, y) { return x - y; });
+        a.pairLines = [].concat.apply([], open.filter(function (o) { return o !== a; }).map(function (o) { return o.lines; })).sort(function (x, y) { return x - y; });
+      });
+    });
+
+    // A row the office picked was then removed: what is left is held until the office confirms it (decision 76).
+    result.applications.forEach(function (app) {
+      if (app.conflict || app.resolvedConflict || !app.lines.some(function (l) { return unconfirmedLines[l]; })) return;
+      app.unconfirmed = true;
+      app.heldForPick = true;
+      app.reviewReasons.push('You removed the row you had picked for this candidate. Not in any email until you confirm the row that is left');
+    });
+
+    // Different names on one real email and job: each is told about the others, except those who are held
+    // (decisions 71 and 73), who are named in nobody else's email.
+    var byAddress = {};
+    result.applications.forEach(function (app) {
+      if (app.malformed || !idEmail(app.email) || !app.job) return;
+      var ak = app.email + '|' + keyOf(app.job);
+      (byAddress[ak] = byAddress[ak] || []).push(app);
+    });
+    Object.keys(byAddress).forEach(function (ak) {
+      byAddress[ak].forEach(function (app) {
+        var others = [];
+        byAddress[ak].forEach(function (o) {
+          var n = o.name || '(no name)';
+          if (keyOf(o.name) !== keyOf(app.name) && !o.heldForPick && !o.pairHold && others.indexOf(n) === -1) others.push(n);
+        });
+        if (others.length) app.sharedWith = 'Shares the email ' + app.email + ' and job with ' + others.join(', ') + '; kept as separate people. Check they really are different candidates';
+      });
+    });
+
     result.applications.forEach(function (app) {
       if (app.manager) app.manager = canonical[managerKey(app.manager)];
       applyOverride(app, answersFor(app, overrides), rules);
-      judge(app, rules, reportDate);
-      assignManager(app, assignments, jobDefaults);
+      judge(app, rules, reportDate, askManager);
+      assignManager(app, assignments, jobDefaults, skips);
     });
 
     // Rows with no email can't be safely merged, but a second row with the same
     // name and job is very likely the same person: warn instead of merging.
     var noEmail = {};
     result.applications.forEach(function (app) {
-      if (app.email || !app.name) return;
+      if (idEmail(app.email) || !app.name) return;
       var k = keyOf(app.name) + '|' + keyOf(app.job);
       (noEmail[k] = noEmail[k] || []).push(app);
     });
@@ -953,7 +1018,7 @@
     // Same person = same email AND same name (a shared email isn't one person).
     var byPerson = {};
     result.applications.forEach(function (app) {
-      if (!app.email || !app.job || app.malformed) return;
+      if (!idEmail(app.email) || !app.job || app.malformed) return;
       var pk = app.email + '|' + keyOf(app.name);
       (byPerson[pk] = byPerson[pk] || []).push(app);
     });
@@ -973,13 +1038,13 @@
     var people = {};
     var peopleOrder = [];
     result.applications.forEach(function (app) {
-      var pk = app.email && !app.malformed ? app.email + '|' + keyOf(app.name) : 'noemail|' + keyOf(app.name) + '|' + app.key;
+      var pk = idEmail(app.email) && !app.malformed ? app.email + '|' + keyOf(app.name) : 'noemail|' + keyOf(app.name) + '|' + app.key;
       if (!people[pk]) { people[pk] = { name: app.name, email: app.email, apps: [], rowCount: 0 }; peopleOrder.push(pk); }
       people[pk].apps.push(app);
       people[pk].rowCount += app.lines.length;
     });
     result.removed.forEach(function (rec) {
-      var pk = rec.email && !rec.malformed ? rec.email + '|' + keyOf(rec.name) : 'removed|' + rec.line;
+      var pk = idEmail(rec.email) && !rec.malformed ? rec.email + '|' + keyOf(rec.name) : 'removed|' + rec.line;
       if (!people[pk]) { people[pk] = { name: rec.name, email: rec.email, apps: [], rowCount: 0 }; peopleOrder.push(pk); }
       (people[pk].removed = people[pk].removed || []).push(rec);
       people[pk].rowCount++;
@@ -1019,6 +1084,8 @@
         result.unassigned.push(app);
         return;
       }
+      // Rows that name different managers and are not picked yet: in nobody's email (decision 71).
+      if (app.heldForPick) { result.held.push(app); return; }
       // On track: listed in the manager's email for information.
       var bucket = app.outcome === 'stuck' ? 'stuck' : app.outcome === 'review' ? 'review' : 'onTrack';
       managerFor(app.assignedManager)[bucket].push(app);
@@ -1037,7 +1104,10 @@
     result.managers = managerOrder.sort().map(function (k) {
       var m = managers[k];
       // Most overdue first (days past the status's limit), then longest waiting, then name.
+      // Those with no usable status date come last: nobody knows how late they are.
       m.stuck.sort(function (a, b) {
+        var ua = a.overdueDays === null ? 1 : 0, ub = b.overdueDays === null ? 1 : 0;
+        if (ua || ub) return ua - ub || (a.name || '').localeCompare(b.name || '');
         return b.overdueDays - a.overdueDays || b.daysInStatus - a.daysInStatus || (a.name || '').localeCompare(b.name || '');
       });
       // On track: least time left before they would count as overdue first.
@@ -1100,13 +1170,14 @@
           m.items.push(c);
           return;
         }
+        if (app.heldForPick) final = '';
         var to = get(final);
         var outcome = app.outcome === 'closed' ? 'finished' : app.outcome === 'stuck' ? 'stuck' : app.outcome === 'on-track' ? 'onTrack' : 'review';
         to[outcome]++;
         var it = item(rec, outcome, app);
         if (to !== m) {
           m.movedOut++; to.movedIn++;
-          var how = app.malformed && !final ? 'damaged' : app.managerSource || 'none';
+          var how = app.heldForPick ? 'held' : app.malformed && !final ? 'damaged' : app.managerSource || 'none';
           var out = item(rec, 'movedOut', app); out.to = final; out.how = how; out.outcome = outcome;
           m.items.push(out);
           it.moved = true; it.from = rec.fileManager || ''; it.how = how;
@@ -1178,6 +1249,20 @@
 
   /** The row furthest along the hiring steps (then the latest date, then the later line). */
   function furthestRow(rows, rules) {
+    // Decision 70 (QA R5 question 1): someone finished (rejected, hired, withdrawn) who then applied again
+    // is active again: a dated active row newer than every dated finished row is used instead of the old finish.
+    var closedAt = -Infinity, hasClosed = false;
+    rows.forEach(function (r) {
+      var s = statusInfo(r.statusKey, rules);
+      if (s && s.kind === 'closed') { hasClosed = true; if (r.date) closedAt = Math.max(closedAt, r.date.getTime()); }
+    });
+    if (hasClosed && closedAt > -Infinity) {
+      var newer = rows.filter(function (r) {
+        var s = statusInfo(r.statusKey, rules);
+        return s && s.kind !== 'closed' && r.date && r.date.getTime() > closedAt;
+      });
+      if (newer.length) rows = newer;
+    }
     return rows.slice().sort(function (a, b) {
       var ra = rankOf(a.statusKey, rules), rb = rankOf(b.statusKey, rules);
       ra = ra === null ? -1 : ra; rb = rb === null ? -1 : rb;
@@ -1187,14 +1272,21 @@
 
   /** Collapses one group of rows (same email + job) into one application. */
   /**
-   * Identifies an application across runs: email + job + name. Rows with no email
-   * or job are identified by their line AND name, so a saved choice can never land
+   * Identifies an application across runs: email + job + name. Rows with no usable email
+   * or no job are identified by their line AND name, so a saved choice can never land
    * on a different person who happens to be on that line next week.
    */
   function appKey(rec, line) {
     if (rec.keyEmail != null) rec = { email: rec.keyEmail, name: rec.keyName, job: rec.job, malformed: rec.malformed };
-    if (rec.email && rec.job && !rec.malformed) return rec.email + '|' + keyOf(rec.job) + '|' + keyOf(rec.name);
+    if (idEmail(rec.email) && rec.job && !rec.malformed) return rec.email + '|' + keyOf(rec.job) + '|' + keyOf(rec.name);
     return 'line:' + line + '|' + keyOf(rec.name);
+  }
+
+  /** Decision 71: rows that name different hiring managers are never guessed: the office picks (QA R5 question 2). */
+  function managersDiffer(rows) {
+    var seen = {}, n = 0;
+    rows.forEach(function (r) { var k = r.manager ? managerKey(r.manager) : ''; if (k && !seen[k]) { seen[k] = true; n++; } });
+    return n > 1;
   }
 
   function resolveGroup(group, rules, result, rowChoices, overrides, guess) {
@@ -1314,16 +1406,19 @@
         app.reviewReasons = [];
         app.resolvedConflict = { line: chosen.line, statusRaw: chosen.statusRaw,
           dateText: chosen.date ? formatDate(chosen.date) : (chosen.dateRaw || 'no date'), rowCount: distinct.length };
-      } else if (guess && chosenLine !== 'hold') {
+      } else if (guess && chosenLine !== 'hold' && !managersDiffer(distinct)) {
         // Decision 54: the furthest-along row is used, and the email asks the manager to check.
         var far = furthestRow(distinct, rules);
         current = far;
         app.clashText = app.reviewReasons[0];
         app.reviewReasons = [];
-        app.autoConflict = { line: far.line, statusRaw: far.statusRaw,
+        var farInfo = statusInfo(far.statusKey, rules);
+        var againAfterFinish = !!(farInfo && farInfo.kind !== 'closed' && distinct.some(function (r) { var s = statusInfo(r.statusKey, rules); return s && s.kind === 'closed'; }));
+        app.autoConflict = { again: againAfterFinish, line: far.line, statusRaw: far.statusRaw,
           dateText: far.date ? formatDate(far.date) : (far.dateRaw || 'no date'), rowCount: distinct.length };
       } else {
         app.conflict = true;
+        app.heldForPick = managersDiffer(distinct);   // decision 71: named in nobody's email until the office picks
       }
     }
 
@@ -1360,7 +1455,7 @@
     app.rowGuess = current.rowGuess || null;
     app.valueCount = current.valueCount;
     app.edited = !!current.edited;
-    app.sharedWith = current.sharedWith || null;
+    app.sharedWith = null;   // set in analyze, once it is known who is held
     distinct.forEach(function (rec) {
       rec.notes.forEach(function (n) { if (app.notes.indexOf(n) === -1) app.notes.push(n); });
     });
@@ -1393,14 +1488,25 @@
     }).join(', then ');
   }
 
-  /** Decides outcome: 'stuck' | 'on-track' | 'closed' | 'review'. */
   // One address, nothing else: no "mailto:", no spaces, brackets, commas or semicolons.
   var EMAIL_OK = /^(?!mailto:)[^\s@:;,<>()[\]"]+@[^\s@:;,<>()[\]"]+\.[^\s@:;,<>()[\]"]+$/i;
+  /**
+   * The email as an identity: '' unless it is a real address. A broken one ("not-an-email") is kept and
+   * shown so it can be corrected, but it never says that two rows are one person (decision 76).
+   */
+  function idEmail(email) { return email && EMAIL_OK.test(email) ? email : ''; }
 
-  function judge(app, rules, reportDate) {
+  /** Decides outcome: 'stuck' | 'on-track' | 'closed' | 'review'. */
+  function judge(app, rules, reportDate, askManager) {
     var info = statusInfo(app.statusKey, rules);
     app.statusLabel = info ? info.rule.label : app.statusRaw;
     app.daysInStatus = null;
+    app.undated = false;      // stuck because there is no usable status date (no day count)
+    app.dateIssue = null;     // { kind: 'missing' | 'unreadable' | 'pick' | 'future' | 'old', text }
+    app.passedOn = false;     // stuck because details are missing and the hiring manager is asked for them
+    app.asks = [];            // what the email asks the manager for (askManager only)
+    var askable = {};         // the reasons a hiring manager can clear up: { reason: what to ask for }
+    function ask(reason, what) { askable[reason] = what; app.reviewReasons.push(reason); }
     app.warnings = [];
 
     if (!app.name && (app.keepAsIs || app.keepId)) app.warnings.push('No candidate name');
@@ -1430,8 +1536,14 @@
     } else if (app.statusKey && keyOf(app.statusRaw) !== app.statusKey && info) {
       app.notes.push('Status "' + app.statusRaw + '" read as ' + info.rule.label + ' (a spelling you saved in Settings)');
     }
-    if (!app.statusKey) app.reviewReasons.push('No status');
+    if (!app.statusKey) ask('No status', 'their current status');
     else if (!info) app.reviewReasons.push('Unknown status "' + app.statusRaw + '": the tool has no rule for it (a typo, or a status it doesn\'t know yet)');
+
+    if (app.pairHold) {
+      app.reviewReasons.push(app.pairOpen
+        ? (app.email ? 'Email address "' + app.email + '" does not look like an email address' : 'No email address') + ', and another row has the same name and job: it may be the same person'
+        : 'Another row with the same name and job (line ' + app.pairLines.join(', ') + ') still has no usable email address: it may be the same person, so both wait');
+    }
 
     if (info && info.kind === 'closed' && !app.reviewReasons.length) {
       app.outcome = 'closed';
@@ -1443,29 +1555,30 @@
     var checkId = !app.malformed && !app.keepAsIs && !app.keepId;
     var checkScore = !app.malformed && !app.keepAsIs && !app.keepScore;
     if (checkId || checkScore) {
-      if (checkId && !app.name) { app.detailIssues.push('name'); app.reviewReasons.push('No candidate name'); }
+      if (checkId && !app.name) { app.detailIssues.push('name'); ask('No candidate name', 'their name'); }
       if (!checkId) { /* email and name kept as they are */ } else if (!app.email) {
         app.detailIssues.push('email');
-        app.reviewReasons.push('No email address, so the tool cannot tell whether other rows are the same person');
+        if (!app.pairHold) ask('No email address, so the tool cannot tell whether other rows are the same person', 'their email address');
       } else if (!EMAIL_OK.test(app.email)) {
         app.detailIssues.push('email');
-        app.reviewReasons.push('Email address "' + app.email + '" does not look like an email address');
+        if (!app.pairHold) ask('Email address "' + app.email + '" does not look like an email address', 'the correct email address');
       }
       var sc = clean(app.scoreRaw || '');
       var scn = sc.replace(/%$/, '').replace(/,(?=\d{3}\b)/g, '').trim();   // "101%", "1,000"
       if (checkScore && /^-?\d+(\.\d+)?$/.test(scn) && (+scn < 0 || +scn > 100)) {
         app.detailIssues.push('score');
-        app.reviewReasons.push('Score ' + sc + ' is not between 0 and 100');
+        ask('Score ' + sc + ' is not between 0 and 100', 'the correct score (the file says ' + sc + ')');
       }
     }
 
     if (app.date) {
       var days = daysBetween(app.date, reportDate);
       if (days < 0) {
-        app.reviewReasons.push('Status date ' + formatDate(app.date) + ' is after the report date');
+        app.dateIssue = { kind: 'future', text: 'Status date ' + formatDate(app.date) + ' is after the report date' };
       } else if (days > OLD_DATE_DAYS && !app.dateConfirmed) {
         // e.g. 1/1/1970 (a system default) would otherwise read as 20,000+ days overdue.
-        app.reviewReasons.push('Status date ' + formatDate(app.date) + ' is more than a year before the report date, so it is probably wrong. Check it in Discovered');
+        var old = 'Status date ' + formatDate(app.date) + ' is more than a year before the report date, so it is probably wrong. Check it in Discovered';
+        if (askManager) app.dateIssue = { kind: 'old', text: old }; else app.reviewReasons.push(old);
       } else {
         app.daysInStatus = days;
         if (app.dateOtherWay && (app.corrected || []).indexOf('status date') === -1) {
@@ -1479,18 +1592,60 @@
           app.warnings.push('Date read day-first (' + formatDate(app.date) + ') because this file writes dates day-first');
         }
       }
-    } else if (app.dateProblem) {
-      var txt = DATE_PROBLEM_TEXT[app.dateProblem];
+    } else {
+      var txt = DATE_PROBLEM_TEXT[app.dateProblem] || DATE_PROBLEM_TEXT.missing;
       if (app.dateReadings && app.dateReadings.length) {
         txt += ': "' + app.dateRaw + '" ' + (app.dateReadings.length > 1 ? 'could be ' + app.dateReadings.map(function (x) { return formatDate(parseDate(x).date); }).join(' or ')
           : 'would be ' + formatDate(parseDate(app.dateReadings[0]).date));
-        app.reviewReasons.push(txt);
+        app.dateIssue = { kind: 'pick', text: txt };
       } else {
-        app.reviewReasons.push(app.dateRaw ? txt + ' ("' + app.dateRaw + '")' : txt);
+        app.dateIssue = { kind: app.dateRaw ? 'unreadable' : 'missing', text: app.dateRaw ? txt + ' ("' + app.dateRaw + '")' : txt };
       }
     }
 
-    if (app.reviewReasons.length) { app.outcome = 'review'; return; }
+    var passOn = askManager && app.reviewReasons.every(function (r) { return askable.hasOwnProperty(r); });
+    if (passOn) {
+      app.asks = app.reviewReasons.map(function (r) { return askable[r]; });
+      if (app.dateIssue) app.asks.push(app.dateIssue.kind === 'missing' ? 'the date they reached this status' : 'the correct status date');
+    }
+    if (app.reviewReasons.length) {
+      if (app.dateIssue) app.reviewReasons.push(app.dateIssue.text);
+      if (!passOn) { app.outcome = 'review'; return; }
+      // Decision 72 (QA R5 question 4): within the time limit, a missing email, name or score is not
+      // a reason to chase anyone yet. They stay On track, and the email still asks for the detail.
+      if (info && info.kind === 'active' && !app.dateIssue && app.daysInStatus !== null && app.daysInStatus <= info.rule.thresholdDays && app.statusKey) {
+        app.outcome = 'on-track';
+        app.passedOn = true;
+        app.thresholdDays = info.rule.thresholdDays;
+        app.daysLeft = info.rule.thresholdDays - app.daysInStatus;
+        return;
+      }
+      // Only details are missing: in the manager's list, with what is asked for.
+      app.outcome = 'stuck';
+      app.passedOn = true;
+      app.undated = !!app.dateIssue;
+      app.reason = 'Details are missing: left to the hiring manager';
+      app.action = info ? info.rule.action : 'Find out where this candidate stands and update the status.';
+      app.shortAction = info ? info.rule.short || info.rule.action : 'Confirm the status';
+      app.thresholdDays = info ? info.rule.thresholdDays : null;
+      // Days past the limit: not known without a status or a usable date; 0 = still within it.
+      app.overdueDays = !info || app.undated ? null : Math.max(0, app.daysInStatus - info.rule.thresholdDays);
+      return;
+    }
+
+    // No usable status date (blank, unreadable, unclear or after the report date) and nothing
+    // else to check: stuck, with no day count, because none may be invented (decision 64).
+    if (app.dateIssue) {
+      var retake = app.scoreFlag === 'retake' && app.statusKey === 'assessment completed' && !app.scoreRaw;
+      app.outcome = 'stuck';
+      app.undated = true;
+      app.reason = app.dateIssue.text + '. Counted as stuck until the date is known';
+      app.action = retake ? 'Arrange for the candidate to retake the assessment.' : info.rule.action;
+      app.shortAction = retake ? 'Arrange a retake' : info.rule.short || info.rule.action;
+      app.thresholdDays = info.rule.thresholdDays;
+      app.overdueDays = null;
+      return;
+    }
 
     // A retake is a next step now, whatever the number of days.
     if (app.scoreFlag === 'retake' && app.statusKey === 'assessment completed' && !app.scoreRaw) {
@@ -1580,7 +1735,7 @@
     return out || undefined;
   }
 
-  function assignManager(app, assignments, jobDefaults) {
+  function assignManager(app, assignments, jobDefaults, skips) {
     // A manager picked for any of the rows joined into this candidate (decision 51); the row in use first.
     var keys = app.memberKeys && app.memberKeys.length > 1
       ? [app.answerKey].concat(app.memberKeys.filter(function (k) { return k !== app.answerKey; })) : [app.key];
@@ -1597,6 +1752,10 @@
     if (app.manager) {
       app.assignedManager = app.manager;
       app.managerSource = 'file';
+    } else if (skips[app.key] || skips[app.answerKey]) {
+      // Left on "skip" by the office: nobody, whatever the saved rule for the job says (decision 76).
+      app.assignedManager = '';
+      app.managerSource = 'skipped';
     } else if (picks.length) {
       app.assignedManager = picks[0];
       app.managerSource = 'assigned';
@@ -1628,6 +1787,7 @@
     var r = reasons.join(' ');
     if (app.conflict || /backwards|Conflicting rows|different hiring managers/.test(r)) return 'conflicting records';
     if (app.malformed) return 'row could not be read';
+    if (app.pairHold) return 'email missing or wrong';
     if (reasons.some(function (x) { return x === 'No status' || /^Unknown status/.test(x); })) return 'status missing or unknown';
     if (/after the report date|more than a year/.test(r)) return 'date looks wrong';
     if (app.dateReadings && app.dateReadings.length) return 'date being confirmed';
@@ -1654,15 +1814,30 @@
       return w;
     });
     if (app.resolvedConflict) notes.unshift(plural(app.resolvedConflict.rowCount, 'record') + ' found; using ' + app.resolvedConflict.statusRaw + ' (' + app.resolvedConflict.dateText + ')');
-    if (app.autoConflict) notes.unshift(plural(app.autoConflict.rowCount, 'record') + ' found that disagree; using the furthest step, ' + app.autoConflict.statusRaw + ' (' + app.autoConflict.dateText + '). Please check');
+    if (app.autoConflict) notes.unshift(plural(app.autoConflict.rowCount, 'record') + ' found that disagree; using ' + (app.autoConflict.again ? 'the newest row (applied again after being finished), ' : 'the furthest step, ') + app.autoConflict.statusRaw + ' (' + app.autoConflict.dateText + '). Please check');
     otherJobNotes(app).forEach(function (n) { notes.push(n); });
+    if (app.asks && app.asks.length) {
+      // An odd score is asked about, so it is not also used as a hint about the status.
+      if (/the correct score/.test(app.asks.join())) notes = notes.filter(function (n) { return !/^Score .* on file: status may be out of date$/.test(n); });
+      notes.unshift(askText(app));
+    }
     return notes;
+  }
+  /** "Please reply with their current status and the date they reached it". */
+  /** An on-track candidate with no name is shown with the email in the file, so the manager knows who is meant. */
+  function onTrackName(app) { return app.name || (app.email ? '(no name, ' + app.email + ')' : '(no name)'); }
+  function askText(app) {
+    var a = app.asks.slice();
+    if (a[0] === 'their current status' && a.indexOf('the date they reached this status') !== -1) a[a.indexOf('the date they reached this status')] = 'the date they reached it';
+    return 'Please reply with ' + (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' : '') + a[a.length - 1];
   }
 
   /** On-track candidates carry one note only: rows that disagree, where the tool used the furthest step (decision 54). */
   function onTrackNotes(app) {
-    return app.autoConflict ? [plural(app.autoConflict.rowCount, 'record') + ' found that disagree; using the furthest step, ' +
+    var out = app.autoConflict ? [plural(app.autoConflict.rowCount, 'record') + ' found that disagree; using ' + (app.autoConflict.again ? 'the newest row (applied again after being finished), ' : 'the furthest step, ') +
       app.autoConflict.statusRaw + ' (' + app.autoConflict.dateText + '). Please check'] : [];
+    if (app.asks && app.asks.length) out.unshift(askText(app));
+    return out;
   }
 
   /**
@@ -1670,10 +1845,11 @@
    * other jobs, with who manages them and where they stand, so managers can coordinate.
    */
   function otherJobNotes(app) {
-    return (app.otherApps || []).map(function (o) {
+    // Not those still waiting for the office: rows with two managers, a removed pick, or rows that may be one person.
+    return (app.otherApps || []).filter(function (o) { return !o.heldForPick && !o.pairHold; }).map(function (o) {
       // A record still being checked (rows disagree, no date...) has no reliable status to quote.
       var status = o.outcome === 'review' ? 'record being checked' : (o.statusLabel || o.statusRaw || 'no status');
-      var days = o.outcome !== 'review' && o.daysInStatus !== null && o.daysInStatus !== undefined ? ', ' + plural(o.daysInStatus, 'day') : '';
+      var days = o.undated ? ', no clear status date' : o.outcome !== 'review' && o.daysInStatus !== null && o.daysInStatus !== undefined ? ', ' + plural(o.daysInStatus, 'day') : '';
       return 'Also applied for ' + (o.job || 'another job') + ' (' + (o.assignedManager || 'no hiring manager yet') + ' · ' + status + days + ')';
     });
   }
@@ -1767,6 +1943,14 @@
 
   function shortAction(app) { return app.shortAction || app.action; }
 
+  function statusText(app) { return app.statusLabel || app.statusRaw || (app.passedOn ? 'No status on file' : '—'); }
+
+  /** What the "Status date" column says for a stuck candidate with no usable date. */
+  function undatedText(app) {
+    if (app.dateIssue.kind === 'missing') return 'No date on file';
+    return 'Check date: ' + (app.dateIssue.kind === 'future' || app.dateIssue.kind === 'old' ? formatDate(app.date) : app.dateRaw);
+  }
+
   /**
    * Email for one manager, most overdue candidate first.
    * Returns { to, subject, body, html }:
@@ -1781,18 +1965,20 @@
     var em = buildEmail(manager, reportDate, opts);
     var typed = false;
     function statusDate(app) {
+      if (app.undated) return undatedText(app);
       if (!app.date) return '—';
       var t = (app.corrected || []).indexOf('status date') !== -1;
       if (t) typed = true;
       return formatDate(app.date) + (t ? '*' : '');
     }
     var stuck = manager.stuck.map(function (app, i) {
-      return { n: i + 1, name: app.name || '(no name)', email: app.email || '', job: app.job || '—', status: app.statusLabel || app.statusRaw || '—',
-        statusDate: statusDate(app), wait: plural(app.daysInStatus, 'day'), overdue: app.overdueDays ? plural(app.overdueDays, 'day') : '—',
+      return { n: i + 1, name: app.name || '(no name)', email: app.email || '', job: app.job || '—', status: statusText(app),
+        statusDate: statusDate(app), wait: app.undated ? 'unknown' : plural(app.daysInStatus, 'day'),
+        overdue: app.overdueDays === null ? 'unknown' : app.overdueDays ? plural(app.overdueDays, 'day') : '—', undated: app.overdueDays === null,
         next: shortAction(app), notes: emailNotes(app) };
     });
     var onTrack = (manager.onTrack || []).map(function (app) {
-      return { name: app.name || '(no name)', job: app.job || '—', status: app.statusLabel || app.statusRaw || '—', statusDate: statusDate(app),
+      return { name: onTrackName(app), email: app.email || '', job: app.job || '—', status: app.statusLabel || app.statusRaw || '—', statusDate: statusDate(app),
         wait: plural(app.daysInStatus, 'day'), left: app.daysLeft === 0 ? 'last day' : plural(app.daysLeft, 'day') + ' left', notes: onTrackNotes(app) };
     });
     var lines = em.body.split('\n');
@@ -1810,31 +1996,43 @@
     var stuck = manager.stuck;
     var onTrack = manager.onTrack || [];
     var asOf = formatDate(reportDate);
+    var nAskOn = onTrack.filter(function (a) { return a.asks && a.asks.length; }).length;
     var subject = stuck.length
       ? 'Follow-up needed: ' + plural(stuck.length, 'candidate') + ' (as of ' + asOf + ')'
+      : nAskOn ? 'Details needed for ' + plural(nAskOn, 'candidate') + ' (as of ' + asOf + ')'
       : 'No follow-ups needed' + (onTrack.length ? ': ' + plural(onTrack.length, 'candidate') + ' on track' : '') + ' (as of ' + asOf + ')';
     var hi = 'Hi ' + firstName(manager.name) + ',';
     var onTrackBit = onTrack.length
       ? ' ' + plural(onTrack.length, 'other candidate') + (onTrack.length === 1 ? ' is' : ' are') + ' on track (listed below, no action needed yet).'
       : '';
+    var nUndated = stuck.filter(function (a) { return a.undated; }).length;
+    var undatedBit = !nUndated ? '' : nUndated === stuck.length
+      ? (nUndated === 1 ? ' The status date is' : ' The status dates are') + ' missing or unclear, so the waiting time is not known.'
+      : ' ' + nUndated + (nUndated === 1 ? ' has' : ' have') + ' a missing or unclear status date and ' + (nUndated === 1 ? 'is' : 'are') + ' listed last.';
+    // With the missing details asked for under each name, the opening line points there instead.
+    var nAsk = stuck.filter(function (a) { return a.asks && a.asks.length; }).length;
+    if (nAsk) undatedBit = ' ' + (nAsk === stuck.length ? (nAsk === 1 ? 'We are missing details' : 'We are missing details for all of them') : 'For ' + nAsk + ' of them we are missing details') + ': please reply with what is asked for under the name.';
     var intro = stuck.length
-      ? plural(stuck.length, 'candidate') + (stuck.length === 1 ? ' needs' : ' need') + ' a next step, most overdue first (as of ' + asOf + '). If a status is out of date, just let me know.' + onTrackBit
-      : 'Good news: none of your candidates are stuck as of ' + asOf + '.' + (onTrack.length ? ' ' + plural(onTrack.length, 'candidate') + (onTrack.length === 1 ? ' is' : ' are') + ' on track (listed below).' : '');
+      ? plural(stuck.length, 'candidate') + (stuck.length === 1 ? ' needs' : ' need') + ' a next step' + (nUndated < stuck.length ? ', most overdue first' : '') + ' (as of ' + asOf + ').' + undatedBit + ' If a status is out of date, just let me know.' + onTrackBit
+      : (nAskOn ? 'None of your candidates are stuck as of ' : 'Good news: none of your candidates are stuck as of ') + asOf + '.' + (nAskOn ? ' We are missing details for ' + plural(nAskOn, 'candidate') + ': please reply with what is asked for under the name.' : '') + (onTrack.length ? ' ' + plural(onTrack.length, 'candidate') + (onTrack.length === 1 ? ' is' : ' are') + ' on track (listed below).' : '');
     function timeLeft(app) { return app.daysLeft === 0 ? 'last day' : plural(app.daysLeft, 'day') + ' left'; }
     // Status date as used for the count; "*" when the office typed it in (not in the export).
     var typedDates = 0;
     function statusDate(app) {
+      if (app.undated) return undatedText(app);
       if (!app.date) return '—';
       var typed = (app.corrected || []).indexOf('status date') !== -1;
       if (typed) typedDates++;
       return formatDate(app.date) + (typed ? '*' : '');
     }
     var TYPED_NOTE = '* Status date added by the office; it is not in Discovered.';
-    var reviewLine = manager.review && manager.review.length
-      ? 'Also checking ' + plural(manager.review.length, 'record') + ' before they can be judged: ' +
-        manager.review.map(function (a) {
-          return (a.name || '(no name)') + (a.job ? ' (' + a.job + ')' : '') + ': ' + checkReason(a);
-        }).join('; ') + '.'
+    var reviewItems = [];
+    (manager.review || []).forEach(function (a) {
+      var t = (a.name || '(no name)') + (a.job ? ' (' + a.job + ')' : '') + ': ' + checkReason(a);
+      if (reviewItems.indexOf(t) === -1) reviewItems.push(t);   // two rows of one person are named once
+    });
+    var reviewLine = reviewItems.length
+      ? 'Also checking ' + plural(reviewItems.length, 'record') + ' before they can be judged: ' + reviewItems.join('; ') + '.'
       : '';
     var sign = opts.signature || '';
 
@@ -1844,7 +2042,8 @@
       lines.push('');
       stuck.forEach(function (app, i) {
         lines.push((i + 1) + '. ' + (app.name || '(no name)') + ' (' + (app.job || 'no job title') + ') | ' +
-          app.statusLabel + ' since ' + statusDate(app) + ', ' + app.daysInStatus + 'd' + (app.overdueDays ? ', ' + app.overdueDays + 'd overdue' : '') + ' | ' + shortAction(app));
+          (app.undated ? statusText(app) + ', ' + statusDate(app).replace(/^No/, 'no').replace(/^Check/, 'check') + ', waiting time unknown'
+            : statusText(app) + ' since ' + statusDate(app) + ', ' + app.daysInStatus + 'd') + (app.overdueDays ? ', ' + app.overdueDays + 'd overdue' : '') + ' | ' + shortAction(app));
         var notes = emailNotes(app);
         if (notes.length) lines.push('   Note: ' + notes.join('; '));
       });
@@ -1853,7 +2052,7 @@
       lines.push('');
       lines.push('On track (no action needed yet):');
       onTrack.forEach(function (app) {
-        lines.push('- ' + (app.name || '(no name)') + ' (' + (app.job || 'no job title') + ') | ' +
+        lines.push('- ' + onTrackName(app) + ' (' + (app.job || 'no job title') + ') | ' +
           app.statusLabel + ' since ' + statusDate(app) + ', ' + app.daysInStatus + 'd, ' + timeLeft(app));
         var otn = onTrackNotes(app);
         if (otn.length) lines.push('  Note: ' + otn.join('; '));
@@ -1882,13 +2081,13 @@
         h += '<tr>' +
           '<td style="' + td + 'color:#5b6577;">' + (i + 1) + '</td>' +
           '<td style="' + td + '"><b>' + escHtml(app.name || '(no name)') + '</b>' +
-            (app.email ? '<br><a href="mailto:' + escHtml(app.email) + '" style="color:#2457c5;font-size:12px;">' + escHtml(app.email) + '</a>' : '') +
+            (app.email && (app.detailIssues || []).indexOf('email') !== -1 ? '<br><span style="font-size:12px;">' + escHtml(app.email) + '</span>' : app.email ? '<br><a href="mailto:' + escHtml(app.email) + '" style="color:#2457c5;font-size:12px;">' + escHtml(app.email) + '</a>' : '') +
             (notes.length ? '<br><span style="color:#9a5b00;font-size:12px;">' + escHtml(notes.join('; ')) + '</span>' : '') + '</td>' +
           '<td style="' + td + '">' + escHtml(app.job || '—') + '</td>' +
-          '<td style="' + td + '">' + escHtml(app.statusLabel) + '</td>' +
+          '<td style="' + td + '">' + escHtml(statusText(app)) + '</td>' +
           '<td style="' + td + 'white-space:nowrap;">' + escHtml(statusDate(app)) + '</td>' +
-          '<td style="' + td + 'white-space:nowrap;">' + plural(app.daysInStatus, 'day') + '</td>' +
-          '<td style="' + td + 'white-space:nowrap;color:#a4262c;font-weight:bold;">' + (app.overdueDays ? plural(app.overdueDays, 'day') : '—') + '</td>' +
+          '<td style="' + td + 'white-space:nowrap;">' + (app.undated ? 'unknown' : plural(app.daysInStatus, 'day')) + '</td>' +
+          '<td style="' + td + 'white-space:nowrap;' + (app.overdueDays === null ? '">unknown' : 'color:#a4262c;font-weight:bold;">' + (app.overdueDays ? plural(app.overdueDays, 'day') : '—')) + '</td>' +
           '<td style="' + td + '">' + escHtml(shortAction(app)) + '</td>' +
           '</tr>';
       });
@@ -1900,7 +2099,7 @@
         '<tr><th ' + th + '>Candidate</th><th ' + th + '>Job</th><th ' + th + '>Status</th><th ' + th + '>Status date</th><th ' + th + '>Total wait time</th><th ' + th + '>Time left</th></tr>';
       onTrack.forEach(function (app) {
         h += '<tr>' +
-          '<td style="' + td + '">' + escHtml(app.name || '(no name)') +
+          '<td style="' + td + '">' + escHtml(onTrackName(app)) +
             (onTrackNotes(app).length ? '<br><span style="color:#9a5b00;font-size:12px;">' + escHtml(onTrackNotes(app).join('; ')) + '</span>' : '') + '</td>' +
           '<td style="' + td + '">' + escHtml(app.job || '—') + '</td>' +
           '<td style="' + td + '">' + escHtml(app.statusLabel) + '</td>' +
@@ -1931,6 +2130,7 @@
     analyze: analyze,
     managerBreakdown: managerBreakdown,
     managerKey: managerKey,
+    isEmail: function (v) { return !!idEmail(clean(v)); },
     buildEmail: buildEmail,
     emailModel: emailModel,
     otherJobNotes: otherJobNotes,

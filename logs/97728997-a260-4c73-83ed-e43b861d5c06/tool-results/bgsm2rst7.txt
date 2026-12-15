@@ -1,0 +1,437 @@
+  function showWizardSummary() {
+    wiz.sending = false;
+    renderWizardChrome(null);
+    $('fixTitle').textContent = 'Ready to create the lists';
+    $('fixError').textContent = '';
+    var byCat = {}, skipped = [], nSaved = 0;
+    Object.keys(wiz.handled).forEach(function (k) {
+      var catId = k.split('|')[0];
+      var app = findApp(k.slice(catId.length + 1));
+      if (!app || !catById(catId)) return;   // e.g. an application whose rows were all removed
+      if (wiz.handled[k] === 'saved') {
+        (byCat[catId] = byCat[catId] || []).push({ app: app, text: changeText(catId, app) }); nSaved++;
+        // e.g. a date picked under Needs your attention that is more than a year old
+        if (catById(catId).need(app)) skipped.push({ app: app, text: (kindsOf(app).length ? 'Still not clear: left to the hiring manager' : (MISSING_TEXT[catId] || 'Still to check') + ': ' + (app.reviewReasons[0] || '')) });
+      }
+      else if (catById(catId).need(app)) skipped.push({ app: app, text: kindsOf(app).length ? 'Left to the hiring manager' : MISSING_TEXT[catId] || 'Skipped' });
+    });
+    var removed = state.result.removed || [];
+    // Damaged rows corrected in step 8 (their candidate may now have a different key).
+    var edits = Object.keys(state.rowEdits).map(function (line) {
+      var app = state.result.applications.filter(function (a) { return a.lines.indexOf(Number(line)) !== -1; })[0];
+      return { line: line, app: app || { name: state.rowEdits[line].name, job: state.rowEdits[line].job } };
+    });
+    nSaved += edits.length;
+    // Step 1 answers (email, name) and "Needs your attention" answers (score), listed under their own step.
+    var typedIn = [], typedScore = [];
+    Object.keys(state.cellEdits).forEach(function (line) {
+      var ce = state.cellEdits[line], app = findAppByLine(line) || { name: ce.name || '', job: '' };
+      var id = {}, sc = {};
+      Object.keys(ce).forEach(function (f) { (f === 'score' || f === 'keepScore' ? sc : id)[f] = ce[f]; });
+      if (Object.keys(id).length) typedIn.push({ line: line, app: app, text: cellEditText(id) + ' (line ' + line + ')' });
+      if (Object.keys(sc).length) typedScore.push({ line: line, app: app, text: cellEditText(sc) + ' (line ' + line + ')' });
+    });
+    nSaved += typedIn.length + typedScore.length;
+    var noAddr = managersInFile().filter(function (m) { return !m.email && m.open; }).map(function (m) { return m.name; });
+
+    // Hiring manager as written on that line of the file (what the office counts in the
+    // export); one added in step 6 or from Settings says so. m.keys: the managers it counts for.
+    function mgrOfRec(rec) {
+      var file = rec.fileManager != null ? rec.fileManager : (rec.manager || '');
+      return { text: file || '—', keys: [Core.managerKey(file)] };
+    }
+    function mgrOfApp(app) {
+      var rec = (app.allRecords || []).filter(function (r) { return r.line === app.line; })[0];
+      var file = rec ? (rec.fileManager != null ? rec.fileManager : rec.manager || '') : (app.manager || '');
+      var final = app.assignedManager || '';
+      var keys = [Core.managerKey(file), Core.managerKey(final)];
+      if (app.edited) return { text: (final || '—') + ' (corrected by you)', keys: keys };
+      if (file) return { text: file + (final && Core.managerKey(final) !== Core.managerKey(file) ? ' → ' + final : ''), keys: keys };
+      if (!final) return { text: '—', keys: keys };
+      return { text: final + (app.managerSource === 'assigned' ? ' (added by you)' : app.managerSource === 'job-default' ? ' (your rule for ' + (app.job || 'this job') + ')' : ' (from another row)'), keys: keys };
+    }
+    function row(name, job, change, cls, m) {
+      return '<tr data-m="|' + esc(m.keys.join('|')) + '|"><td><b>' + esc(name || '(no name)') + '</b></td><td>' + esc(job || '—') + '</td><td>' + esc(m.text) + '</td><td class="' + (cls || '') + '">' + change + '</td></tr>';
+    }
+    function group(title, n, cls) {
+      return '<tr class="sum-group ' + (cls || '') + '"><td colspan="4">' + esc(title) + ' <span class="muted small">(' + n + ')</span></td></tr>';
+    }
+    // Rows the tool combined by itself (same person and job): exact copies, older statuses.
+    var combined = [];
+    state.result.applications.forEach(function (app) {
+      if (state.rowChoices[app.key]) return;   // listed under "Clashing details"
+      (app.allRecords || []).forEach(function (rec) {
+        if (rec.line !== app.line) combined.push({ app: app, rec: rec });
+      });
+    });
+    combined.sort(function (a, b) { return a.rec.line - b.rec.line; });
+    var breakdown = Core.managerBreakdown(state.result);
+
+    var html = '<div class="fix-summary">';
+    // The same summary boxes as on the page, with your changes already counted in.
+    renderStats(state.result);
+    html += '<h4 class="sum-head">This week\'s results, with your changes</h4><div class="stats sum-stats">' + $('stats').innerHTML + '</div>' +
+      '<div class="small muted sum-reconcile' + ($('reconcile').classList.contains('note') ? ' note' : '') + '">' + esc($('reconcile').textContent) + '</div>' +
+      breakdownHtml(breakdown) +
+      assumedHtml() +
+      '<div id="sumChanged"><h4 class="sum-head">What you changed</h4>';
+    html += '<p class="fix-cat ms-intro">' +
+      '<span class="ms-stat good">' + plural(nSaved, 'detail') + ' filled in</span>' +
+      (removed.length ? '<span class="ms-stat bad">' + plural(removed.length, 'row') + ' removed</span>' : '') +
+      (skipped.length ? '<span class="ms-stat warn">' + skipped.length + ' still missing</span>' : '') +
+      '<span class="ms-stat' + (noAddr.length ? ' warn' : ' good') + '">' + (noAddr.length ? plural(noAddr.length, 'manager') + ' without an email address' : 'All manager emails saved') + '</span></p>';
+
+    if (!nSaved && !removed.length && !skipped.length && !combined.length && !typedIn.length && !typedScore.length) {
+      var left = fixRemaining(state.result, false);
+      html += left.total ? '<p>You haven\'t changed anything yet. ' + plural(left.total, 'detail is', 'details are') + ' still open (see the steps above); those candidates are left out of the managers\' lists until that is fixed.</p>'
+        : '<p>Nothing needed changing. The lists are ready.</p>';
+    } else {
+      html += '<div class="sum-filter"><label>Show rows for <select id="sumMgr"><option value="*">all hiring managers</option>' +
+        breakdown.map(function (m) { return '<option value="' + esc(m.key) + '">' + esc(m.key ? m.name : 'no manager in the file') + '</option>'; }).join('') +
+        '</select></label> <span id="sumMgrCount" class="muted small"></span></div>';
+      html += '<div class="fix-table-wrap"><table class="fix-table sum-table" id="sumTable"><thead><tr><th>Candidate</th><th>Job</th><th>Hiring manager (in the file)</th><th>What changed</th></tr></thead><tbody>';
+      FIX_CATS.forEach(function (cat) {
+        var items = byCat[cat.id] || [];
+        if (cat.id === 'multi' && removed.length) {
+          html += group(cat.chip + ': rows removed', removed.length, 'bad');
+          removed.forEach(function (rec) {
+            html += row(rec.name, rec.job, 'Removed line ' + rec.line + ' <span class="muted">(' + esc(rec.statusRaw || 'no status') + ')</span>', 'sum-removed', mgrOfRec(rec));
+          });
+        }
+        if (cat.id === 'multi' && combined.length) {
+          html += group('Rows combined by the tool (same person and job)', combined.length);
+          combined.forEach(function (c) {
+            html += row(c.rec.name || c.app.name, c.rec.job || c.app.job, 'Line ' + c.rec.line + ' <span class="muted">(' + esc(c.rec.statusRaw || 'no status') + ')</span> combined into line ' + c.app.line +
+              (c.app.statusRaw ? ' <span class="muted">(' + esc(c.app.statusRaw) + ')</span>' : ''), '', mgrOfRec(c.rec));
+          });
+        }
+        if (cat.id === 'details' && typedIn.length) {
+          html += group(cat.chip + ': typed in or kept', typedIn.length);
+          typedIn.forEach(function (e) { html += row(e.app.name, e.app.job, esc(e.text), '', e.app.key ? mgrOfApp(e.app) : { text: '—', keys: [''] }); });
+        }
+        if (cat.id === 'attention' && typedScore.length) {
+          html += group(cat.chip + ': scores typed in or kept', typedScore.length);
+          typedScore.forEach(function (e) { html += row(e.app.name, e.app.job, esc(e.text), '', e.app.key ? mgrOfApp(e.app) : { text: '—', keys: [''] }); });
+        }
+        if (cat.id === 'attention' && edits.length) {
+          html += group(cat.chip + ': rows corrected', edits.length);
+          edits.forEach(function (e) {
+            var m = e.app.key ? mgrOfApp(e.app) : { text: (state.rowEdits[e.line].manager || '—') + ' (corrected by you)', keys: [Core.managerKey(state.rowEdits[e.line].manager || '')] };
+            html += row(e.app.name, e.app.job, 'Corrected the values on line ' + esc(e.line), '', m);
+          });
+        }
+        if (!items.length) return;
+        html += group(cat.chip, items.length);
+        items.forEach(function (it) { html += row(it.app.name, it.app.job, esc(it.text), '', mgrOfApp(it.app)); });
+      });
+      if (skipped.length) {
+        html += group('Skipped: still missing', skipped.length, 'warn');
+        skipped.forEach(function (it) { html += row(it.app.name, it.app.job, esc(it.text), 'sum-missing', mgrOfApp(it.app)); });
+      }
+      html += '</tbody></table></div>';
+    }
+    html += '</div>';   // #sumChanged
+    if (skipped.length) html += '<p class="fix-hint">What you left blank is left to the hiring manager: the email asks for it. Candidates who need you (a status the tool does not know, a damaged row) or have no hiring manager are left out of the managers\' lists until that is fixed.</p>';
+    if (noAddr.length) html += '<p class="fix-hint">No email address yet for ' + esc(noAddr.join(', ')) + '. Their emails can still be copied.</p>';
+    html += '<p class="fix-hint">Nothing in the export file is changed. To undo something, go ← Back to its screen and clear it.</p></div>';
+    $('fixBody').innerHTML = html;
+    wireSummaryFilter();
+    wireAssumed();
+    $('fixBack').classList.toggle('hidden', !wiz.history.length);
+    $('fixBack').disabled = false;
+    $('fixSkip').classList.add('hidden');
+    $('fixSave').classList.add('hidden');
+    $('fixCreate').classList.remove('hidden');
+    $('fixCreate').textContent = 'Next: send the emails →';
+    setTimeout(function () { $('fixCreate').focus(); }, 0);
+  }
+
+  // ---- last screen: send the emails, one manager at a time ----
+  // The lists are created on the page when this starts; each Send marks that manager as sent.
+  function goToSend(idx) {
+    if (!state.result || state.result.fatal) return;
+    state.fixStatus = 'done';
+    render();
+    wiz.summary = true;
+    wiz.cat = null;
+    wiz.sending = true;
+    wiz.previews = {};
+    if (idx != null) wiz.sendIdx = idx;
+    wiz.sendIdx = Math.min(wiz.sendIdx || 0, sendItems().length);
+    var d = $('fixDialog');
+    if (!d.open) { if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', ''); }
+    showSendStep();
+  }
+  function sendNext() {
+    if (wiz.sendIdx >= sendItems().length) {
+      closeWizard();
+      var n = state.result.managers.length, s = state.result.managers.filter(sentFor).length;
+      toast(n ? s + ' of ' + n + ' emails sent. Click "Continue" under the file to open them again.' : 'Done');
+      return;
+    }
+    wiz.sendIdx++;
+    showSendStep();
+  }
+  function sendBack() {
+    if (wiz.sendIdx > 0) { wiz.sendIdx--; showSendStep(); } else showWizardSummary();
+  }
+  function sendPreview(m) {
+    var k = Core.keyOf(m.name) + '|' + ((findManager(m.name) || {}).email || '');
+    if (!wiz.previews[k]) {
+      try {
+        var a = emailAssets(m);
+        wiz.previews[k] = X.imageEmailHtml(a.model, a.pngUrl, a.size, false);
+      } catch (err) { return '<p class="muted">Preview not available: ' + esc(err.message) + '</p>'; }
+    }
+    return wiz.previews[k];
+  }
+  var SENT_HOW = {
+    web: 'In the email window: click in the message, paste the email (' + PASTE_KEYS + ', or right-click and choose Paste), attach the PDF from {where} (paperclip), then press Send there.',
+    desktop: 'The email opens in your email app with the table and the PDF already in it (if it does not, click the download). Press Send there.',
+    save: 'The ready email file and the PDF are in {where}. To send it, open the email file in an email app (the table and the PDF are already in it) and press Send there, or attach the PDF to an email anywhere.',
+    copy: 'The email is copied and the PDF is in {where}. Open a new message in any email you are signed in to (on this computer or another), paste the email with ' + PASTE_KEYS + ', attach the PDF and press Send.'
+  };
+
+  /** Everyone on the send screens: managers to email, then those with nothing to send. */
+  function sendItems() {
+    return state.result.managers.concat((state.result.finishedManagers || []).map(function (fm) { return Object.assign({ finishedOnly: true }, fm); }));
+  }
+  function sendNavHtml(mgrs, i) {
+    return '<div class="send-nav" aria-label="Managers">' + mgrs.map(function (x, j) {
+      var cls = (j === i ? ' current' : '') + (x.finishedOnly ? ' none' : sentFor(x) ? ' sent' : '');
+      return '<button type="button" class="send-chip' + cls + '" data-j="' + j + '"' + (x.finishedOnly ? ' title="No email needed"' : '') + '>' +
+        esc(x.name) + (x.finishedOnly ? ' –' : sentFor(x) ? ' ✓' : '') + '</button>';
+    }).join('') + '</div>';
+  }
+  function wireSendNav() {
+    Array.prototype.forEach.call($('fixBody').querySelectorAll('.send-chip'), function (b) {
+      b.addEventListener('click', function () { wiz.sendIdx = +b.getAttribute('data-j'); showSendStep(); });
+    });
+  }
+
+  function showSendStep() {
+    var mgrs = sendItems(), n = mgrs.length, i = wiz.sendIdx;
+    renderWizardChrome('send');
+    $('fixError').textContent = '';
+    $('fixSkip').classList.add('hidden');
+    $('fixSave').classList.add('hidden');
+    $('fixCreate').classList.remove('hidden');
+    $('fixBack').classList.remove('hidden');
+    $('fixBack').disabled = false;
+    if (i >= n) { showSendDone(); return; }
+
+    var m = mgrs[i];
+    $('fixTitle').textContent = 'Send the emails: ' + (i + 1) + ' of ' + n;
+    $('fixCreate').textContent = i < n - 1 ? 'Next manager →' : 'Finish →';
+    if (m.finishedOnly) {
+      $('fixBody').innerHTML = '<div class="send-step">' + sendNavHtml(mgrs, i) +
+        '<div class="send-head"><div class="fix-name">' + esc(m.name) + ' <span class="tag">no email needed</span></div>' +
+        '<div class="fix-hint">All ' + plural(m.finished.length, 'candidate is', 'candidates are') + ' finished (hired, rejected or withdrawn), so there is nothing to send ' + esc(m.name) + ' this week. Shown so you know.</div></div>' +
+        finishedTableHtml(m) + sendReconcileHtml(m) + '</div>';
+      wireSendNav();
+      setTimeout(function () { $('fixCreate').focus(); }, 0);
+      return;
+    }
+    var rec = findManager(m.name) || { email: '' };
+    var sent = sentFor(m);
+    var nOn = (m.onTrack || []).length;
+    var body = '<div class="send-step">' + sendNavHtml(mgrs, i) +
+      '<div class="send-head">' +
+        '<div class="fix-name">' + esc(m.name) + ' <span class="tag ' + (m.stuck.length ? 'bad' : 'good') + '">' + m.stuck.length + ' stuck</span>' +
+          (m.review.length ? ' <span class="tag warn">' + m.review.length + ' to check</span>' : '') +
+          (nOn ? ' <span class="tag good">' + nOn + ' on track</span>' : '') + '</div>' +
+        '<div class="send-meta"><b>To:</b> ' + (rec.email ? esc(rec.email) :
+          '<span class="send-noaddr">No email address saved</span> <button type="button" class="link" id="sendAddEmail">Add it in ' + stepRef('emails') + '</button>') + '</div>' +
+        '<div class="send-meta"><b>Subject:</b> ' + esc(emailFor(m).subject) + '</div>' +
+        (m.stuck.length ? '' : '<div class="fix-hint">Nobody is stuck for ' + esc(m.name) + '. The email still goes out so they know their candidates are on track.</div>') +
+      '</div>' +
+      '<div class="send-actions">' +
+        '<button type="button" class="primary" id="sendNow">' + esc(sendLabel()) + '</button>' +
+        (sendChoice() ? '<button type="button" class="link" id="sendChange" title="Choose another email app">change</button>' : '') +
+        (sent ? '<span class="sent-mark"><span class="tag good">Sent ✓</span> <span class="muted small">' + esc(sentText(sent)) + '</span> <button type="button" class="link" id="sendUndo">undo</button></span>'
+              : addedSinceSent(m) ? '<span class="tag warn">Send again</span> <span class="small">' + plural(addedSinceSent(m), 'candidate was', 'candidates were') + ' added after you sent this email</span>'
+              : '<span class="muted small">Not sent yet</span>') +
+      '</div>' +
+      (sent ? '<p class="send-how">' + esc(SEND_APPS[sent.app].save ? SENT_HOW.save : SEND_APPS[sent.app].copy ? SENT_HOW.copy : SEND_APPS[sent.app].web ? SENT_HOW.web : SENT_HOW.desktop).replace('{where}', esc(saveWhere(sent.place))) + '</p>' : '') +
+      '<div class="send-preview" aria-label="Email preview">' + sendPreview(m) + '</div>' +
+      sendReconcileHtml(m) +
+      '<p class="fix-hint">Clicking Send marks the email as sent: the tool cannot see your email app, so use undo if you did not send it. Sent marks are for this report only.</p>' +
+      '</div>';
+    $('fixBody').innerHTML = body;
+    wireSendNav();
+    $('sendNow').addEventListener('click', function () {
+      var choice = sendChoice();
+      if (choice) sendWith(choice, m); else openSendDialog(m);
+    });
+    if ($('sendChange')) $('sendChange').addEventListener('click', function () { openSendDialog(m); });
+    if ($('sendUndo')) $('sendUndo').addEventListener('click', function () { unmarkSent(m); });
+    if ($('sendAddEmail')) $('sendAddEmail').addEventListener('click', function () { openWizardAt('managers'); });
+    setTimeout(function () { (sent ? $('fixCreate') : $('sendNow')).focus(); }, 0);
+  }
+
+  // Under the preview: how this manager's rows in the file become this email, and every
+  // row that is not in the stuck list (with its spreadsheet row number), to check against the file.
+  // [what, heading, short explanation]: the order of the count line on the Send screen.
+  var RECON_GROUPS = [
+    ['removed', 'Removed by you', 'left out of this report'],
+    ['combined', 'Combined', 'extra rows for the same person and job'],
+    ['movedOut', 'Moved to someone else', 'now under another manager, or no manager'],
+    ['added', 'Added', 'not under this manager in the file'],
+    ['finished', 'Finished', 'hired, rejected, withdrawn: no line in the email'],
+    ['review', 'Being checked', 'named at the end of the email'],
+    ['onTrack', 'On track', 'listed under "On track" in the email']
+  ];
+  function sendReconcileHtml(m) {
+    var b = Core.managerBreakdown(state.result).filter(function (x) { return x.key === m.key; })[0];
+    if (!b) return '';
+    var parts = [];
+    function minus(n, text) { if (n) parts.push('− ' + n + ' ' + text); }
+    minus(b.removed, 'removed by you');
+    minus(b.combined, 'combined');
+    minus(b.movedOut, 'moved to someone else');
+    if (b.movedIn) parts.push('+ ' + b.movedIn + ' added');
+    minus(b.finished, 'finished');
+    minus(b.review, 'being checked');
+    minus(b.onTrack, 'on track');
+    var line = '<b>' + plural(b.inFile, 'row') + '</b> in the file' + (parts.length ? ' ' + parts.join(' ') : '') +
+      (m.finishedOnly ? ' = <b>0 stuck</b>, so no email' : ' = <b>' + b.stuck + ' stuck</b> in this email');
+    function how(it) {
+      return it.how === 'assigned' ? 'you assigned it in ' + stepNo('manager') : it.how === 'job-default' ? 'your rule for ' + (it.job || 'this job')
+        : it.how === 'damaged' ? 'damaged row, so its manager is not trusted' : it.app && it.app.edited ? 'you corrected the row' : 'from another row of this candidate';
+    }
+    var OUT = { stuck: 'in the stuck list', review: 'being checked (named at the end of the email)', onTrack: 'listed under "On track"', finished: 'finished, so no line in the email' };
+    function why(it) {
+      if (it.what === 'removed') return '<span class="bad">Removed by you</span>' + (it.status ? ', status ' + esc(it.status) : '');
+      if (it.what === 'combined') return 'Combined into row ' + esc(it.intoRow || it.intoLine) + ' (same person and job)' + (it.status ? '; this row said ' + esc(it.status) : '');
+      if (it.what === 'movedOut') return it.to ? 'Moved to <b>' + esc(it.to) + '</b> (' + esc(how(it)) + ')'
+        : 'No manager now (' + esc(how(it)) + '): see "Needs your attention"';
+      var pre = it.moved ? '<span class="good">Added</span>: ' + (it.from ? 'the file says ' + esc(it.from) : 'no manager in the file') + ', ' + esc(how(it)) + '; ' : '';
+      if (it.what === 'finished') return pre + 'Finished (' + esc(it.status || '—') + '): no line in the email';
+      if (it.what === 'review') return pre + '<span class="warn">Being checked</span>: ' + esc(it.reason || 'needs your attention') + '. Named at the end of the email';
+      if (it.what === 'onTrack') return pre + 'On track (' + esc(it.status) + '): listed under "On track" in the email';
+      return pre + OUT[it.what];
+    }
+    var items = b.items.filter(function (it) { return !(it.what === 'stuck' && !it.moved); });
+    var anyDiff = items.some(function (it) { return it.row && it.row !== it.line; });
+    var h = '<details class="send-recon"><summary><span class="send-recon-t">From the file to this email:</span> ' + line +
+      (items.length ? ' <span class="link-like">Show the ' + plural(items.length, 'row') + ' not in the stuck list</span>' : '') + '</summary>';
+    if (items.length) {
+      h += '<div class="fix-table-wrap"><table class="fix-table sum-table"><thead><tr><th class="num">Row</th><th>Candidate</th><th>Job</th><th>Why it is not in the stuck list</th></tr></thead><tbody>' +
+        // Grouped in the order of the count line above, so each number can be checked at a glance.
+        RECON_GROUPS.map(function (g) {
+          // A candidate added to this manager who is not stuck counts twice in the line ("+ added"
+          // and e.g. "− on track"), so it is listed under both headings.
+          var list = items.filter(function (it) { return g[0] === 'added' ? it.moved : it.what === g[0]; });
+          if (!list.length) return '';
+          return '<tr class="sum-group' + (g[0] === 'removed' ? ' bad' : '') + '"><td colspan="4">' + esc(g[1]) + ' <span class="muted small">(' + list.length + ')</span>' +
+              ' <span class="muted small recon-what">' + esc(g[2]) + '</span></td></tr>' +
+            list.map(function (it) {
+              return '<tr><td class="num">' + esc(it.row || it.line) + (anyDiff && it.row !== it.line ? '<div class="muted small">line ' + esc(it.line) + '</div>' : '') + '</td>' +
+                '<td><b>' + esc(it.name || '(no name)') + '</b></td><td>' + esc(it.job || '—') + '</td><td>' + why(it) + '</td></tr>';
+            }).join('');
+        }).join('') + '</tbody></table></div>';
+    }
+    h += '<p class="small muted">Row numbers are as in Excel or Google Sheets (the heading is row 1).' +
+      (anyDiff ? ' Other screens of the tool say "line", which is one more after a value written over two lines; both are shown where they differ.' : '') +
+      (function () {
+        var rest = b.stuck - items.filter(function (it) { return it.what === 'stuck'; }).length;
+        return rest ? ' The other ' + (rest === 1 ? 'row with ' + esc(b.name) + ' in the file is' : rest + ' rows with ' + esc(b.name) + ' in the file are') + ' in the stuck list.' : '';
+      })() + '</p></details>';
+    return h;
+  }
+
+  function showSendDone() {
+    var items = sendItems();
+    var mgrs = state.result.managers, n = mgrs.length;
+    var nSent = mgrs.filter(sentFor).length;
+    var notSent = n - nSent;
+    $('fixTitle').textContent = !items.length ? 'No emails to send' : notSent ? 'Almost done' : 'All done';
+    $('fixLater').classList.add('hidden');   // Close does the same here
+    if (items.length && !notSent && $('fixNoMgr').classList.contains('hidden')) $('fixSub').textContent = 'This file is finished.';
+    // The closing note: finished, or what is left; either way, start again with another file.
+    var body = '<div class="fix-summary"><div class="done-note' + (items.length && !notSent ? '' : ' left') + '" id="doneNote" role="status">' +
+      (!items.length ? '<h4>There are no emails to send</h4><p>Assign hiring managers first, or start again with another file.</p>'
+        : notSent ? '<h4>' + plural(notSent, 'email is', 'emails are') + ' not marked as sent yet</h4><p>Click <b>Open</b> below to send ' + (notSent === 1 ? 'it' : 'them') + '. If you are finished with this file, you can start again with another one.</p>'
+        : '<h4>✓ You have completed the process</h4><p>' + (n ? (n === 1 ? 'The email is' : n === 2 ? 'Both emails are' : 'All ' + n + ' emails are') + ' marked as sent. ' : 'Every candidate in this file is finished, so no emails were needed. ') +
+          'You can close this page, or start again with another file.</p>') +
+      '<div class="done-ask"><button type="button"' + (items.length && !notSent ? ' class="primary"' : '') + ' id="startAgain">Start again with a new file</button></div></div>';
+    if (!items.length) {
+      body += '<p>No candidate has a hiring manager yet, so there are no emails to send. Assign managers in ' + stepRef('manager') + '.</p>';
+    } else {
+      body += '<p class="fix-cat ms-intro"><span class="ms-stat ' + (nSent === n ? 'good' : 'warn') + '">' + nSent + ' of ' + plural(n, 'email') + ' sent</span>' +
+        (items.length > n ? '<span class="ms-stat">' + plural(items.length - n, 'manager') + ' with no email needed</span>' : '') +
+        (nSent < n ? '<span class="ms-stat">' + (n - nSent) + ' not sent</span>' : '') + '</p>' +
+        '<div class="fix-table-wrap"><table class="fix-table sum-table"><thead><tr><th>Manager</th><th>To</th><th class="num">Stuck</th><th>Email</th></tr></thead><tbody>' +
+        items.map(function (m, j) {
+          var rec = findManager(m.name) || { email: '' };
+          if (m.finishedOnly) {
+            return '<tr><td><b>' + esc(m.name) + '</b></td><td>' + (rec.email ? esc(rec.email) : '—') + '</td><td class="num">0</td>' +
+              '<td><span class="tag">No email needed</span> <span class="muted small">all ' + m.finished.length + ' finished</span></td></tr>';
+          }
+          var s = sentFor(m);
+          return '<tr><td><b>' + esc(m.name) + '</b></td><td>' + (rec.email ? esc(rec.email) : '<span class="send-noaddr">No address</span>') + '</td>' +
+            '<td class="num">' + m.stuck.length + '</td>' +
+            '<td>' + (s ? '<span class="tag good">Sent ✓</span> <span class="muted small">' + esc(sentText(s)) + '</span>'
+                        : '<span class="tag warn">' + (addedSinceSent(m) ? 'Send again: list changed' : 'Not sent') + '</span> <button type="button" class="link send-open" data-j="' + j + '">Open</button>') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    body += '<p class="fix-hint">To see an email again, click "Continue" under the file on the page.</p></div>';
+    $('fixBody').innerHTML = body;
+    $('fixCreate').textContent = 'Close';
+    $('startAgain').addEventListener('click', function () {
+      if (items.length && !notSent) { startAgain(); return; }
+      // Not finished: ask first, because the answers for this file are cleared.
+      var ask = $('doneNote').querySelector('.done-ask');
+      ask.innerHTML = '<span>Start again' + (notSent ? ' without sending ' + (notSent === 1 ? 'it' : 'them') : '') + '? What you filled in for this file will be cleared.</span>' +
+        '<button type="button" id="startYes">Yes, start again</button><button type="button" class="primary" id="startNo">No, stay here</button>';
+      $('startYes').addEventListener('click', startAgain);
+      $('startNo').addEventListener('click', showSendStep);
+      $('startNo').focus();
+    });
+    Array.prototype.forEach.call($('fixBody').querySelectorAll('.send-open'), function (b) {
+      b.addEventListener('click', function () { wiz.sendIdx = +b.getAttribute('data-j'); showSendStep(); });
+    });
+    setTimeout(function () { $('fixCreate').focus(); }, 0);
+  }
+
+  function createListsNow() {
+    state.fixStatus = 'done';
+    closeWizard();
+    render();
+    var el = $('emailsWrap');
+    if (el) el.scrollIntoView();
+    toast('Lists created');
+  }
+
+  $('fixSave').addEventListener('click', wizardSave);
+  $('fixBack').addEventListener('click', function () { if (wiz.sending) sendBack(); else wizardBack(); });
+  $('fixCreate').addEventListener('click', function () { if (wiz.sending) sendNext(); else goToSend(); });
+  $('sendGuide').addEventListener('click', function () {
+    var mgrs = state.result ? state.result.managers : [];
+    var first = 0;
+    while (first < mgrs.length && sentFor(mgrs[first])) first++;
+    goToSend(first < mgrs.length ? first : 0);
+  });
+  $('fixLater').addEventListener('click', function () { closeWizard(); toast('Click "Continue" under the file to carry on'); });
+  $('continueBtn').addEventListener('click', function () {
+    if (!state.result || state.result.fatal) return;
+    // Coming back after finishing: start again on whatever is still missing.
+    if (wiz.summary && !wiz.sending && fixRemaining(state.result).total > 0) resetWizard();
+    openWizard();
+  });
+  $('fixDialog').addEventListener('keydown', function (e) {
+    // Enter in a text/number/date box saves the screen (not inside dropdowns or buttons).
+    if (e.key === 'Enter' && e.target.id === 'fixDate') { e.preventDefault(); return; }
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') { e.preventDefault(); wizardSave(); }
+  });
+  $('navFix').addEventListener('click', function (e) {
+    e.preventDefault();
+    if (!state.result || state.result.fatal) return;
+    if (isNarrow()) { document.body.classList.remove('menu-open'); updateMenuBtn(); }
+    // Coming back after finishing: start again on whatever is still missing.
+    if (wiz.summary && !wiz.sending && fixRemaining(state.result).total > 0) resetWizard();
+    openWizard();
+  });
+
+  function renderGate(r) {
+    var left = fixRemaining(r);

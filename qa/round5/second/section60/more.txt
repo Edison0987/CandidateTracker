@@ -1,0 +1,27 @@
+﻿on track Please check [
+  'Some details are missing in your file. Who fills them in? If you leave it to the hiring manager, the email asks them for the missing details. A candidate with no usable date or status counts as stuck; one still within the time limit stays on track. Not sure? Just click Continue.',
+  '1 has a missing or broken email address'
+]
+[
+  'Every line of the file is accounted for: 1 lines → 1 candidate rows → 1 applications. 0 stuck + 0 to check + 1 on track + 0 finished = 1.',
+  'Ada\tTech\tDana Wu\tEmail → ada@example.com (line 2)'
+]
+[
+  'Subject: No follow-ups needed: 1 candidate on track (as of 1 Dec 2026)'
+]
+download Follow-up list - Dana Wu - 2026-12-01.pdf
+date [
+  '3. Send emails (0 of 1 sent)',
+  'The email below is different from the one you sent (new date, counts or wording). Send it again, or say that the one you sent is fine. The email I sent is fine'
+]
+reset false
+wording [
+  '3. Send emails (0 of 1 sent)',
+  'The email below is different from the one you sent (new date, counts or wording). Send it again, or say that the one you sent is fine. The email I sent is fine',
+  'Alex Reviewer'
+]
+closing 1 email has changed since you sent it
+
+For Dana Wu. Click Review below, then send it again or say that the email you sent is fine.
+
+Start again with a new file

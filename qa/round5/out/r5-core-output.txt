@@ -1,0 +1,72 @@
+PASS  A2-files  Every file at three report dates: every row and candidate in exactly one place; emails clean
+        36 runs; 0 violations
+PASS  A2-fuzz  1,500 random files with random answers, deletions and report dates: the same rules
+        1500 runs, 10330 stuck candidates; 0 violations
+PASS  A2-ref  1,000 random files: the tool and the independent reference put every candidate on the same list
+        1000 files, 15178 candidates, 0 differences 
+PASS  A3  Blank, unreadable, two-way and future dates: stuck, last, "No date on file" / "Check date", no made-up days, in the text, HTML, picture model and PDF; finished never stuck
+        Late Lou: 10 Nov 2026 / 21 days / 14 days | Bad Bill: Check date: 2026-02-29 / unknown / unknown | Blank Bob: No date on file / unknown / unknown | Fut Fred: Check date: 15 Jan 2027 / unknown / unknown | Two Tina: Check date: 05/11/2026 / unknown / unknown || all agree
+PASS  A4  Each kind left to the manager asks for the right detail, in text and PDF; two and three missing details combine; nobody is asked about a candidate with no manager
+        (no name) → Please reply with their name | Cole Badmail → Please reply with the correct email address | Bea Mailless → Please reply with their email address | Max Score → Please reply with the correct score (the file says 101) | Ash Statusless → Please reply with their current status | Both Gone → Please reply with their current status and the date they reached it | Juno Old → Please reply with the correct status date | Nora Dateless → Please reply with the date they reached this status | Triple Tess → Please reply with their email address, the correct score (the file says -5) and the date they reached this status
+PRODUCT DECISION A4-ontrack  Within the limit, but stuck because a detail is missing: how the email words it
+        first lines: "Hi Mike,  9 candidates need a next step, most overdue first (as of 1 Dec 2026). We are missing details for all of them: please reply with what is asked for under the name. If a status is out of date, just let me know. " | Bea Mailless 2 days (limit 7), Max Score 1 day (limit 2), Cole 3 days (limit 7) are all in the stuck list
+INFO  A4-notes  Other notes that go with a request
+        (no name) [next: Review the application] [] | Cole Badmail [next: Chase the offer decision] [] | Bea Mailless [next: Check date; record outcome] [] | Max Score [next: Review results and call] [] | Ash Statusless [next: Confirm the status] [] | Both Gone [next: Confirm the status] [] | Juno Old [next: Chase the offer decision] [] | Nora Dateless [next: Chase the offer decision] [] | Triple Tess [next: Review results and call] []
+PASS  A6  Unknown status, damaged row: never in a manager's stuck list, never asked of a manager, still counted; with a missing detail as well
+        Odd One: On Hold|review|days=30|mgr=Mike Torres|asks=[] | Smith: Mike Torres|review|days=null|mgr=-|asks=[] | Odd Two: Fired|review|days=null|mgr=Mike Torres|asks=[] || email: Also checking 2 records before they can be judged: Odd One (Plumber): status missing or unknown; Odd Two (Plumber): status missing or unknown.
+INFO  A7-reapply  Clash: Mike Torres Rejected 2026-10-05  +  Mike Torres Interview Requested 2026-11-20
+        1 candidate; Ann Lee: Rejected|closed|days=null|mgr=Mike Torres|asks=[]|clash guessed | in no email
+INFO  A7-hired  Clash: Mike Torres Hired 2026-10-05  +  Mike Torres New candidate 2026-11-20
+        1 candidate; Ann Lee: Hired|closed|days=null|mgr=Mike Torres|asks=[]|clash guessed | in no email
+INFO  A7-withdrawn  Clash: Mike Torres Withdrawn 2026-10-05  +  Mike Torres Offer Sent 2026-11-20
+        1 candidate; Ann Lee: Withdrawn|closed|days=null|mgr=Mike Torres|asks=[]|clash guessed | in no email
+INFO  A7-twoFinished  Clash: Mike Torres Hired 2026-11-05  +  Mike Torres Rejected 2026-11-20
+        1 candidate; Ann Lee: Rejected|closed|days=null|mgr=Mike Torres|asks=[] | in no email
+INFO  A7-sameDay  Clash: Mike Torres Interview Requested 2026-11-20  +  Mike Torres Rejected 2026-11-20
+        1 candidate; Ann Lee: Rejected|closed|days=null|mgr=Mike Torres|asks=[]|clash guessed | in no email
+INFO  A7-managers  Clash: Mike Torres Offer Sent 2026-11-10  +  Dana Wu Interview Requested 2026-11-25
+        1 candidate; Ann Lee: Offer Sent|stuck|days=21|mgr=Mike Torres|asks=[]|clash guessed | Mike Torres note: [["2 records found that disagree; using the furthest step, Offer Sent (10 Nov 2026). Please check"]] 2 records found that disagree; using the furthest step, Offer Sent (10 Nov 2026). Please check
+INFO  A7-managersForward  Clash: Mike Torres Interview Requested 2026-11-10  +  Dana Wu Offer Sent 2026-11-20
+        1 candidate; Ann Lee: Offer Sent|stuck|days=11|mgr=Dana Wu|asks=[]|clash guessed | Dana Wu note: [["2 records found that disagree; using the furthest step, Offer Sent (20 Nov 2026). Please check"]] 2 records found that disagree; using the furthest step, Offer Sent (20 Nov 2026). Please check
+INFO  A7-managersSame  Clash: Mike Torres Offer Sent 2026-11-10  +  Dana Wu Offer Sent 2026-11-10
+        1 candidate; Ann Lee: Offer Sent|stuck|days=21|mgr=Dana Wu|asks=[]|clash guessed | Dana Wu note: [["2 records found that disagree; using the furthest step, Offer Sent (10 Nov 2026). Please check"]] 2 records found that disagree; using the furthest step, Offer Sent (10 Nov 2026). Please check
+INFO  A7-noDateFurthest  Clash: Mike Torres Interview Requested 2026-11-27  +  Mike Torres Interview Scheduled 
+        1 candidate; Ann Lee: Interview Scheduled|stuck|days=null|mgr=Mike Torres|asks=["the date they reached this status"]|clash guessed | Mike Torres note: [["Please reply with the date they reached this status","2 records found that disagree; using the furthest step, Interview Scheduled (no date). Please check"]] 2 records found that disagree; using the furthest step, Interview Scheduled (no date). Please check
+INFO  A7-rejectedNoDate  Clash: Mike Torres Offer Sent 2026-11-27  +  Mike Torres Rejected 
+        1 candidate; Ann Lee: Rejected|closed|days=null|mgr=Mike Torres|asks=[]|clash guessed | in no email
+INFO  A7-unknownNewer  Clash: Mike Torres Interview Requested 2026-11-10  +  Mike Torres On Hold 2026-11-25
+        1 candidate; Ann Lee: On Hold|review|days=6|mgr=Mike Torres|asks=[] | Mike Torres note: [] 
+INFO  A7-unknownOlder  Clash: Mike Torres On Hold 2026-11-10  +  Mike Torres Interview Requested 
+        1 candidate; Ann Lee: Interview Requested|stuck|days=null|mgr=Mike Torres|asks=["the date they reached this status"]|clash guessed | Mike Torres note: [["Please reply with the date they reached this status","2 records found that disagree; using the furthest step, Interview Requested (no date). Please check"]] 2 records found that disagree; using the furthest step, Interview Requested (no date). Please check
+INFO  A7-blankStatusNewer  Clash: Mike Torres Offer Sent 2026-11-10  +  Mike Torres  2026-11-25
+        1 candidate; Ann Lee: (none)|stuck|days=6|mgr=Mike Torres|asks=["their current status"] | Mike Torres note: [["Please reply with their current status"]] 
+PASS  A7-change  Change puts it right: pick the newer row, or hold back
+        Ann Lee: Interview Requested|stuck|days=11|mgr=Mike Torres|asks=[] | Ann Lee: Interview Requested|stuck|days=6|mgr=Dana Wu|asks=[] | Ann Lee: Interview Requested|review|days=6|mgr=Dana Wu|asks=[]
+PASS  A8  Typos: corrected when close, asked when not; a tie is not guessed
+        Rejectd→Rejected/closed, Hird→Hird/review, Hire→Hire/review, Withdrwan→Withdrwan/review, Widthdrawn→Withdrawn/closed, Offer Snt→Offer Sent/stuck, Ofer Sent→Offer Sent/stuck, Fired→Fired/review, Selected→Selected/review, On Hold→On Hold/review, Interview Schedule→Interview Scheduled/stuck, Interview Request→Interview Requested/stuck, Interview→Interview/review, Assessment→Assessment/review, Offer Accepted→Offer Accepted/review, Offer sent.→Offer Sent/stuck, New candidates→New candidate/stuck, Not Rejected→Not Rejected/review, Unrejected→Unrejected/review, Re-hired→Re-hired/review, Rejected?→Rejected/closed
+INFO  A8-undo  Undo on one typo changes every candidate with the same spelling
+        A A: Rejectd|review|days=30|mgr=Mike Torres|asks=[] | B B: rejectd|review|days=30|mgr=Dana Wu|asks=[] | C C: Rejected|closed|days=null|mgr=Dana Wu|asks=[]
+PASS  A9-retake  Retake on the newer row, then the same email on both: kept
+        1 candidate(s); Bea Lake: Assessment Completed|stuck|days=3|mgr=Dana Wu|asks=[] date=2026-11-28 flag=retake notes=["Earlier status rows for this application were replaced by the latest one (New candidate on 10 Nov 2026, then Assessment Completed on 28 Nov 2026)","Email typed by you for this report (the file has none)"]
+PASS  A9-mgr  One-off manager on the newer row: kept
+        1 candidate(s); Bea Lake: Interview Requested|stuck|days=11|mgr=Mike Torres|asks=[] date=2026-11-20 flag=- notes=["Earlier status rows for this application were replaced by the latest one (New candidate on 10 Nov 2026, then Interview Requested on 20 Nov 2026)","Email typed by you for this report (the file has none)"]
+PASS  A9-date  Date typed for the undated older row; Offer Sent keeps its own 26 Nov (tool guesses furthest step)
+        1 candidate(s); Bea Lake: Offer Sent|on-track|days=5|mgr=Dana Wu|asks=[] date=2026-11-26 flag=- notes=["Earlier status rows for this application were replaced by the latest one (Interview Requested on 15 Nov 2026, then Offer Sent on 26 Nov 2026)","Email typed by you for this report (the file has none)"]
+PASS  A9-date-rev  Date typed for the undated FURTHEST row: used on that row
+        1 candidate(s); Bea Lake: Offer Sent|stuck|days=16|mgr=Dana Wu|asks=[]|clash guessed date=2026-11-15 flag=- notes=["Email typed by you for this report (the file has none)"]
+PASS  A9-status  Status typed for the blank row, the other row has its own: each keeps its own
+        1 candidate(s); Bea Lake: Offer Sent|stuck|days=21|mgr=Dana Wu|asks=[]|clash guessed date=2026-11-10 flag=- notes=["Email typed by you for this report (the file has none)"]
+PASS  A9-has  A row that already had the email keeps its manager when another joins
+        1 candidate(s); Bea Lake: Interview Requested|on-track|days=3|mgr=Mike Torres|asks=[] date=2026-11-28 flag=- notes=["Earlier status rows for this application were replaced by the latest one (Interview Requested on 10 Nov 2026, then Interview Requested on 28 Nov 2026)","Email typed by you for this report (the file has none)"]
+PASS  A9-two  Two different dates typed, one per row: each row uses its own
+        1 candidate(s); Bea Lake: Offer Sent|stuck|days=21|mgr=Dana Wu|asks=[]|clash guessed date=2026-11-10 flag=- notes=["Email typed by you for this report (the file has none)"]
+PRODUCT DECISION A-bea  Bea Lake (100-row file) left to the manager: how often is she in Dana Wu's email?
+        2 times: Assessment Completed 20 Nov 2026 11 days overdue 9 days ["Please reply with their email address","Possible duplicate entry"] | Offer Sent 26 Nov 2026 5 days overdue — ["Please reply with their email address","Possible duplicate entry"]
+INFO  A-R4-10  R4-10: the same row twice, date written two ways, in a file with no clue about the date style
+        Hana Lee: Send Assessment|stuck|days=19|mgr=Mike Torres|asks=[]|clash guessed notes [["2 records found that disagree; using the furthest step, Send Assessment (12 Nov 2026). Please check"]]
+INFO  A-total  A Total row, read as the page reads it
+        Al Bo: Offer Sent|stuck|days=29|mgr=Dana Wu|asks=[] | Total: (none)|stuck|days=null|mgr=-|asks=["their current status","their email address","the date they reached this status"]
+KNOWN LIMITATION A-image  Candidates with a request or no date when a manager has more than 40 stuck: in the picture?
+        Zed is number 46 of 46; the picture shows 40 (decision 28: it says so, and the PDF has everyone: true)
+
+TOTAL 35 {"PASS":15,"PRODUCT DECISION":2,"INFO":17,"KNOWN LIMITATION":1}  2026-12-15T11:01:05.345Z

@@ -1,0 +1,184 @@
+[
+ {
+  "id": "F1-1",
+  "status": "FAIL",
+  "title": "What the user reviewed is what is sent",
+  "expected": "the same",
+  "actual": "preview: \"Follow-up list for Dana Wu: 1 need a next step, most overdue Dee Poe (21 days)\" | sent: \"2 candidates need a next step, most overdue first (as of 10 Dec 2026). If a status is out of date, just let me know.\""
+ },
+ {
+  "id": "F2-1",
+  "status": "PASS",
+  "title": "Opens once, with Dana's address",
+  "expected": "yes",
+  "actual": "[\"https://outlook.office.com/mail/deeplink/compose?to=dana%40x.com&subject=Follow-up%20needed%3A%201%20candidate%20(as%20of%201%20Dec%202026)\"]"
+ },
+ {
+  "id": "D1-1",
+  "status": "FAIL",
+  "title": "The summary offers a way back to Please check",
+  "expected": "← Back or a link",
+  "actual": "first screen \"Please check\" (skip link true); summary: [\"1. Please check (1 missing)\",\"2. Hiring managers (1 missing)\",\"3. Send emails\"]; Back button false; other buttons []; \"What you changed\": [\"0 details filled in\",\"1 manager without an email address\"] You haven't changed anything yet. 1 detail is still open (see the steps above); those candidates are left out of the managers' lists until that is fixed."
+ },
+ {
+  "id": "D1-2",
+  "status": "INFO",
+  "title": "Finish later, then Continue",
+  "expected": "-",
+  "actual": "Please check"
+ },
+ {
+  "id": "C17-1",
+  "status": "FAIL",
+  "title": "On the choice screen, before Continue is clicked",
+  "expected": "3 on \"fill\"",
+  "actual": "[\"date: 4 have no clear status dateCy Diaz, Ed Ford, Flo Gray, Gus Hill [ask]\",\"status: 1 has no statusIda Jones [ask]\",\"email: 3 have a missing or broken email addressJo King, Jo King, Pat Qi [ask]\",\"office: 2 need you: the tool can't read the row, or doesn't know the status. They are on the next screen.Hal Ito, Ray Ru [-]\"]"
+ },
+ {
+  "id": "C17-2",
+  "status": "FAIL",
+  "title": "On the boxes, typed but not saved",
+  "expected": "still typed, or a warning",
+  "actual": "status box: \"\""
+ },
+ {
+  "id": "C17-3",
+  "status": "FAIL",
+  "title": "On the summary with something still open: numbers and \"What you changed\" are the same after Continue",
+  "expected": "27/24/19/1/3/3/1 2 details filled in",
+  "actual": "reopened at \"Please check\"; now 27/24/19/1/3/3/1 0 details filled in | before [\"Ida JonesOffice AssistantDana WuStatus → Offer Sent\",\"Hal ItoOffice AssistantDana WuNew status \\\"On Hold\\\": stuck after 7 days (remembered)\"] after []"
+ },
+ {
+  "id": "C15-1",
+  "status": "PASS",
+  "title": "On the choice screen: recounted, the choice kept",
+  "expected": "5 Dec; fill",
+  "actual": "Sat 5 Dec 2026 [\"date: 5 have no clear status dateLena Lee, Carla Nguyen, Pia Lee, Eli Kim and 1 more [fill]\"]"
+ },
+ {
+  "id": "C15-2",
+  "status": "PASS",
+  "title": "A typed, unsaved date that is now after the report date is refused on Save",
+  "expected": "kept in the box and refused",
+  "actual": "box 2026-11-30; after Save: \"1 row needs fixing (marked in red), or clear them to skip.\" note \"With this report date there are 18 more candidates to check. Save to see them. Show them\""
+ },
+ {
+  "id": "C15-3",
+  "status": "PASS",
+  "title": "A saved date (30 Nov) that falls after a new report date (25 Nov)",
+  "expected": "said on screen, and not counted as fine",
+  "actual": "note \"With this report date there are 13 more candidates to check. Show them\" | assumed [\"Pia LeeCustomer Service RepMissing: a clear status date. Counted as stuck; left to Dana Wu, and the email asks for itFill it in myself\",\"Pia LeeElectricianMissing: a clear status date. Counted as stuck; nobody is asked for it until you choose a hiring managerFill it in myself\",\"Pia LeeElectricianNo score in the export: judged as usual, and the email says \\\"No score on file\\\"Add a score\"] | changed [\"Pia LeeCustomer Service RepDana WuStatus date → 30 Nov 2026\",\"Pia LeeElectrician—Left to the hiring manager\"] | Dana Wu 16 stuck 3 on track"
+ },
+ {
+  "id": "C15-4",
+  "status": "PASS",
+  "title": "Setting the date back restores the numbers",
+  "expected": "47/44/28/0/10/12/4",
+  "actual": "47/44/28/0/10/12/4"
+ },
+ {
+  "id": "C15-5",
+  "status": "PASS",
+  "title": "On Hiring managers with unsaved picks",
+  "expected": "kept",
+  "actual": "Hiring managers: [\"Dana Wu\",\"typed@x.com\",\"19 open candidates (19 stuck)\"]"
+ },
+ {
+  "id": "C16-1",
+  "status": "PASS",
+  "title": "One of two sent",
+  "expected": "Almost done",
+  "actual": "Almost done: 1 email is not marked as sent yetClick Open below to send it. If you are finished with this file, you can start again with another one.Start again with a new file"
+ },
+ {
+  "id": "C16-2",
+  "status": "PASS",
+  "title": "Both sent, one stuck candidate has no manager",
+  "expected": "completed, and the red bar is still there",
+  "actual": "All done: ✓ You have completed the processBoth emails are marked as sent. You can close this page, or start again with another file.Start again with a new file | red \"1 stuck candidate has no hiring manager, so nobody will be told about them.\""
+ },
+ {
+  "id": "C16-3",
+  "status": "PASS",
+  "title": "Start again: empty page, today's date",
+  "expected": "empty; 2026-12-15",
+  "actual": "{\"file\":\"\",\"cont\":false,\"open\":false,\"date\":\"2026-12-15\"}"
+ },
+ {
+  "id": "C16-4",
+  "status": "PASS",
+  "title": "A second file: nothing from the first",
+  "expected": "no old names; 0 details",
+  "actual": "[\"date: 3 have no clear status dateIsla Morgan, Amelia Reed, Owen King [ask]\"] [\"30candidate rows read\",\"30applications\",\"27stuck\",\"0need your attention\",\"27no manager assigned\",\"0on track\",\"3finished (rejected, hired…)\"] [\"0 details filled in\",\"27 still missing\",\"All manager emails saved\"]"
+ },
+ {
+  "id": "C16-5",
+  "status": "PASS",
+  "title": "The first file again, without Start again: not marked as sent",
+  "expected": "Not sent yet",
+  "actual": "Copy email + PDFchangeNot sent yet"
+ },
+ {
+  "id": "C16b-1",
+  "status": "PASS",
+  "title": "Week 2: a one-off pick stays with that person only",
+  "expected": "Gil Roe blank (Eve may be kept, by decision 6)",
+  "actual": "\"remember\" ticked by default: true | Hiring managers: [\"Eve Orr=Mike Torres\",\"Gil Roe=\"]"
+ },
+ {
+  "id": "O1-R3-5",
+  "status": "INFO",
+  "title": "Deleting every row: what shows (see F3 for the way back)",
+  "expected": "-",
+  "actual": "window open true \"Ready to create the lists\" [\"1. Please check ✓\",\"2. Hiring managers ✓\",\"3. Send emails\"]; page {\"cont\":false,\"fatal\":\"Every candidate row has been removed. Undo some of the removed rows to see the lists.\"}"
+ },
+ {
+  "id": "O1-R3-7",
+  "status": "FAIL",
+  "title": "Pick line 6 for Rosa, then delete line 6",
+  "expected": "told the pick is gone",
+  "actual": "[\"Rosa LopezPlumberMike TorresUsed line 6 (New candidate, 28 Nov 2026); line 48 combined into it\",\"Rosa LopezPlumberMike TorresRemoved line 6 (Interview Scheduled)\"]"
+ },
+ {
+  "id": "O1-R4-6",
+  "status": "FAIL",
+  "title": "R4-6: after \"Skip everything left\", does \"What you changed\" still say something is missing?",
+  "expected": "N still missing",
+  "actual": "[\"0 details filled in\",\"2 managers without an email address\"] | chips [\"1. Please check (5 missing)\",\"2. Hiring managers (12 missing)\",\"3. Send emails\"] | Back false"
+ },
+ {
+  "id": "O2-1",
+  "status": "INFO",
+  "title": "What the numbers count",
+  "expected": "the same thing on each screen",
+  "actual": "Please check → 1. Please check (5) | 2. Hiring managers (12) | 3. Send emails || Hiring managers → 1. Please check ✓ | 2. Hiring managers (10) | 3. Send emails || Ready to create the lists → 1. Please check ✓ | 2. Hiring managers (12 missing) | 3. Send emails || Send the emails: 1 of 2 → 1. Please check ✓ | 2. Hiring managers (12 missing) | 3. Send emails (0 of 2 sent)"
+ },
+ {
+  "id": "E1-1",
+  "status": "PASS",
+  "title": "A message, or the window",
+  "expected": "messages for the first three",
+  "actual": "empty.csv: message \"The file is empty. Export last week's applicants from Discovered again and upload that fil\" || header-only.csv: message \"The file has column headings but no candidate rows. Check that the export covered the righ\" || missing-columns.csv: message \"The file is missing these columns: Status Date. The tool needs them to work out who is stu\" || windows-1252.csv: window \"Hiring managers\" [] || stray-quote.csv: window \"Please check\" [] || day-first.csv: window \"Hiring managers\" [] || semicolon.csv: window \"Hiring managers\" []"
+ },
+ {
+  "id": "T8-1",
+  "status": "PASS",
+  "title": "No wait over 2 s",
+  "expected": "none over 2,000 ms",
+  "actual": "upload to window 304; save Please check 637; save Hiring managers 672; to send 889; next manager 365 ms"
+ },
+ {
+  "id": "T9-1",
+  "status": "FAIL",
+  "title": "No wait over 2 s (3691 rows with boxes)",
+  "expected": "none over 2,000 ms",
+  "actual": "open 365; show all boxes 2040; type in search 81; clear search 1212; change date 2073; save boxes 1119; save managers 1510; to send 1017; next manager 470; back to summary 113 ms | [\"date: 503 have no clear status dateCand 1 Person, Cand 2 Person, Cand 13 Person, Cand 45 Person and 499 more [ask]\",\"status: 590 have no statusCand 9 Person, Cand 25 Person, Cand 49 Person, Cand 81 Person and 586 more [ask]\",\"email: 1008 have a missing or broken email addressCand 14 Person, Cand 33 Person, Cand 69 Person, Cand 104 Person and 1004 more [ask]\",\"name: 474 have no namec43@x.com, c44 | Hiring managers"
+ },
+ {
+  "id": "ui-c-Z",
+  "status": "PASS",
+  "title": "No errors in the page",
+  "expected": "none",
+  "actual": "none"
+ }
+]

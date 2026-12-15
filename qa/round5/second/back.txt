@@ -1,0 +1,44 @@
+﻿2026-11-30
+1 row needs fixing (marked in red), or clear them to skip. Please check
+back Please check 
+ your file. Who fills them in? If you leave it to the hiring manager, the candidate is marked as stuck and the email asks for the missing details. Not sure? Just click Continue.
+
+5 have no clear status date
+Lena Lee, Carla Nguyen, Pia Lee, Eli Kim and 1 more
+Leave it to the hiring manager
+I'll fill them in now
+Finish later
+← Back
+Continue →
+Days are now counted up to 1 Dec 2026
+restored? 
+[
+  '2 stuck candidates have no hiring manager, so nobody will be told about them. 1 other candidate has none either.',
+  'Also checking 1 record before they can be judged: Hal Ito (Office Assistant): status missing or unknown.'
+]
+p; the email asks the manager to check	Change
+
+3 people have more than one row. Exact copies and older rows were combined by the tool (listed under "What you changed"). Review or delete rows
+
+What you changed
+
+0 details filled in
+2 managers without an email address
+
+Show rows for 
+all hiring managers
+Dana Wu
+Mike Torres
+no manager in the file
+Candidate	Job	Hiring manager (in the file)	What changed
+Rows combined by the tool (same person and job) (3)
+Lu Moe	Electrician	—	Line 17 (Interview Requested) combined into line 16 (Interview Requested)
+Ned Oh	Plumber	Mike Torres	Line 19 (Send Assessment) combined into line 20 (Interview Requested)
+Ola Pak	Plumber	Mike Torres	Line 21 (Send Assessment) combined into line 22 (Assessment Completed)
+
+No email address yet for Dana Wu, Mike Torres. Their emails can still be copied.
+
+Nothing in the export file is changed. To undo something, go ← Back to its screen and clear it.
+
+Finish later
+Next: send the emails →

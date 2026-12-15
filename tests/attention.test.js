@@ -34,7 +34,7 @@ test('no majority (a tie, no clue, or only 1-2 day-first dates): either-way date
   assert.equal(run(rows(['11/13/2026', '11/14/2026', '11/15/2026', '13/11/2026', '14/11/2026', '15/11/2026'])).stats.dateConvention, 'unsure');
   const none = run(rows(['11/05/2026', '10/04/2026']));
   assert.equal(none.stats.dateConvention, 'unsure');
-  assert.ok(none.applications.every((a) => a.outcome === 'review' && a.dateReadings.length === 2));
+  assert.ok(none.applications.every((a) => a.undated && a.daysInStatus === null && a.dateReadings.length === 2));
   assert.ok(none.fileNotes.some((n) => /does not show whether its dates are written month-first/.test(n)));
   // Day-first needs at least 3 dates (decision 18); 2 against none is no majority.
   const two = run(rows(['13/11/2026', '14/11/2026', '11/05/2026']));
@@ -56,17 +56,17 @@ test('a clear majority decides dates that could be read either way (decision 47)
   assert.equal(run(rows(['11/25/2026', '11/05/2026'])).applications[1].notes.length, 0);
 });
 
-test('N11: an either-way date in a file that writes dates both ways is not guessed and stays out of the email', () => {
+test('N11: an either-way date in a file that writes dates both ways is not guessed: stuck, with the date to check (decision 64)', () => {
   const r = run(rows(['11/13/2026', '25/11/2026', '05/11/2026']));
   const a = r.applications.find((x) => x.dateRaw === '05/11/2026');
-  assert.equal(a.outcome, 'review');
+  assert.equal(a.outcome, 'stuck');
+  assert.equal(a.daysInStatus, null);
   assert.equal(a.dateProblem, 'ambiguous');
   assert.deepEqual(a.dateReadings, ['2026-05-11', '2026-11-05'], 'month-first reading first in a month-first file');
   const m = r.managers[0];
-  assert.ok(!m.stuck.includes(a) && !m.onTrack.includes(a));
+  assert.equal(m.stuck[m.stuck.length - 1], a, 'listed last');
   const body = Core.buildEmail(m, r.reportDate, {}).body;
-  assert.doesNotMatch(body, /Check the date/);
-  assert.match(body, /date being confirmed/);
+  assert.match(body, /check date: 05\/11\/2026, waiting time unknown/);
   // In a pure month-first file the same date is simply read month-first.
   assert.equal(iso(run(rows(['11/13/2026', '05/11/2026'])).applications[1]), '2026-05-11');
 });
@@ -318,5 +318,5 @@ test('QA round 4 checks: scores and emails in every form, shifted short rows, jo
   assert.deepEqual(r.applications.map((a) => a.job), ['Plumber', 'Plumber']);
   // "25/11/2026, 14:00" counts as day-first evidence; no-majority wording.
   assert.equal(run(rows(['25/11/2026, 14:00', '26/11/2026, 14:00', '27/11/2026, 14:00', '05/11/2026, 14:00'])).stats.dateConvention, 'dmy');
-  assert.match(run(rows(['11/02/2026'])).applications[0].reviewReasons[0], /does not show which way it writes dates/);
+  assert.match(run(rows(['11/02/2026'])).applications[0].dateIssue.text, /does not show which way it writes dates/);
 });

@@ -1,0 +1,28 @@
+SAME data/sample.csv @2026-12-01: reference 29 stuck, 0 to check, 11 on track, 4 finished | tool 29, 0, 11, 4 | people 44/44 rows 47/47
+SAME data/sample.csv @2026-12-15: reference 40 stuck, 0 to check, 0 on track, 4 finished | tool 40, 0, 0, 4 | people 44/44 rows 47/47
+SAME data/sample.csv @2026-11-20: reference 31 stuck, 0 to check, 9 on track, 4 finished | tool 31, 0, 9, 4 | people 44/44 rows 47/47
+DIFF tests/fixtures/messy.csv @2026-12-01: reference 17 stuck, 3 to check, 3 on track, 1 finished | tool 18, 2, 3, 1 | people 24/24 rows 27/27
+     line 23 Pat Qi: tool stuck|23||21 / reference office|23||21
+DIFF tests/fixtures/messy.csv @2026-12-15: reference 20 stuck, 3 to check, 0 on track, 1 finished | tool 21, 2, 0, 1 | people 24/24 rows 27/27
+     line 23 Pat Qi: tool stuck|23||35 / reference office|23||35
+DIFF tests/fixtures/messy.csv @2026-11-20: reference 18 stuck, 3 to check, 2 on track, 1 finished | tool 19, 2, 2, 1 | people 24/24 rows 27/27
+     line 23 Pat Qi: tool stuck|23||10 / reference office|23||10
+SAME data/owner-tests/messy-100-records.csv @2026-12-01: reference 65 stuck, 0 to check, 17 on track, 9 finished | tool 65, 0, 17, 9 | people 91/91 rows 100/100
+SAME data/owner-tests/messy-100-records.csv @2026-12-15: reference 82 stuck, 0 to check, 0 on track, 9 finished | tool 82, 0, 0, 9 | people 91/91 rows 100/100
+SAME data/owner-tests/messy-100-records.csv @2026-11-20: reference 61 stuck, 0 to check, 21 on track, 9 finished | tool 61, 0, 21, 9 | people 91/91 rows 100/100
+SAME data/owner-tests/messy-100-records-redownload.csv @2026-12-01: reference 65 stuck, 0 to check, 17 on track, 9 finished | tool 65, 0, 17, 9 | people 91/91 rows 100/100
+SAME data/owner-tests/messy-100-records-redownload.csv @2026-12-15: reference 82 stuck, 0 to check, 0 on track, 9 finished | tool 82, 0, 0, 9 | people 91/91 rows 100/100
+SAME data/owner-tests/messy-100-records-redownload.csv @2026-11-20: reference 61 stuck, 0 to check, 21 on track, 9 finished | tool 61, 0, 21, 9 | people 91/91 rows 100/100
+SAME data/owner-tests/30-records-no-hiring-managers.csv @2026-12-01: reference 18 stuck, 0 to check, 9 on track, 3 finished | tool 18, 0, 9, 3 | people 30/30 rows 30/30
+SAME data/owner-tests/30-records-no-hiring-managers.csv @2026-12-15: reference 27 stuck, 0 to check, 0 on track, 3 finished | tool 27, 0, 0, 3 | people 30/30 rows 30/30
+SAME data/owner-tests/30-records-no-hiring-managers.csv @2026-11-20: reference 21 stuck, 0 to check, 6 on track, 3 finished | tool 21, 0, 6, 3 | people 30/30 rows 30/30
+SAME tests/fixtures/qa-mix.csv @2026-12-01: reference 5 stuck, 2 to check, 0 on track, 2 finished | tool 5, 2, 0, 2 | people 9/9 rows 9/9
+SAME tests/fixtures/qa-mix.csv @2026-12-15: reference 5 stuck, 2 to check, 0 on track, 2 finished | tool 5, 2, 0, 2 | people 9/9 rows 9/9
+SAME tests/fixtures/qa-mix.csv @2026-11-20: reference 4 stuck, 2 to check, 1 on track, 2 finished | tool 4, 2, 1, 2 | people 9/9 rows 9/9
+SAME tests/fixtures/attention.csv @2026-12-01: reference 7 stuck, 2 to check, 1 on track, 2 finished | tool 7, 2, 1, 2 | people 12/12 rows 12/12
+SAME tests/fixtures/attention.csv @2026-12-15: reference 8 stuck, 2 to check, 0 on track, 2 finished | tool 8, 2, 0, 2 | people 12/12 rows 12/12
+SAME tests/fixtures/attention.csv @2026-11-20: reference 5 stuck, 2 to check, 3 on track, 2 finished | tool 5, 2, 3, 2 | people 12/12 rows 12/12
+SAME data/large-12000.csv @2026-12-01: reference 8892 stuck, 0 to check, 1176 on track, 1702 finished | tool 8892, 0, 1176, 1702 | people 11770/11770 rows 12000/12000
+SAME data/large-12000.csv @2026-12-15: reference 10068 stuck, 0 to check, 0 on track, 1702 finished | tool 10068, 0, 0, 1702 | people 11770/11770 rows 12000/12000
+SAME data/large-12000.csv @2026-11-20: reference 8337 stuck, 0 to check, 1731 on track, 1702 finished | tool 8337, 0, 1731, 1702 | people 11770/11770 rows 12000/12000
+TOTAL differences 3

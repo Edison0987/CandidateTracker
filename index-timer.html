@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pulse</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%232457c5'/%3E%3Cpath d='M3.5 12.5h4l2.5-6.5 4 12 2.5-5.5h4' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --ink: #1d2430; --muted: #5b6577; --line: #dfe3ea; --bg: #f6f7f9; --card: #fff;
+    --accent: #2457c5; --accent-soft: #e8eefb; --warn: #9a5b00; --warn-soft: #fff4e0;
+    --bad: #a4262c; --bad-soft: #fdecec; --good: #1d7a46; --good-soft: #e6f5ec;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  header.top { background: var(--card); border-bottom: 1px solid var(--line); padding: 16px 24px; display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; position: sticky; top: 0; z-index: 20; }
+  header.top h1 { font-size: 20px; margin: 0; }
+  header.top .logo { width: 26px; height: 26px; margin-right: 9px; vertical-align: -7px; }
+  header.top p { margin: 0; color: var(--muted); }
+  #menuBtn { white-space: nowrap; align-self: center; }
+
+  /* ---- layout: sidebar + content ---- */
+  .layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); align-items: start; }
+  @media (min-width: 901px) {
+    body.sidebar-hidden .layout { grid-template-columns: minmax(0, 1fr); }
+    body.sidebar-hidden #sidebar { display: none; }
+  }
+  main { max-width: 1100px; width: 100%; margin: 0 auto; padding: 20px 24px 60px; }
+  main section, main #drop, main #datebar, main .card { scroll-margin-top: calc(var(--header-h, 61px) + 16px); }
+  #sidebar { position: sticky; top: var(--header-h, 61px); height: calc(100vh - var(--header-h, 61px)); overflow-y: auto; background: var(--card); border-right: 1px solid var(--line); padding: 16px 10px 24px; }
+  #sidebar .nav-title { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 16px 10px 6px; }
+  #sidebar .nav-title:first-child { margin-top: 0; }
+  #sidebar a { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-radius: 6px; color: var(--ink); text-decoration: none; font-size: 14px; }
+  #sidebar a:hover { background: var(--bg); }
+  #sidebar a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  #sidebar a.disabled { color: #a3abb8; pointer-events: none; }
+  #sidebar a.sub { padding-left: 24px; font-size: 13px; }
+  #sidebar .count { font-size: 12px; min-width: 22px; text-align: center; padding: 0 7px; border-radius: 10px; background: var(--bg); color: var(--muted); font-weight: 600; }
+  #sidebar .count.bad { background: var(--bad-soft); color: var(--bad); }
+  #sidebar .count.warn { background: var(--warn-soft); color: var(--warn); }
+  #sidebar .count.good { background: var(--good-soft); color: var(--good); }
+  #sidebar .side-date { display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
+  #sidebar .nav-sep { border-top: 1px solid var(--line); margin: 14px 10px 8px; }
+  #sidebar .hint { font-size: 13px; color: var(--muted); margin: 6px 10px; }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    header.top p { flex-basis: 100%; order: 3; }
+    #sidebar { display: none; position: fixed; top: var(--header-h, 61px); height: calc(100vh - var(--header-h, 61px)); left: 0; width: 270px; z-index: 30; box-shadow: 4px 0 16px rgba(20, 30, 50, .15); }
+    body.menu-open #sidebar { display: block; }
+  }
+  h2 { font-size: 18px; margin: 32px 0 8px; }
+  h3 { font-size: 16px; margin: 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin: 12px 0; overflow-x: auto; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  button, .btn { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 6px; padding: 6px 12px; cursor: pointer; text-decoration: none; display: inline-block; }
+  button:hover, .btn:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.link { border: none; background: none; color: var(--accent); padding: 0; text-decoration: underline; }
+  input[type=text], input[type=email], input[type=number], input[type=date], select { font: inherit; padding: 5px 8px; border: 1px solid #c5ccd8; border-radius: 6px; background: #fff; }
+  input[type=number] { width: 70px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 13px; color: var(--muted); font-weight: 600; }
+  .num { text-align: right; white-space: nowrap; }
+  .tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+  .tag.warn { background: var(--warn-soft); color: var(--warn); }
+  .tag.bad { background: var(--bad-soft); color: var(--bad); }
+  .tag.good { background: var(--good-soft); color: var(--good); }
+  .note { font-size: 13px; color: var(--warn); }
+
+  #drop { border: 2px dashed #b7c1d3; border-radius: 10px; padding: 28px; text-align: center; background: var(--card); }
+  #drop.over { border-color: var(--accent); background: var(--accent-soft); }
+  #drop strong { display: block; font-size: 17px; margin-bottom: 6px; }
+
+  #datebar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: var(--accent-soft); border: 1px solid #c7d5f3; border-radius: 8px; padding: 12px 16px; margin: 16px 0; }
+  #datebar .big { font-size: 20px; font-weight: 700; }
+  #datebar .warnline { flex-basis: 100%; color: var(--warn); font-size: 14px; }
+
+  .fatal { background: var(--bad-soft); border: 1px solid #f1b8bb; color: var(--bad); border-radius: 8px; padding: 14px 16px; margin: 16px 0; font-weight: 600; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 12px 0; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .stat .n { font-size: 24px; font-weight: 700; }
+  .stat .l { font-size: 13px; color: var(--muted); }
+  .stat.bad .n { color: var(--bad); } .stat.warn .n { color: var(--warn); } .stat.good .n { color: var(--good); }
+  ul.notes { margin: 6px 0; padding-left: 20px; }
+
+  .jobgroup { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; }
+  .jobgroup:first-child { border-top: none; margin-top: 0; padding-top: 0; }
+  .assignbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0 8px; }
+
+  .mgr-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: space-between; }
+  .mgr-head .to { display: flex; align-items: center; gap: 6px; }
+  .email-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  pre.email { white-space: pre-wrap; background: #fbfbfc; border: 1px solid var(--line); border-radius: 6px; padding: 12px; font: 13px/1.5 ui-monospace, Consolas, monospace; max-height: 340px; overflow: auto; margin: 10px 0 0; }
+  details > summary { cursor: pointer; font-weight: 600; }
+  .email-html { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 14px; margin-top: 8px; overflow-x: auto; }
+  td.overdue { color: var(--bad); font-weight: 600; }
+  .settings-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+  .settings-head h2 { margin: 0; }
+  .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 800px) { .settings-grid { grid-template-columns: 1fr; } }
+  dialog { border: 1px solid var(--line); border-radius: 10px; padding: 20px; width: min(420px, 92vw); }
+  #logDialog label { display: inline-flex; align-items: center; gap: 6px; }
+  dialog::backdrop { background: rgba(20, 30, 50, .35); }
+  #mgrDialog label { display: block; margin: 10px 0 4px; font-weight: 600; }
+  #mgrDialog input { width: 100%; }
+  /* ---- upload log dialog ---- */
+  #logDialog { width: min(680px, 94vw); padding: 0; }
+  #logDialog .log-head, #fixDialog .log-head { padding: 18px 20px 10px; border-bottom: 1px solid var(--line); }
+  #logDialog .log-head h3, #fixDialog .log-head h3 { font-size: 17px; }
+  #logDialog .log-head .muted, #fixDialog .log-head .muted { display: block; margin-top: 2px; word-break: break-all; }
+  .log-progress { height: 4px; background: var(--line); }
+  #logBar { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+  #logBar.done { background: var(--good); }
+  #logBar.failed { background: var(--bad); }
+  .log-list { list-style: none; margin: 0; padding: 10px 20px; max-height: 52vh; overflow-y: auto; }
+  .log-list li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); animation: logIn .25s ease-out; }
+  .log-list li:last-child { border-bottom: none; }
+  .log-list .ic { font-weight: 700; text-align: center; }
+  .log-list li.ok .ic { color: var(--good); }
+  .log-list li.info .ic { color: var(--accent); }
+  .log-list li.warn .ic { color: var(--warn); }
+  .log-list li.bad .ic { color: var(--bad); }
+  .log-list li.bad .tx { color: var(--bad); font-weight: 600; }
+  .log-list .dt { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .log-list li.working .ic { animation: spin 1s linear infinite; }
+  @keyframes logIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .log-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 20px 16px; border-top: 1px solid var(--line); }
+
+  /* ---- fix-missing-details wizard ---- */
+  #fixDialog { width: min(640px, 94vw); padding: 0; }
+  #fixBar { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+  .fix-steps { display: flex; gap: 6px; flex-wrap: wrap; padding: 12px 20px 0; }
+  .fix-step { font-size: 12px; padding: 3px 10px; border-radius: 12px; background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+  .fix-step.current { background: var(--accent-soft); color: var(--accent); border-color: #c7d5f3; font-weight: 600; }
+  .fix-step.clear { background: var(--good-soft); color: var(--good); border-color: #bfe3cc; }
+  .fix-date { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; margin: 12px 20px 0; padding: 8px 12px; font-size: 14px; background: var(--accent-soft); border: 1px solid #c7d5f3; border-radius: 8px; }
+  .fix-date .warnline { flex-basis: 100%; color: var(--warn); font-size: 13px; }
+  .fix-nomgr { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin: 10px 20px 0; padding: 10px 12px; font-size: 14px; background: var(--bad-soft); border: 1px solid var(--bad); border-radius: 8px; color: var(--ink); }
+  .fix-nomgr.hidden { display: none; }
+  .fix-nomgr span { flex: 1 1 320px; }
+  .fix-nomgr b { color: var(--bad); }
+  #folderDialog { width: min(480px, 94vw); }
+  #folderDialog ol { margin: 8px 0 4px; padding-left: 22px; line-height: 1.6; }
+  #folderDialog p { margin: 8px 0; }
+  /* "Please check", first screen: who fills in each kind of missing detail. */
+  .choice { display: flex; align-items: center; gap: 10px 18px; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 0 0 10px; }
+  .choice .ch-what { flex: 1 1 300px; font-size: 15px; }
+  .choice .ch-what b { font-size: 17px; }
+  .choice .ch-who { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .choice .ch-opts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .choice label { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 14px; cursor: pointer; }
+  .choice label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+  .choice.only-you { background: var(--warn-soft); border-color: #f1d9a6; }
+  .fix-body { padding: 14px 20px 6px; min-height: 260px; }
+  .fix-cat { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+  .fix-cat b { color: var(--ink); }
+  .fix-card { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: #fbfbfc; }
+  .fix-name { font-size: 17px; font-weight: 700; }
+  .fix-facts { display: grid; grid-template-columns: max-content 1fr; gap: 3px 14px; margin: 10px 0 0; font-size: 14px; }
+  .fix-facts dt { color: var(--muted); }
+  .fix-facts dd { margin: 0; }
+  .fix-facts .missing { color: var(--bad); font-weight: 600; }
+  .fix-q { display: block; font-weight: 600; margin: 16px 0 6px; }
+  .fix-field { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .fix-field input[type=number] { width: 110px; }
+  .fix-hint { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .fix-sub { margin-top: 10px; display: grid; gap: 8px; }
+  .fix-sub label { font-size: 14px; }
+  .fix-error { color: var(--bad); font-size: 14px; font-weight: 600; padding: 0 20px; min-height: 20px; }
+  /* The buttons stay in view while a long screen scrolls behind them. */
+  #fixDateBar, .fix-body > *, .fix-body input, .fix-body select, .fix-summary > *, #emPart, #fixEmails, #sendNow { scroll-margin: 16px 0 96px; }
+  .fix-foot { position: sticky; bottom: 0; z-index: 2; background: var(--card, #fff); }
+  /* The guide's pointer to the save button: a ring on it and the guide's card beside the window. */
+  #fixSave.nudged, #fixCreate.nudged { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--accent); animation: nudge 1.6s ease-in-out 3; }
+  @keyframes nudge { 50% { box-shadow: 0 0 0 3px #fff, 0 0 0 10px #c7d5f3; } }
+  @media (prefers-reduced-motion: reduce) { #fixSave.nudged, #fixCreate.nudged { animation: none; } }
+  /* The part of a screen the guide's card is about. */
+  .tour-outline { outline: 3px solid var(--accent); outline-offset: 5px; border-radius: 8px; }
+  /* Last screen: finished (or what is left), and start again. */
+  .done-note { border: 1px solid #bfe3cc; background: var(--good-soft); border-radius: 10px; padding: 16px 18px; margin-bottom: 14px; }
+  .done-note.left { border-color: #f1d9a6; background: var(--warn-soft); }
+  .fix-summary .done-note h4 { margin: 0 0 4px; font-size: 17px; color: var(--good); }
+  .done-note.left h4 { color: var(--warn); }
+  .done-note p { margin: 0 0 12px; font-size: 14px; }
+  .done-note .done-ask { margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
+  .fix-summary ul { margin: 6px 0 12px; padding-left: 20px; }
+  .fix-summary h4 { margin: 12px 0 4px; font-size: 15px; }
+  .gate { border-color: #f1d9a6; background: var(--warn-soft); }
+  .gate h3 { color: var(--warn); }
+  .gate ul { margin: 8px 0 12px; padding-left: 20px; }
+  .corr-list { margin: 6px 0 0; padding-left: 20px; }
+  .corr-list li { margin: 2px 0; }
+  #fixDialog { width: min(860px, 96vw); }
+  .sum-stats { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin: 4px 0 6px; }
+  .sum-stats .stat { padding: 8px 10px; }
+  .sum-stats .stat .n { font-size: 20px; }
+  .sum-stats .stat .l { font-size: 12px; line-height: 1.25; }
+  .fix-summary .fix-table-wrap { max-height: 38vh; }
+  .sum-reconcile { margin-bottom: 12px; }
+  .fix-summary h4.sum-head { margin: 4px 0 6px; font-size: 14px; }
+  #webGuide { padding: 0; width: min(420px, 38vw); min-width: 320px; margin: 16px 16px 16px auto; max-height: calc(100vh - 32px); }
+  #webGuide::backdrop { background: rgba(20, 28, 40, .15); }
+  .wg-steps { list-style: none; margin: 0; padding: 12px 20px; display: grid; gap: 12px; counter-reset: wg; }
+  .wg-steps li { display: grid; grid-template-columns: 112px 1fr; gap: 12px; align-items: center; counter-increment: wg; }
+  .wg-steps .wg-t { display: block; }
+  .wg-steps .wg-t::before { content: counter(wg) ". "; color: var(--accent); }
+  .wg-steps li > div:not(.wg-pic) > span { display: block; font-size: 13px; color: var(--muted); }
+  #webGuide .log-head { padding: 18px 20px 10px; border-bottom: 1px solid var(--line); }
+  #webGuide .log-head h3 { font-size: 17px; }
+  #webGuide .log-head .muted { display: block; margin-top: 2px; }
+  .wg-pic { height: 58px; border: 1px solid var(--line); border-radius: 8px; background: #fbfbfc; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+  .wg-msg { width: 70px; height: 40px; background: #fff; border: 1px solid #d5dbe5; border-radius: 4px; padding: 6px; position: relative; }
+  .wg-line { height: 4px; background: #e6e9ee; border-radius: 2px; margin-bottom: 4px; } .wg-line.short { width: 60%; }
+  .wg-cursor { position: absolute; left: 8px; bottom: 4px; color: var(--accent); font-weight: 700; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .wg-keys { flex-direction: column; gap: 3px; height: auto; padding: 6px 0; }
+  .wg-keys > div { display: flex; align-items: center; gap: 3px; }
+  .wg-keys small { font-size: 10px; color: var(--muted); line-height: 1; }
+  .wg-keys kbd { padding: 3px 5px; font-size: 11px; }
+  .wg-steps li > div:not(.wg-pic) > span b { color: var(--ink); font-weight: 600; }
+  .wg-pic kbd { font: 600 12px/1 system-ui, sans-serif; border: 1px solid #c9cfda; border-bottom-width: 3px; border-radius: 4px; padding: 4px 6px; background: #fff; color: var(--ink); }
+  .wg-send { background: #0b57d0; color: #fff; border-radius: 16px; padding: 6px 14px; font-weight: 600; }
+  .wg-file { font-weight: 600; color: var(--ink); word-break: break-word; }
+  .send-chip.none { background: var(--bg); color: var(--muted); border-style: dashed; }
+  .finished-mgr { background: #fafbfc; }
+  .finished-mgr h3 { color: var(--muted); }
+  .muted-link { color: var(--muted) !important; }
+  .fix-table.att-table td { vertical-align: top; }
+  .att-why { font-size: 13px; max-width: 260px; }
+  .att-picks { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+  .att-pick { font-size: 12px; padding: 3px 8px; }
+  .att-next { font-size: 13px; }
+  .att-edit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; margin: 8px 0 4px; }
+  .att-edit label { display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
+  .att-edit input { font-size: 13px; padding: 4px 6px; width: 100%; min-width: 0; box-sizing: border-box; }
+  .att-new { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; font-size: 13px; }
+  .att-new .att-days { width: 64px; }
+  .att-new .att-action { flex: 1 1 200px; }
+  .att-status { max-width: 100%; }
+  .att-pick-status { font-size: 12px; padding: 3px 8px; }
+  .att-table tr.att-fixed td { background: #f6fbf8; }
+  .att-ok { display: inline-flex; gap: 4px; align-items: center; margin-left: 4px; }
+  /* Decision 56: the page shows only the upload area and the report date; everything else happens
+     in the Fix missing details window. The results and the menu links are hidden, not deleted. */
+  #nav > :not([data-target="settingsWrap"]) { display: none !important; }
+  #results { display: none !important; }
+  header.top .tour-btn { margin-left: auto; align-self: center; }
+  /* Guided tour: four dark panels around the highlighted element, a ring, and a small card */
+  .tour { position: fixed; inset: 0; z-index: 1000; pointer-events: none; }
+  .tour-shade { position: fixed; background: rgba(15, 23, 42, .6); pointer-events: auto; }
+  .tour-ring { position: fixed; border-radius: 10px; box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--accent, #2457c5); pointer-events: none; transition: all .2s; }
+  .tour-card { position: fixed; width: min(360px, calc(100vw - 24px)); background: var(--card, #fff); border-radius: 12px; padding: 16px 18px 14px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .3); pointer-events: auto; transition: top .2s, left .2s; }
+  .tour-card h3 { font-size: 17px; margin: 2px 0 6px; }
+  .tour-card p { margin: 0 0 14px; font-size: 14px; line-height: 1.5; }
+  .tour-count { font-size: 12px; color: var(--muted); }
+  /* The card beside the window: same card, no dark background (decisions 61 and 62). */
+  .save-tip { width: min(250px, calc(100vw - 24px)); z-index: 5; }
+  .save-tip.right::after, .save-tip.above::after { content: ""; position: absolute; width: 14px; height: 14px; background: inherit; transform: rotate(45deg); }
+  .save-tip.right::after { left: -7px; top: calc(var(--arrow) - 7px); }
+  .save-tip.above::after { bottom: -7px; left: calc(var(--arrow) - 7px); }
+  .tour-btns { display: flex; gap: 8px; align-items: center; }
+  /* "Please check": every fix for a candidate in one cell, one under the other */
+  .pc-cell { min-width: 320px; }
+  .pc-part + .pc-part { border-top: 1px dashed var(--line); margin-top: 8px; padding-top: 8px; }
+  .pc-why { font-size: 13px; margin-bottom: 6px; }
+  .pc-label { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+  .send-nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .send-chip { font-size: 12px; padding: 3px 10px; border-radius: 12px; background: #fff; border: 1px solid var(--line); color: var(--ink); cursor: pointer; }
+  .send-chip.sent { background: var(--good-soft); color: var(--good); border-color: #bfe3cc; }
+  .send-chip.current { outline: 2px solid var(--accent); outline-offset: 1px; font-weight: 600; }
+  .send-head { display: grid; gap: 4px; margin-bottom: 10px; }
+  .send-meta { font-size: 14px; }
+  .send-noaddr { color: var(--bad); font-weight: 600; }
+  .send-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 8px; }
+  .needs-you { font-size: 13px; background: #fdecec; color: #8a1c1c; border: 1px solid #f0b8b8; border-radius: 6px; padding: 8px 10px; margin: 10px 0; }
+  .send-fail { font-size: 13px; background: #fdecec; color: #8a1c1c; border: 1px solid #f0b8b8; border-radius: 6px; padding: 8px 10px; margin: 0 0 8px; }
+  .send-how { font-size: 13px; background: var(--good-soft); border: 1px solid #bfe3cc; border-radius: 6px; padding: 8px 10px; margin: 0 0 8px; }
+  .send-preview { max-height: 40vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 14px; background: #fff; }
+  .sent-mark { display: inline-flex; align-items: center; gap: 6px; }
+  .sent-tick { color: var(--good); font-weight: 700; }
+  .fix-table-wrap { max-height: 52vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+  .fix-table { font-size: 14px; }
+  .fix-table th { position: sticky; top: 0; background: #fff; z-index: 1; }
+  .fix-table td { vertical-align: middle; }
+  .fix-table input[type=number] { width: 90px; }
+  .fix-table select { max-width: 220px; }
+  .fix-table .invalid { border-color: var(--bad); background: var(--bad-soft); }
+  .fix-table .row-err { color: var(--bad); font-size: 12px; font-weight: 600; }
+  .fix-table .row-err:empty { display: none; }
+  .fix-table tr.grp td { background: var(--bg); }
+  .fix-table .grp-bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 6px; font-size: 14px; }
+  .multi-table tr.person td { background: var(--bg); border-top: 2px solid var(--line); }
+  .multi-table td.what { font-size: 13px; }
+  .multi-table tr.removed td { color: var(--muted); text-decoration: line-through; text-decoration-color: rgba(0,0,0,.25); }
+  .multi-table tr.removed td.what, .multi-table tr.removed td:nth-child(4) { text-decoration: none; }
+  .ms-intro { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+  .ms-stat { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 1px 10px; color: var(--ink); font-size: 12px; }
+  .ms-stat.bad { background: var(--bad-soft); color: var(--bad); border-color: transparent; font-weight: 600; }
+  .ms-stat.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; font-weight: 600; }
+  .ms-lead { flex-basis: 100%; }
+  .multi-step { font-size: 13px; }
+  .multi-step th, .multi-step td { padding: 6px 8px; }
+  .multi-step th.ms-act, .multi-step td.ms-act { text-align: right; white-space: nowrap; }
+  .multi-step tr.ms-person td { background: var(--bg); border-top: 2px solid var(--line); padding-top: 9px; padding-bottom: 9px; font-size: 14px; }
+  .multi-step tbody:first-of-type tr.ms-person td { border-top: 0; }
+  .multi-step tr.multi-line.has-note td { border-bottom: 0; padding-bottom: 2px; }
+  .multi-step tr.ml-note-row td { padding-top: 0; font-size: 12px; color: var(--muted); }
+  .multi-step tr.ml-note-row .tag { font-size: 11px; margin-right: 2px; }
+  .multi-step tr.is-removed td:not(.ms-act) { text-decoration: line-through; color: var(--muted); }
+  .multi-step tr.is-removed .tag { text-decoration: none; }
+  .ms-stat.good { background: var(--good-soft); color: var(--good); border-color: transparent; font-weight: 600; }
+  .sum-table { font-size: 13px; }
+  .sum-table td { padding: 5px 10px; }
+  .sum-table tr.sum-group td { background: var(--bg); font-weight: 600; font-size: 13px; border-top: 2px solid var(--line); padding-top: 8px; }
+  .sum-table tbody tr.sum-group:first-child td { border-top: 0; }
+  .sum-table tr.sum-group.bad td { color: var(--bad); }
+  .sum-table tr.sum-group.warn td { color: var(--warn); }
+  .sum-table td.sum-removed { color: var(--bad); }
+  .sum-table td.sum-missing { color: var(--warn); }
+  .mgr-table { font-size: 13px; }
+  .mgr-table th, .mgr-table td { padding: 5px 8px; }
+  .mgr-table th.num { font-size: 12px; line-height: 1.2; white-space: normal; cursor: help; }
+  .mgr-table td.num, .mgr-table th.num { text-align: right; }
+  .mgr-table td.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .mgr-table td.bad, .mgr-table b.bad { color: var(--bad); }
+  .mgr-table td.warn { color: var(--warn); }
+  .fix-summary .mgr-wrap { max-height: none; }
+  .mgr-note { margin: 4px 0 12px; }
+  .sum-filter { margin: 0 0 6px; font-size: 13px; }
+  .att-details .att-dl { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; gap: 6px; margin-bottom: 4px; font-size: 13px; }
+  .att-details .att-d { width: 100%; box-sizing: border-box; }
+  .att-details .att-ok { margin-right: 10px; white-space: nowrap; }
+  .send-recon { margin: 10px 0 4px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+  .send-recon summary { cursor: pointer; line-height: 1.5; }
+  .send-recon-t { font-weight: 600; }
+  .send-recon .link-like { color: var(--accent); text-decoration: underline; margin-left: 4px; white-space: nowrap; }
+  .send-recon[open] .link-like { display: none; }
+  .send-recon .fix-table-wrap { margin-top: 8px; max-height: 40vh; }
+  .send-recon td.num, .send-recon th.num { text-align: right; width: 48px; }
+  .send-recon .bad { color: var(--bad); } .send-recon .warn { color: var(--warn); } .send-recon .good { color: var(--good, #1a7f4b); }
+  .sum-filter select { font-size: 13px; padding: 2px 4px; }
+  .score-cell { display: flex; gap: 6px; align-items: center; }
+  .score-cell select { max-width: 160px; }
+  .fix-table input.score-note { margin-top: 4px; width: 100%; max-width: 280px; font-size: 13px; }
+  .send-apps { display: grid; gap: 8px; }
+  .send-apps button { text-align: left; padding: 10px 12px; display: block; width: 100%; }
+  .send-apps button b { display: block; font-size: 15px; }
+  .send-apps button span { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .send-apps button:hover { border-color: var(--accent); background: var(--accent-soft); }
+  #sendDialog, #emlTipDialog { width: min(460px, 94vw); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .seg label { position: relative; cursor: pointer; }
+  .seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .seg span { display: inline-block; padding: 3px 10px; font-size: 12px; color: var(--muted); }
+  .seg label + label span { border-left: 1px solid var(--line); }
+  .seg input:checked + span { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .seg .del input:checked + span { background: var(--bad); color: #fff; }
+  .seg .del.suggest span { color: var(--bad); }
+  .seg .del.suggest input:checked + span { color: #fff; }
+  .seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .multi-table .what .tag { margin-right: 4px; }
+  .fix-tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; }
+  .fix-tools input[type=search] { flex: 1 1 240px; font: inherit; padding: 5px 8px; border: 1px solid #c5ccd8; border-radius: 6px; }
+  .fix-bulk { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; margin-left: auto; }
+  .fix-pickall { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; flex-wrap: wrap; }
+  .fix-pick .pick-opt { display: block; padding: 3px 0; cursor: pointer; }
+  .fix-pick .pick-opt input { margin-right: 6px; }
+  .fix-emails h4 { margin: 14px 0 6px; font-size: 14px; }
+  .fix-email-row { display: grid; grid-template-columns: 160px 1fr; gap: 10px; align-items: center; margin: 4px 0; font-size: 14px; }
+  .fix-email-row input { width: 100%; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 8px 16px; border-radius: 6px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header class="top">
+  <button type="button" id="menuBtn" aria-controls="sidebar" aria-expanded="true">Hide menu</button>
+  <h1><svg class="logo" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect width="24" height="24" rx="6" fill="#2457c5"/><path d="M3.5 12.5h4l2.5-6.5 4 12 2.5-5.5h4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Pulse</h1>
+  <p>Upload the weekly applicant export. Get one follow-up email per hiring manager. Nothing leaves this computer.</p>
+  <button type="button" id="tourBtn" class="tour-btn">Take the tour</button>
+</header>
+
+<div class="layout">
+<aside id="sidebar" aria-label="Page menu">
+  <nav id="nav">
+    <div class="nav-title">Start</div>
+    <a href="#drop" data-target="drop">Upload file</a>
+    <a href="#" id="navFix" class="disabled">Fix missing details <span class="count" id="navFixCount"></span></a>
+    <a href="#" id="navLog" class="disabled">Upload log <span class="count" id="navLogCount"></span></a>
+    <a href="#datebar" data-target="datebar"><span>Report date<span class="side-date" id="navDate"></span></span></a>
+
+    <div class="nav-title">This week's results</div>
+    <p class="hint" id="navHint">Upload a file to see results.</p>
+    <div id="navResults" class="hidden">
+      <a href="#summaryWrap" data-target="summaryWrap">Summary <span class="count" id="navCountAll"></span></a>
+      <a href="#unassignedWrap" data-target="unassignedWrap" id="navUnassigned">No managers assigned <span class="count" id="navCountUnassigned"></span></a>
+      <a href="#reviewWrap" data-target="reviewWrap" id="navReview">Needs your attention <span class="count" id="navCountReview"></span></a>
+      <a href="#multiWrap" data-target="multiWrap" id="navMulti">Multiple applications <span class="count" id="navCountMulti"></span></a>
+      <a href="#emailsWrap" data-target="emailsWrap">Emails to send <span class="count" id="navCountStuck"></span></a>
+      <div id="navManagers"></div>
+      <a href="#allWrap" data-target="allWrap">Everything in the file</a>
+    </div>
+
+    <div class="nav-sep"></div>
+    <a href="#settingsWrap" data-target="settingsWrap">⚙ Settings</a>
+  </nav>
+</aside>
+
+<main>
+  <div id="reportView">
+  <section id="drop">
+    <strong>Drop the CSV export here</strong>
+    <span class="muted">or</span>
+    <label class="btn" for="file">Choose file…</label>
+    <input id="file" type="file" accept=".csv,text/csv,.txt" class="hidden">
+    <div id="filename" class="muted small" style="margin-top:8px"></div>
+    <button type="button" class="primary hidden" id="continueBtn" style="margin-top:12px"></button>
+  </section>
+
+  <div id="datebar">
+    <div>
+      <div class="small muted">Report date: days in status are counted up to</div>
+      <div class="big" id="datebig"></div>
+    </div>
+    <label class="small">Change: <input type="date" id="reportDate"></label>
+    <button type="button" id="todayBtn">Use today</button>
+    <div class="warnline hidden" id="dateWarn"></div>
+  </div>
+
+  <div id="fatal" class="fatal hidden"></div>
+  <div id="results" class="hidden">
+    <section id="summaryWrap">
+    <div class="stats" id="stats"></div>
+    <div class="small muted" id="reconcile"></div>
+
+    <div id="fileNotesWrap" class="card hidden">
+      <h3>About this file</h3>
+      <ul class="notes" id="fileNotes"></ul>
+    </div>
+
+    <div id="corrWrap" class="card hidden">
+      <h3>Details you filled in</h3>
+      <p class="muted small">Used for this report only. The export file is not changed.</p>
+      <ul class="corr-list" id="corrList"></ul>
+    </div>
+    </section>
+
+    <section id="unassignedWrap" class="hidden">
+      <h2>1. No managers assigned</h2>
+      <p class="muted small">Choose who should get these. Your choice is saved in this browser and does not change the export file.
+        Tick “remember” and future exports will use the same manager for that job automatically.</p>
+      <div class="card" id="unassigned"></div>
+    </section>
+
+    <section id="reviewWrap" class="hidden">
+      <h2><span id="reviewNum">2</span>. Needs your attention</h2>
+      <p class="muted small">The tool could not safely decide whether these candidates are stuck. They are <b>not</b> in the manager emails' main lists.
+        Each one has a next step for you. Emails, names and dates can be corrected for this report in <b>Fix missing details</b>; the rest are fixed in Discovered.</p>
+      <div class="card"><table id="reviewTable"></table></div>
+    </section>
+
+    <section id="multiWrap" class="hidden">
+      <h2><span id="multiNum">3</span>. Multiple applications for the same candidate</h2>
+      <p class="muted small">People who appear on more than one row: they applied for several jobs, a row was duplicated, or the same job is listed twice with clashing details.
+        Each job is judged on its own, and each hiring manager's email mentions the candidate's other jobs.</p>
+      <p><button type="button" id="multiReview">Review or delete rows</button></p>
+      <div class="card"><table id="multiTable" class="multi-table"></table></div>
+    </section>
+
+    <section id="emailsWrap">
+    <h2><span id="emailNum">3</span>. Emails to send</h2>
+    <p class="muted small">Read each one, then copy it into your email or open it in your email app. Nothing is sent automatically.</p>
+    <div class="email-actions" id="emailTools" style="margin-bottom:8px">
+      <button type="button" class="primary" id="sendGuide" title="Go through the managers one by one: preview, send, next">Send them one by one</button>
+      <button type="button" id="downloadAll">Download all emails (.txt)</button>
+      <button type="button" id="downloadCsv">Download stuck list (.csv)</button>
+    </div>
+    <div id="fixGate" class="card gate hidden"></div>
+    <div id="emails"></div>
+    </section>
+
+    <section id="allWrap">
+    <h2>Everything in the file</h2>
+    <details class="card" id="allDetails">
+      <summary>Show every application and what the tool decided (<span id="allCount"></span>)</summary>
+      <div id="allTable" style="margin-top:10px; overflow:auto"></div>
+    </details>
+    </section>
+  </div>
+  </div><!-- /reportView -->
+
+  <!-- Settings is its own screen, opened from the menu only. -->
+  <section id="settingsWrap" class="hidden">
+  <div class="settings-head">
+    <h2>Settings</h2>
+    <button type="button" id="backToReport">← Back</button>
+  </div>
+  <p class="muted small">Changes are saved in this browser straight away.</p>
+  <div class="settings-grid">
+    <div class="card" id="setManagers">
+      <h3>Hiring managers</h3>
+      <p class="muted small">Email addresses fill in the “To” line of each draft.</p>
+      <table id="mgrTable"></table>
+      <div style="margin-top:10px"><button type="button" id="addMgrBtn">+ Add a manager</button></div>
+      <h3 style="margin-top:18px">Remembered job → manager</h3>
+      <p class="muted small">Used only when the export has no hiring manager for that row.</p>
+      <table id="jobDefTable"></table>
+    </div>
+    <div class="card" id="setRules">
+      <h3>When is a candidate “stuck”?</h3>
+      <p class="muted small">A candidate is stuck when they have been in a status for <b>more than</b> this many days.</p>
+      <table id="ruleTable"></table>
+      <div style="margin-top:10px"><button type="button" id="resetRules">Reset to defaults</button></div>
+      <h3 style="margin-top:18px" id="setSignature">Email sign-off</h3>
+      <input type="text" id="signature" placeholder="Your name" style="width:100%; margin-top:6px">
+      <h3 style="margin-top:18px">Folder for the PDFs</h3>
+      <p class="small" id="folderNow" style="margin:6px 0 8px"></p>
+      <button type="button" id="folderSet">Choose a folder…</button>
+      <button type="button" class="link hidden" id="folderUnset">Use Downloads instead</button>
+      <h3 style="margin-top:18px">Guide</h3>
+      <label style="display:block; margin-top:6px"><input type="checkbox" id="tourEvery"> Show the guide every time the page opens</label>
+      <p class="muted small">“Take the tour” at the top right starts it at any time.</p>
+    </div>
+  </div>
+  </section>
+</main>
+</div>
+
+<dialog id="mgrDialog">
+  <form method="dialog" id="mgrForm">
+    <h3 id="mgrDialogTitle">Add a hiring manager</h3>
+    <label for="mgrName">Name</label>
+    <input type="text" id="mgrName" required autocomplete="off">
+    <label for="mgrEmail">Email (optional)</label>
+    <input type="email" id="mgrEmail" autocomplete="off">
+    <div class="email-actions" style="justify-content:flex-end; margin-top:16px">
+      <button type="button" id="mgrCancel">Cancel</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="sendDialog" aria-labelledby="sendTitle">
+  <h3 id="sendTitle">Send with…</h3>
+  <p class="muted small" style="margin:4px 0 12px">Pick the email app you use. The message opens with the address and subject filled in. Not signed in to any of them? Pick one of the last two.</p>
+  <div class="send-apps">
+    <button type="button" data-app="gmail"><b>Gmail</b><span>Opens Gmail. You paste the email (Ctrl+V or ⌘V) and attach the PDF; the steps are shown.</span></button>
+    <button type="button" data-app="outlookweb"><b>Outlook on the web</b><span>Opens Outlook in the browser. You paste the email (Ctrl+V or ⌘V) and attach the PDF; the steps are shown.</span></button>
+    <button type="button" data-app="outlook"><b>Outlook (desktop app)</b><span>Opens a ready message with the table and the PDF already attached.</span></button>
+    <button type="button" data-app="applemail"><b>Apple Mail</b><span>Mac: opens a ready message with the table and the PDF already attached.</span></button>
+    <button type="button" data-app="save"><b>No email account (save it)</b><span>Nothing to sign in to. Saves the ready email (with the table and the PDF in it) and the PDF on this computer, to open in an email app later.</span></button>
+    <button type="button" data-app="copy"><b>Copy the email + PDF</b><span>Nothing to sign in to. Copies the email and saves the PDF on this computer, so you can paste it (Ctrl+V or ⌘V) into any email, on this computer or another.</span></button>
+  </div>
+  <div class="log-foot" style="padding:12px 0 0;border:0">
+    <label class="small"><input type="checkbox" id="sendRemember" checked> Remember my choice</label>
+    <span style="flex:1"></span>
+    <button type="button" id="sendCancel">Cancel</button>
+  </div>
+</dialog>
+
+<dialog id="folderDialog" aria-labelledby="folderTitle">
+  <h3 id="folderTitle">Choose a folder for the PDFs</h3>
+  <div id="folderBody"></div>
+  <p class="fix-error" id="folderError" role="alert" style="padding:0"></p>
+  <div class="log-foot" style="padding:12px 0 0;border:0">
+    <button type="button" class="link" id="folderNo">Use Downloads instead</button>
+    <span style="flex:1"></span>
+    <button type="button" id="folderCancel">Cancel</button>
+    <button type="button" class="primary" id="folderGo">Choose a folder…</button>
+  </div>
+</dialog>
+
+<dialog id="emlTipDialog" aria-labelledby="emlTipTitle">
+  <h3 id="emlTipTitle">One-time tip: open it with one click</h3>
+  <p style="margin:8px 0">Your email for <b id="emlTipApp">Outlook</b> has been downloaded. Open it from the download button at the top right of Chrome (or your Downloads folder): it opens as a new message with the table and the PDF attached.</p>
+  <p style="margin:8px 0"><b>To skip this step next time:</b> in Chrome's download list, right-click the email file and choose <b>"Always open files of this type"</b>. From then on, clicking <b>Send</b> opens the message straight away.</p>
+  <div class="email-actions" style="justify-content:flex-end;margin-top:14px"><button type="button" class="primary" id="emlTipOk">Got it</button></div>
+</dialog>
+
+<dialog id="logDialog" aria-labelledby="logTitle">
+  <div class="log-head">
+    <h3 id="logTitle">Reading your file…</h3>
+    <span id="logFile" class="muted small"></span>
+  </div>
+  <div class="log-progress"><div id="logBar"></div></div>
+  <ol id="logList" class="log-list" aria-live="polite"></ol>
+  <div class="log-foot">
+    <label class="small"><input type="checkbox" id="logAuto" checked> Show this log every time I upload a file</label>
+    <span style="flex:1"></span>
+    <button type="button" id="logSkip">Show all now</button>
+    <button type="button" class="primary" id="logClose">Review Data</button>
+  </div>
+</dialog>
+
+<dialog id="fixDialog" aria-labelledby="fixTitle">
+  <div class="log-head">
+    <h3 id="fixTitle">Fix missing details</h3>
+    <span class="muted small" id="fixSub">Fill in what the export is missing. Nothing in the export file is changed.</span>
+  </div>
+  <div class="log-progress"><div id="fixBar"></div></div>
+  <div class="fix-steps" id="fixSteps"></div>
+  <div class="fix-date" id="fixDateBar">
+    <span>Report date: <b id="fixDateText"></b> <span class="muted small">· days are counted up to this day</span></span>
+    <label class="small">Change: <input type="date" id="fixDate"></label>
+    <button type="button" id="fixToday">Use today</button>
+    <div class="warnline hidden" id="fixDateWarn"></div>
+    <div class="warnline hidden" id="fixDateNote" role="status"><span></span> <button type="button" class="link" id="fixDateCheck">Show them</button></div>
+  </div>
+  <div class="fix-nomgr hidden" id="fixNoMgr" role="status"><span id="fixNoMgrText"></span> <button type="button" class="primary" id="fixNoMgrGo">Choose a hiring manager</button></div>
+  <div class="fix-body" id="fixBody"></div>
+  <div class="fix-foot">
+  <div class="fix-error" id="fixError" role="alert"></div>
+  <div class="log-foot">
+    <button type="button" id="fixLater">Finish later</button>
+    <span style="flex:1"></span>
+    <button type="button" id="fixBack">← Back</button>
+    <button type="button" id="fixSkip">Skip</button>
+    <button type="button" class="primary" id="fixSave">Save and next →</button>
+    <button type="button" class="primary hidden" id="fixCreate">Create the lists</button>
+  </div>
+  </div>
+  <div class="tour-card save-tip hidden" id="saveTip" role="status">
+    <div class="tour-count" id="saveTipCount"></div>
+    <h3 id="saveTipTitle">When you are done</h3>
+    <p id="saveTipText"></p>
+    <div class="tour-btns">
+      <button type="button" class="link" id="saveTipSkip">Skip tour</button>
+      <span style="flex:1"></span>
+      <button type="button" class="primary" id="saveTipOk">Got it</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="webGuide" aria-labelledby="webGuideTitle">
+  <div class="log-head">
+    <h3 id="webGuideTitle">Finish the email in <span class="wg-app">Gmail</span></h3>
+    <span class="muted small" id="webGuideFor"></span>
+  </div>
+  <ol class="wg-steps">
+    <li><div class="wg-pic" aria-hidden="true"><div class="wg-msg"><div class="wg-line"></div><div class="wg-line short"></div><span class="wg-cursor">|</span></div></div>
+      <div><b class="wg-t">Click in the message</b><span>In the <span class="wg-app">Gmail</span> window, click in the big empty space below the subject.</span></div></li>
+    <li><div class="wg-pic wg-keys" aria-hidden="true"><div title="Windows"><kbd>Ctrl</kbd> + <kbd>V</kbd></div><small>or</small><div title="Mac"><kbd>⌘</kbd> + <kbd>V</kbd></div></div>
+      <div><b class="wg-t">Paste the email</b><span><b>Windows:</b> press Ctrl and V together. <b>Mac:</b> press ⌘ Command and V together. Or right-click in the message and choose <b>Paste</b>. The greeting and the table picture appear.</span></div></li>
+    <li><div class="wg-pic" aria-hidden="true"><svg class="wg-clip" viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#3c4a5f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg></div>
+      <div><b class="wg-t">Attach the PDF</b><span>Click the paperclip at the bottom of the message, open your <b id="webGuideFolder">Downloads</b> folder and pick <span class="wg-file" id="webGuidePdf"></span>.</span></div></li>
+    <li><div class="wg-pic" aria-hidden="true"><span class="wg-send">Send</span></div>
+      <div><b class="wg-t">Press Send in <span class="wg-app">Gmail</span></b><span>This tool has already marked the email as sent (undo is next to the Send button if you don't send it).</span></div></li>
+  </ol>
+  <p class="small muted" id="webGuideNote" style="padding:0 20px"></p>
+  <div class="log-foot">
+    <label class="small"><input type="checkbox" id="webGuideOff"> Don't show these steps again</label>
+    <span style="flex:1"></span>
+    <button type="button" id="webGuideCopy">Copy the email again</button>
+    <button type="button" id="webGuideOpen">Show Gmail again</button>
+    <button type="button" class="primary" id="webGuideDone">Done</button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<!-- Guided tour (decision 55): darkens the page around one element and explains it in a few words. -->
+<div id="tour" class="tour hidden" role="dialog" aria-modal="true" aria-labelledby="tourTitle" aria-describedby="tourText">
+  <div class="tour-shade"></div><div class="tour-shade"></div><div class="tour-shade"></div><div class="tour-shade"></div>
+  <div class="tour-ring"></div>
+  <div class="tour-card">
+    <div class="tour-count" id="tourCount"></div>
+    <h3 id="tourTitle"></h3>
+    <p id="tourText"></p>
+    <div class="tour-btns">
+      <button type="button" class="link" id="tourSkip">Skip tour</button>
+      <span style="flex:1"></span>
+      <button type="button" id="tourBack">← Back</button>
+      <button type="button" class="primary" id="tourNext">Next →</button>
+    </div>
+  </div>
+</div>
+
+<script src="src/core.js"></script>
+<script src="src/export.js"></script>
+<script src="src/app.js"></script>
+<script src="temp-timer.js"></script>
+</body>
+</html>

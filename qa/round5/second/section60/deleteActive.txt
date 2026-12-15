@@ -1,0 +1,11 @@
+﻿removed [
+  'Ada: you removed the row you had picked. The row that is left says Offer Sent, 1 Nov 2026, under Dana Wu. This candidate is in no email until you confirm it. That is right',
+  'Ada\tTech\tMike Torres\tRemoved line 3 (New candidate)'
+]
+without confirmation [
+  'Dana Wu 1 stuck',
+  'Subject: Follow-up needed: 1 candidate (as of 1 Dec 2026)'
+] Follow-up list for Dana Wu: 1 need a next step, most overdue Bea (23 days)
+back true
+resume true
+confirmed false

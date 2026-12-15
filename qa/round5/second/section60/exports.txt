@@ -1,0 +1,48 @@
+﻿held [
+  'Dana Wu 1 stuck',
+  'Subject: Follow-up needed: 1 candidate (as of 1 Dec 2026)'
+]
+download Follow-up email - Dana Wu - 2026-12-01.eml
+[]
+download Follow-up list - Dana Wu - 2026-12-01.pdf
+pair [
+  'Dana Wu 0 stuck 2 to check',
+  'Subject: No follow-ups needed (as of 1 Dec 2026)'
+]
+download Follow-up email - Dana Wu - 2026-12-01.eml
+[
+  'Good news: none of your candidates are stuck as of 1 Dec 2026.',
+  'Also checking 1 record before they can be judged: Ada (Tech): email missing or wrong.'
+]
+download Follow-up list - Dana Wu - 2026-12-01.pdf
+one [
+  'Dana Wu 0 stuck 2 to check',
+  'Subject: No follow-ups needed (as of 1 Dec 2026)'
+]
+download Follow-up email - Dana Wu - 2026-12-01.eml
+[
+  'Good news: none of your candidates are stuck as of 1 Dec 2026.',
+  'Also checking 1 record before they can be judged: Ada (Tech): email missing or wrong.'
+]
+download Follow-up list - Dana Wu - 2026-12-01.pdf
+both [
+  'Dana Wu 0 stuck 1 on track',
+  'Subject: No follow-ups needed: 1 candidate on track (as of 1 Dec 2026)'
+]
+download Follow-up email - Dana Wu - 2026-12-01.eml
+[
+  'Good news: none of your candidates are stuck as of 1 Dec 2026. 1 candidate is on track (listed below).',
+  '- Ada (Tech) | Offer Sent since 30 Nov 2026, 1d, 6 days left'
+]
+download Follow-up list - Dana Wu - 2026-12-01.pdf
+detail [
+  'Dana Wu 0 stuck 1 on track',
+  'Subject: Details needed for 1 candidate (as of 1 Dec 2026)'
+]
+download Follow-up email - Dana Wu - 2026-12-01.eml
+[
+  'None of your candidates are stuck as of 1 Dec 2026. We are missing details for 1 candidate: please reply with what is asked for under the name. 1 candidate is on track (listed below).',
+  '- Ada (Tech) | Offer Sent since 30 Nov 2026, 1d, 6 days left',
+  '  Note: Please reply with their email address'
+]
+download Follow-up list - Dana Wu - 2026-12-01.pdf

@@ -1,0 +1,31 @@
+﻿[
+  'Subject: Follow-up needed: 1 candidate (as of 1 Dec 2026)',
+  '1 candidate needs a next step, most overdue first (as of 1 Dec 2026). If a status is out of date, just let me know. 1 other candidate is on track (listed below, no action needed yet).'
+]
+[
+  'Subject: Follow-up needed: 2 candidates (as of 10 Dec 2026)',
+  '2 candidates need a next step, most overdue first (as of 10 Dec 2026). If a status is out of date, just let me know.'
+]
+download Follow-up email - Dana Wu - 2026-12-10.eml
+same preview true [
+  '2 candidates need a next step, most overdue first (as of 10 Dec 2026). If a status is out of date, just let me know.',
+  '1. Dee Poe (Office Assistant) | Offer Sent since 3 Nov 2026, 37d, 30d overdue | Chase the offer decision',
+  '2. Flo Gum (Office Assistant) | Offer Sent since 28 Nov 2026, 12d, 5d overdue | Chase the offer decision'
+]
+download Follow-up list - Dana Wu - 2026-12-10.pdf
+[
+  'Rosa Smith\n' +
+    'rosa.smith@example.com · line 8\n' +
+    '\tOffer Sent\t\n' +
+    '— skip —\n' +
+    'Dana Wu\n' +
+    'Mike Torres\n' +
+    '+ Add a new manager…',
+  '— skip —'
+]
+[ 'Dana Wu 21 stuck 7 on track', 'To: dana@example.com' ]
+download Follow-up email - Dana Wu - 2026-12-01.eml
+same preview true [
+  '21 candidates need a next step, most overdue first (as of 1 Dec 2026). For 3 of them we are missing details: please reply with what is asked for under the name. If a status is out of date, just let me know. 7 other candidates are on track (listed below, no action needed yet).'
+]
+download Follow-up list - Dana Wu - 2026-12-01.pdf

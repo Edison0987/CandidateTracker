@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stuck Candidates</title>
+<title>Pulse</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%232457c5'/%3E%3Cpath d='M3.5 12.5h4l2.5-6.5 4 12 2.5-5.5h4' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
   :root {
     --ink: #1d2430; --muted: #5b6577; --line: #dfe3ea; --bg: #f6f7f9; --card: #fff;
@@ -15,6 +16,7 @@
   body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
   header.top { background: var(--card); border-bottom: 1px solid var(--line); padding: 16px 24px; display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; position: sticky; top: 0; z-index: 20; }
   header.top h1 { font-size: 20px; margin: 0; }
+  header.top .logo { width: 26px; height: 26px; margin-right: 9px; vertical-align: -7px; }
   header.top p { margin: 0; color: var(--muted); }
   #menuBtn { white-space: nowrap; align-self: center; }
 
@@ -135,6 +137,24 @@
   .fix-step { font-size: 12px; padding: 3px 10px; border-radius: 12px; background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
   .fix-step.current { background: var(--accent-soft); color: var(--accent); border-color: #c7d5f3; font-weight: 600; }
   .fix-step.clear { background: var(--good-soft); color: var(--good); border-color: #bfe3cc; }
+  .fix-date { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; margin: 12px 20px 0; padding: 8px 12px; font-size: 14px; background: var(--accent-soft); border: 1px solid #c7d5f3; border-radius: 8px; }
+  .fix-date .warnline { flex-basis: 100%; color: var(--warn); font-size: 13px; }
+  .fix-nomgr { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin: 10px 20px 0; padding: 10px 12px; font-size: 14px; background: var(--bad-soft); border: 1px solid var(--bad); border-radius: 8px; color: var(--ink); }
+  .fix-nomgr.hidden { display: none; }
+  .fix-nomgr span { flex: 1 1 320px; }
+  .fix-nomgr b { color: var(--bad); }
+  #folderDialog { width: min(480px, 94vw); }
+  #folderDialog ol { margin: 8px 0 4px; padding-left: 22px; line-height: 1.6; }
+  #folderDialog p { margin: 8px 0; }
+  /* "Please check", first screen: who fills in each kind of missing detail. */
+  .choice { display: flex; align-items: center; gap: 10px 18px; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 0 0 10px; }
+  .choice .ch-what { flex: 1 1 300px; font-size: 15px; }
+  .choice .ch-what b { font-size: 17px; }
+  .choice .ch-who { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .choice .ch-opts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .choice label { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 14px; cursor: pointer; }
+  .choice label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+  .choice.only-you { background: var(--warn-soft); border-color: #f1d9a6; }
   .fix-body { padding: 14px 20px 6px; min-height: 260px; }
   .fix-cat { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
   .fix-cat b { color: var(--ink); }
@@ -151,6 +171,22 @@
   .fix-sub { margin-top: 10px; display: grid; gap: 8px; }
   .fix-sub label { font-size: 14px; }
   .fix-error { color: var(--bad); font-size: 14px; font-weight: 600; padding: 0 20px; min-height: 20px; }
+  /* The buttons stay in view while a long screen scrolls behind them. */
+  #fixDateBar, .fix-body > *, .fix-body input, .fix-body select, .fix-summary > *, #emPart, #fixEmails, #sendNow { scroll-margin: 16px 0 96px; }
+  .fix-foot { position: sticky; bottom: 0; z-index: 2; background: var(--card, #fff); }
+  /* The guide's pointer to the save button: a ring on it and the guide's card beside the window. */
+  #fixSave.nudged, #fixCreate.nudged { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--accent); animation: nudge 1.6s ease-in-out 3; }
+  @keyframes nudge { 50% { box-shadow: 0 0 0 3px #fff, 0 0 0 10px #c7d5f3; } }
+  @media (prefers-reduced-motion: reduce) { #fixSave.nudged, #fixCreate.nudged { animation: none; } }
+  /* The part of a screen the guide's card is about. */
+  .tour-outline { outline: 3px solid var(--accent); outline-offset: 5px; border-radius: 8px; }
+  /* Last screen: finished (or what is left), and start again. */
+  .done-note { border: 1px solid #bfe3cc; background: var(--good-soft); border-radius: 10px; padding: 16px 18px; margin-bottom: 14px; }
+  .done-note.left { border-color: #f1d9a6; background: var(--warn-soft); }
+  .fix-summary .done-note h4 { margin: 0 0 4px; font-size: 17px; color: var(--good); }
+  .done-note.left h4 { color: var(--warn); }
+  .done-note p { margin: 0 0 12px; font-size: 14px; }
+  .done-note .done-ask { margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
   .fix-summary ul { margin: 6px 0 12px; padding-left: 20px; }
   .fix-summary h4 { margin: 12px 0 4px; font-size: 15px; }
   .gate { border-color: #f1d9a6; background: var(--warn-soft); }
@@ -208,6 +244,11 @@
   .att-pick-status { font-size: 12px; padding: 3px 8px; }
   .att-table tr.att-fixed td { background: #f6fbf8; }
   .att-ok { display: inline-flex; gap: 4px; align-items: center; margin-left: 4px; }
+  /* Decision 56: the page shows only the upload area and the report date; everything else happens
+     in the Fix missing details window. The results and the menu links are hidden, not deleted. */
+  #nav > :not([data-target="settingsWrap"]) { display: none !important; }
+  #results { display: none !important; }
+  header.top .tour-btn { margin-left: auto; align-self: center; }
   /* Guided tour: four dark panels around the highlighted element, a ring, and a small card */
   .tour { position: fixed; inset: 0; z-index: 1000; pointer-events: none; }
   .tour-shade { position: fixed; background: rgba(15, 23, 42, .6); pointer-events: auto; }
@@ -217,6 +258,11 @@
   .tour-card h3 { font-size: 17px; margin: 2px 0 6px; }
   .tour-card p { margin: 0 0 14px; font-size: 14px; line-height: 1.5; }
   .tour-count { font-size: 12px; color: var(--muted); }
+  /* The card beside the window: same card, no dark background (decisions 61 and 62). */
+  .save-tip { width: min(250px, calc(100vw - 24px)); z-index: 5; }
+  .save-tip.right::after, .save-tip.above::after { content: ""; position: absolute; width: 14px; height: 14px; background: inherit; transform: rotate(45deg); }
+  .save-tip.right::after { left: -7px; top: calc(var(--arrow) - 7px); }
+  .save-tip.above::after { bottom: -7px; left: calc(var(--arrow) - 7px); }
   .tour-btns { display: flex; gap: 8px; align-items: center; }
   /* "Please check": every fix for a candidate in one cell, one under the other */
   .pc-cell { min-width: 320px; }
@@ -231,6 +277,8 @@
   .send-meta { font-size: 14px; }
   .send-noaddr { color: var(--bad); font-weight: 600; }
   .send-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 8px; }
+  .needs-you { font-size: 13px; background: #fdecec; color: #8a1c1c; border: 1px solid #f0b8b8; border-radius: 6px; padding: 8px 10px; margin: 10px 0; }
+  .send-fail { font-size: 13px; background: #fdecec; color: #8a1c1c; border: 1px solid #f0b8b8; border-radius: 6px; padding: 8px 10px; margin: 0 0 8px; }
   .send-how { font-size: 13px; background: var(--good-soft); border: 1px solid #bfe3cc; border-radius: 6px; padding: 8px 10px; margin: 0 0 8px; }
   .send-preview { max-height: 40vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 14px; background: #fff; }
   .sent-mark { display: inline-flex; align-items: center; gap: 6px; }
@@ -333,15 +381,15 @@
 <body>
 <header class="top">
   <button type="button" id="menuBtn" aria-controls="sidebar" aria-expanded="true">Hide menu</button>
-  <h1>Stuck Candidates</h1>
+  <h1><svg class="logo" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect width="24" height="24" rx="6" fill="#2457c5"/><path d="M3.5 12.5h4l2.5-6.5 4 12 2.5-5.5h4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Pulse</h1>
   <p>Upload the weekly applicant export. Get one follow-up email per hiring manager. Nothing leaves this computer.</p>
+  <button type="button" id="tourBtn" class="tour-btn">Take the tour</button>
 </header>
 
 <div class="layout">
 <aside id="sidebar" aria-label="Page menu">
   <nav id="nav">
     <div class="nav-title">Start</div>
-    <a href="#" id="navTour">Take the tour</a>
     <a href="#drop" data-target="drop">Upload file</a>
     <a href="#" id="navFix" class="disabled">Fix missing details <span class="count" id="navFixCount"></span></a>
     <a href="#" id="navLog" class="disabled">Upload log <span class="count" id="navLogCount"></span></a>
@@ -372,6 +420,7 @@
     <label class="btn" for="file">Choose file…</label>
     <input id="file" type="file" accept=".csv,text/csv,.txt" class="hidden">
     <div id="filename" class="muted small" style="margin-top:8px"></div>
+    <button type="button" class="primary hidden" id="continueBtn" style="margin-top:12px"></button>
   </section>
 
   <div id="datebar">
@@ -450,7 +499,7 @@
   <section id="settingsWrap" class="hidden">
   <div class="settings-head">
     <h2>Settings</h2>
-    <button type="button" id="backToReport">← Back to report</button>
+    <button type="button" id="backToReport">← Back</button>
   </div>
   <p class="muted small">Changes are saved in this browser straight away.</p>
   <div class="settings-grid">
@@ -470,6 +519,13 @@
       <div style="margin-top:10px"><button type="button" id="resetRules">Reset to defaults</button></div>
       <h3 style="margin-top:18px" id="setSignature">Email sign-off</h3>
       <input type="text" id="signature" placeholder="Your name" style="width:100%; margin-top:6px">
+      <h3 style="margin-top:18px">Folder for the PDFs</h3>
+      <p class="small" id="folderNow" style="margin:6px 0 8px"></p>
+      <button type="button" id="folderSet">Choose a folder…</button>
+      <button type="button" class="link hidden" id="folderUnset">Use Downloads instead</button>
+      <h3 style="margin-top:18px">Guide</h3>
+      <label style="display:block; margin-top:6px"><input type="checkbox" id="tourEvery"> Show the guide every time the page opens</label>
+      <p class="muted small">“Take the tour” at the top right starts it at any time.</p>
     </div>
   </div>
   </section>
@@ -498,13 +554,25 @@
     <button type="button" data-app="outlookweb"><b>Outlook on the web</b><span>Opens Outlook in the browser. You paste the email (Ctrl+V or ⌘V) and attach the PDF; the steps are shown.</span></button>
     <button type="button" data-app="outlook"><b>Outlook (desktop app)</b><span>Opens a ready message with the table and the PDF already attached.</span></button>
     <button type="button" data-app="applemail"><b>Apple Mail</b><span>Mac: opens a ready message with the table and the PDF already attached.</span></button>
-    <button type="button" data-app="save"><b>No email account (save it)</b><span>Nothing to sign in to. Saves the ready email (with the table and the PDF in it) and the PDF to your Downloads folder, to open in an email app later.</span></button>
-    <button type="button" data-app="copy"><b>Copy the email + PDF</b><span>Nothing to sign in to. Copies the email and saves the PDF to your Downloads folder, so you can paste it (Ctrl+V or ⌘V) into any email, on this computer or another.</span></button>
+    <button type="button" data-app="save"><b>No email account (save it)</b><span>Nothing to sign in to. Saves the ready email (with the table and the PDF in it) and the PDF on this computer, to open in an email app later.</span></button>
+    <button type="button" data-app="copy"><b>Copy the email + PDF</b><span>Nothing to sign in to. Copies the email and saves the PDF on this computer, so you can paste it (Ctrl+V or ⌘V) into any email, on this computer or another.</span></button>
   </div>
   <div class="log-foot" style="padding:12px 0 0;border:0">
     <label class="small"><input type="checkbox" id="sendRemember" checked> Remember my choice</label>
     <span style="flex:1"></span>
     <button type="button" id="sendCancel">Cancel</button>
+  </div>
+</dialog>
+
+<dialog id="folderDialog" aria-labelledby="folderTitle">
+  <h3 id="folderTitle">Choose a folder for the PDFs</h3>
+  <div id="folderBody"></div>
+  <p class="fix-error" id="folderError" role="alert" style="padding:0"></p>
+  <div class="log-foot" style="padding:12px 0 0;border:0">
+    <button type="button" class="link" id="folderNo">Use Downloads instead</button>
+    <span style="flex:1"></span>
+    <button type="button" id="folderCancel">Cancel</button>
+    <button type="button" class="primary" id="folderGo">Choose a folder…</button>
   </div>
 </dialog>
 
@@ -537,7 +605,16 @@
   </div>
   <div class="log-progress"><div id="fixBar"></div></div>
   <div class="fix-steps" id="fixSteps"></div>
+  <div class="fix-date" id="fixDateBar">
+    <span>Report date: <b id="fixDateText"></b> <span class="muted small">· days are counted up to this day</span></span>
+    <label class="small">Change: <input type="date" id="fixDate"></label>
+    <button type="button" id="fixToday">Use today</button>
+    <div class="warnline hidden" id="fixDateWarn"></div>
+    <div class="warnline hidden" id="fixDateNote" role="status"><span></span> <button type="button" class="link" id="fixDateCheck">Show them</button></div>
+  </div>
+  <div class="fix-nomgr hidden" id="fixNoMgr" role="status"><span id="fixNoMgrText"></span> <button type="button" class="primary" id="fixNoMgrGo">Choose a hiring manager</button></div>
   <div class="fix-body" id="fixBody"></div>
+  <div class="fix-foot">
   <div class="fix-error" id="fixError" role="alert"></div>
   <div class="log-foot">
     <button type="button" id="fixLater">Finish later</button>
@@ -546,6 +623,17 @@
     <button type="button" id="fixSkip">Skip</button>
     <button type="button" class="primary" id="fixSave">Save and next →</button>
     <button type="button" class="primary hidden" id="fixCreate">Create the lists</button>
+  </div>
+  </div>
+  <div class="tour-card save-tip hidden" id="saveTip" role="status">
+    <div class="tour-count" id="saveTipCount"></div>
+    <h3 id="saveTipTitle">When you are done</h3>
+    <p id="saveTipText"></p>
+    <div class="tour-btns">
+      <button type="button" class="link" id="saveTipSkip">Skip tour</button>
+      <span style="flex:1"></span>
+      <button type="button" class="primary" id="saveTipOk">Got it</button>
+    </div>
   </div>
 </dialog>
 
@@ -560,7 +648,7 @@
     <li><div class="wg-pic wg-keys" aria-hidden="true"><div title="Windows"><kbd>Ctrl</kbd> + <kbd>V</kbd></div><small>or</small><div title="Mac"><kbd>⌘</kbd> + <kbd>V</kbd></div></div>
       <div><b class="wg-t">Paste the email</b><span><b>Windows:</b> press Ctrl and V together. <b>Mac:</b> press ⌘ Command and V together. Or right-click in the message and choose <b>Paste</b>. The greeting and the table picture appear.</span></div></li>
     <li><div class="wg-pic" aria-hidden="true"><svg class="wg-clip" viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#3c4a5f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg></div>
-      <div><b class="wg-t">Attach the PDF</b><span>Click the paperclip at the bottom of the message, open your <b>Downloads</b> folder and pick <span class="wg-file" id="webGuidePdf"></span>.</span></div></li>
+      <div><b class="wg-t">Attach the PDF</b><span>Click the paperclip at the bottom of the message, open your <b id="webGuideFolder">Downloads</b> folder and pick <span class="wg-file" id="webGuidePdf"></span>.</span></div></li>
     <li><div class="wg-pic" aria-hidden="true"><span class="wg-send">Send</span></div>
       <div><b class="wg-t">Press Send in <span class="wg-app">Gmail</span></b><span>This tool has already marked the email as sent (undo is next to the Send button if you don't send it).</span></div></li>
   </ol>

@@ -1,0 +1,299 @@
+     1	# Stuck Candidates
+     2	
+     3	Upload the weekly applicant export from Discovered. The tool shows which candidates are stuck and writes one ready-to-send email per hiring manager.
+     4	
+     5	It runs in your web browser. The file you choose is never uploaded, and there is nothing to install.
+     6	
+     7	**Open the tool:** <https://[hidden].github.io/CandidateTracker/> (hosted on GitHub Pages). The file you choose is read only inside your browser: it is never sent to GitHub or anywhere else. Settings (managers, email addresses, rules) are saved in that browser. To try it without real data, use one of the [test files](#test-files).
+     8	
+     9	**Source code:** <https://github.com/[hidden]/CandidateTracker>
+    10	
+    11	**Reviewers:** [HOW-TO-RUN.md](HOW-TO-RUN.md) is a one-page guide to running the tool and the tests. The same guide with a screenshot of every screen is in Word: [docs/How-to-run-Stuck-Candidates.docx](docs/How-to-run-Stuck-Candidates.docx).
+    12	
+    13	---
+    14	
+    15	## For the office manager: weekly use
+    16	
+    17	**Setup (once):** bookmark <https://[hidden].github.io/CandidateTracker/> in your browser.
+    18	
+    19	**Every Monday:**
+    20	
+    21	1. Export last week's applicants from Discovered as a CSV file.
+    22	2. **Open the tool** from your bookmark. It was built and tested in Chrome on Windows. The product owner also tested it by hand in **Chrome on a MacBook** and in **Microsoft Edge on Windows** (see the screen recordings under [Evidence](#evidence)). Firefox and Safari have not been tested.
+    23	3. **Drag the CSV file onto the page**, or click **Choose file…**. The page itself only has the upload area and the report date (step 4); everything else happens in a window. First an **upload log** lists, in a few short lines, what the tool found: how many candidates, duplicates removed, missing dates or managers, and how many emails were drafted. Problems are marked **!** in amber. The last line says "Done. Every row is accounted for" only when that's true; if lines were run together by a stray quote mark it ends in amber, and if the line count doesn't add up it ends in red. Click **Review Data** when you have read it. (Untick "Show this log every time I upload a file" to skip it.)
+    24	4. **Check the report date** in the blue bar under the upload area. Days are counted up to this date, and it starts as today. If you're working from an older export, change it to the day you exported.
+    25	5. **Work through the window.** After every upload the tool can read, the **Fix missing details** window opens. It has **3 steps plus a summary**, shown as buttons at the top; a step with nothing to do is skipped.
+    26	   - **1 Please check:** one row for each candidate the tool can't judge by itself, with everything to fix for that person in their row, each with what is wrong and a box: a missing or broken email or name (type it, tick **Keep as is**, or for a row with no name **Remove this row**), a missing status, a missing or unreadable status date, a date that could be read two ways (click the right reading), a date in the future or over a year old (type the right one, or tick **Date is correct** for an old date), a status the tool doesn't know (**Did you mean …?**, pick one from the list, or add it as a new status), a score below 0 or above 100, and a damaged row (**Edit this row**). **Fill blank status dates with**, **Fill all blank dates: month-first (US) / day-first (UK)**, a **Find a candidate** box and **Only show rows I can fix** help with long lists. If an answer brings up something new (for example a typed email joins two rows), the screen shows again with a note. These candidates stay out of the managers' main lists until they are fixed; the email only says their record is being checked.
+    27	   - **2 Hiring managers:** first the candidates with no hiring manager, grouped by job. Use **Set all to** to give a whole job the same manager (or **+ Add a new manager…**); leave "remember" ticked and next week those candidates are assigned automatically. Below that, every hiring manager in the file with their email address, **saved** or **not saved**: type a missing one. Addresses are remembered in this browser.
+    28	   - **Summary ("Ready to create the lists"):** this week's numbers with your changes (rows read, applications, stuck, need your attention, no manager assigned, on track, finished) and the line-count check; then **Each hiring manager: from the file to the email**, one line per manager: rows in the file − removed by you − combined ± moved = finished + being checked + on track + stuck. Then **What the tool assumed for you** (see below), with **Change**, **Undo** or **Add a score** on each line, and **Review or delete rows**, which opens every person with more than one row with a **Keep / Delete** switch on each row. Then **What you changed**: every answer, with **Show rows for [manager]**.
+    29	   - **3 Send emails:** click **Next: send the emails →** on the summary. One screen per hiring manager: who it goes to, the subject and a preview. Click **Send email…** (see "Sending" below). The manager is then marked **Sent ✓** (the tool can't see your email app, so **undo** removes the mark if you didn't send it). **Next manager →** moves on, and the row of names at the top jumps to anyone. A manager with no address saved shows **Add it in step 2 (Hiring managers)**. Under the preview, **From the file to this email** gives that manager's count in one line; click it to see every row of theirs that is *not* in the stuck list, grouped by reason, with its row number as in Excel or Google Sheets. Managers whose candidates are all finished get no email, but are still listed, marked "–". The last screen, **All done**, lists who was sent and who wasn't.
+    30	
+    31	   Fill in what you know and **leave a box blank to skip it**, then click **Save and continue**. **← Back** returns to the previous screen with your entries kept. If something is wrong (for example a date after the report date) the row turns red and nothing is saved until you fix or clear it. **Skip everything left and go to the emails** jumps to the end. What you type is used for this report only: the export file is never changed.
+    32	
+    33	   **Finish later** closes the window. A **Continue with [file name] →** button then appears under the upload area and opens the window where you left it, with your answers kept. (Closing the window and uploading the file again starts over.)
+    34	6. **What the tool decides by itself** (to keep the steps short). Each of these is listed on the summary under **What the tool assumed for you**, and the email says so:
+    35	   - **Rows that disagree** (the same candidate and job on two rows, such as "Offer Sent" on 24 Nov, then "New candidate" on 30 Nov): the **furthest-along status** is used, then the latest date. The manager's email says, for example, "2 records found that disagree; using the furthest step, Offer Sent (24 Nov 2026). Please check". **Change** opens **Clashing details**, where you can pick the right row, let the tool decide, or **Hold back until I check** (the candidate then goes to Please check).
+    36	   - **A status one or two letters off a known one** ("Assessment completedd"): read as that status, with a note. Only close matches are corrected; "Fired", "Selected" or "On Hold" are still asked about. **Undo** sends it back to Please check.
+    37	   - **Assessment Completed with no score:** judged as usual, and the email says "No score on file". **Add a score** opens **Missing scores**, where you can type the score, or choose **Score not found** or **Retake needed** (which puts the candidate on the manager's list with the next step "Arrange a retake").
+    38	
+    39	   Not guessed: missing emails and names, dates that could be read two ways when the file doesn't show which way it writes them, dates over a year old, and a manager taken from other candidates for the same job.
+    40	7. **The tour.** The first time the tool is opened in a browser, a short guided tour starts by itself (5 steps): the upload area, then one tip inside the window for Please check, Hiring managers, the summary and Send emails, each shown the first time that screen opens. **Back**, **Next** and **Skip tour** (or Esc) are on each tip. Finishing or skipping it is remembered in this browser; **Take the tour** at the top right starts it again.
+    41	
+    42	**Sending.** Each email is a short table with one row per candidate, **most overdue first** ("overdue" = days past that status's limit). It shows the **Status date** (from the export, or the date you typed in, marked with * and a one-line footnote), the **Total wait time** (days since that status date, so you can check it by hand), and the next step. Below it, a smaller **On track** table lists that manager's candidates who are moving normally, with how many days are left before each would count as overdue. The table is sent as a **picture** (so it looks the same in every email app), with the full list as a **PDF**. **Send email…** asks which email app you use; tick "Remember my choice" and from then on the button says, e.g., **Send with Gmail** and goes straight there; **change** picks another.
+    43	
+    44	- **Gmail** or **Outlook on the web:** a new message opens in a window on the **left** of the screen, with the address and subject filled in. The email (greeting and table picture) is already copied and the PDF has just been downloaded. The steps show on the **right**, with small pictures: 1 click in the message, 2 paste: **Ctrl+V** on Windows, **⌘ Cmd+V** on a Mac, or right-click → Paste (both keys are always shown, since the tool can't tell which computer you use), 3 click the paperclip and pick the PDF from **Downloads** (its name is shown), 4 press Send in Gmail. **Copy the email again** and **Show Gmail again** help if something went wrong; tick "Don't show these steps again" once you know them. (A web page can't put anything on Gmail's own page, and a link can't carry a picture or a file, so these steps can't be skipped without connecting to the Google account.)
+    45	- **Outlook (desktop app)** or **Apple Mail:** a ready email is downloaded; opening it shows a new message with the table and the PDF already attached. A one-time tip explains how to make Chrome open these files automatically (right-click the download → "Always open files of this type"), so after that one click is enough.
+    46	- **No email account (save it)** and **Copy the email + PDF** need nothing to sign in to. The first saves the ready email (table and PDF inside) and the PDF to your Downloads folder, to open in an email app later. The second copies the email and saves the PDF, so you can paste it (Ctrl+V or ⌘V) into any email, on this computer or another. The manager is marked "Saved to Downloads" or "Copied" (§40).
+    47	- The picture shows up to the 40 most overdue candidates; when there are more, it says so and the PDF has everyone.
+    48	- **Names with unusual letters:** the picture always shows names exactly. The PDF prints Western European letters exactly (including Š, Ž and Œ) but writes some others without their accent (Łukasz as Lukasz), and Chinese characters or emoji as "?". When that happens, the PDF says so at the top, and the page's message names the affected candidates.
+    49	
+    50	Nothing is ever sent automatically.
+    51	
+    52	### What counts as "stuck"
+    53	
+    54	A candidate is stuck when they have been in the same status for **more than**:
+    55	
+    56	| Status | Stuck after more than | Suggested next step |
+    57	|---|---|---|
+    58	| Assessment Completed | 2 days | Review results and call the candidate |
+    59	| Interview Requested | 3 days | Check an interview was booked; remind if not |
+    60	| New candidate | 7 days | Review the application |
+    61	| Send Assessment | 7 days | Check the invite was sent; follow up |
+    62	| Interview Scheduled | 7 days | Check the interview date; if it has passed, record the outcome |
+    63	| Offer Sent | 7 days | Follow up on the candidate's decision |
+    64	| Rejected, Hired, Withdrawn (and any you add in Settings) | never | (finished, not followed up) |
+    65	
+    66	You can change these numbers in **Settings**: click **⚙ Settings**, the only item in the menu on the left. Manager email addresses, your saved job → manager rules (under "Remembered job → manager", with a **forget** link), statuses you added (marked "added by you", with **remove**), remembered status spellings and the email sign-off are there too. Click **← Back** to return.
+    67	
+    68	"Exactly 7 days" is **not** stuck; 8 days is.
+    69	
+    70	The export doesn't show calls or interview dates. So "stuck" means *the record hasn't moved*, which is a prompt to check, not proof that nobody called.
+    71	
+    72	### What the tool tells you about messy files
+    73	
+    74	- **Missing hiring manager:** listed in step 2 (Hiring managers) until you assign someone; until then the candidate is in no email. Your choice never changes the export file.
+    75	- **Missing, unreadable or future date, or a date more than a year old** (such as a system default like 1/1/1970): goes to **Please check** (step 1), where you can type the right date. The tool never guesses a number of days. *Decided on 15 Dec, not built yet: a candidate with no date, where none is typed in, will count as stuck ([decision 64](decisions.md)).*
+    76	- **Different date formats:** `2026-11-12`, `11/12/2026`, `12 Nov 2026` and `Nov 12, 2026` all work. Dates with slashes are read month-first (US style), and the tool checks the whole file:
+    77	  - The **majority** decides: if more dates only work month-first (like `11/25/2026`) than day-first, the file is read month-first (US style); if at least 3 dates only work day-first (like `25/11/2026`) and they are the majority, it is read day-first (UK style). Dates with a time (`25/11/2026 14:00`) count too. Dates that could be read either way (like `11/12/2026`) follow the majority, with a note on the candidate when the file also has dates written the other way.
+    78	  - With **no majority** (a tie, only 1 or 2 day-first dates, or no date that shows the format at all), dates that could be read either way are **not guessed**: they go to **Please check**, where you click the right reading.
+    79	  - A file that is all one style is simply read that way (a day-first file says so, and marks dates that could have been read either way).
+    80	  - A date that can only be one date is always read that way: `27/11/2026` is 27 Nov 2026 (there is no month 27), with a note on the candidate.
+    81	- **Duplicate rows:** identical rows for the same person and job are merged, and the page says so.
+    82	- **People sharing an email:** rows are only treated as the same application when the email, job **and name** all match. Two different people on one family email (or on `n/a`) are kept separate and flagged "check they really are different candidates".
+    83	- **Placeholders:** values such as `N/A`, `TBD`, `-`, `none` or `Unassigned` are treated as blank (no manager, no email), never as a real person. The page says how many it found.
+    84	- **Missing or broken details:** a candidate with no email address, an email that isn't one (`not-an-email`), no name, or a score below 0 or above 100 goes to **Please check** and stays out of the emails until you type the right value or tick **Keep as is**. Finished candidates (rejected, hired...) are not checked.
+    85	- **Capital letters:** when the same manager, job or name is written in different ways ("chris morgan" / "Chris Morgan", "plumber" / "Plumber"), the properly capitalised one is shown, so the email says "Hi Chris,".
+    86	- **Damaged rows:** a row with too many values (usually an unquoted comma, e.g. `Smith, Joe`) or missing required values goes to **Please check**, where you can correct its values (Edit this row). Until then its hiring manager is not trusted, so a shifted column can never create a fake manager.
+    87	- **Line breaks inside a value** (typed with Alt+Enter, e.g. a name on two lines): if the row is otherwise sound (the quote is closed and it has one value per column), the line break is read as a space and the page notes it.
+    88	- **Extra empty value at the end of every row:** some exports end each row with a comma that the column headings don't have. When nearly every row does this, the empty values are ignored and the upload log says so. A row with even more values than that (an unquoted comma in a name) still goes to review.
+    89	- **Quote marks:** a quote inside a name (`Pipe 5" Guy`) is just text. A value in quotes that runs over two lines, such as a note typed with Alt+Enter in Excel, is read as part of its row and counted in the line check. A quote that opens and never closes can run several lines together; the tool counts those lines, warns you, and sends that row to review.
+    90	- **Finished statuses:** Rejected, Hired and Withdrawn count as finished (never stuck). You can add others, such as "On Hold", in **⚙ Settings**. A status one or two letters off a known one is corrected by the tool (step 6 above). Any other unknown status goes to **Please check**, where you can change it to a known status (the spelling is remembered) or keep it as a new status with its own day limit.
+    91	- **Files saved by Excel on Windows** (not UTF-8) are read correctly, so names like José keep their accents.
+    92	- **Same person, two jobs:** each job is checked separately. The email names the other job, who manages it and where it stands, e.g. "Also applied for Office Assistant (Dana Wu · Assessment Completed, 5 days)", so managers can coordinate.
+    93	- **Multiple applications or rows section:** everyone who appears on more than one row (several jobs, duplicated rows, or rows that disagree) is listed together, with each application, its status, manager and what the tool did with its rows. Where rows disagree, **Pick the correct details** opens the fix window at that screen; a choice can be undone. **Review or delete rows** opens the Multiple applications step of the fix window. Deleted rows stay in the section, marked "removed by you", with an undo.
+    94	- **Two different rows for the same person and job:** the tool uses the furthest-along status (then the latest date), lists it under "What the tool assumed for you", and the email asks the manager to check (step 6 above). Before 14 Dec a status that went *backwards* was held for a check instead; **Hold back until I check** under Clashing details still does that.
+    95	- **Columns in a different order, or extra columns:** fine. Columns are found by their heading, and unknown columns are listed as ignored.
+    96	- **Missing column:** if Candidate Name, Status or Status Date is missing, the page says exactly which one.
+    97	- **Empty file / headings only:** you get a clear message instead of an error.
+    98	- **Big files:** 12,000 rows take well under a second to process. In the Fix missing details window, every candidate is listed (nothing is cut off). A **Find a candidate** box narrows long tables, and **Fill blank rows** puts the same date or status into every blank visible row at once.
+    99	
+   100	The window's summary always shows a line like *"Every line of the file is accounted for: 47 lines → 47 candidate rows → 44 applications…"*. It is checked against the actual lines in the file, so if a stray quote mark runs lines together, the line says so in amber. Extra lines inside a quoted value (such as a note over two lines) are counted too, and named as such.
+   101	
+   102	### Where your settings are kept
+   103	
+   104	Manager email addresses, remembered job → manager choices and changed thresholds are saved **in this browser on this computer**. If you switch computer or browser, or clear browsing data, you'll need to type them again.
+   105	
+   106	---
+   107	
+   108	## For reviewers: running and checking it
+   109	
+   110	**Requirements:** a modern browser (see [Who tested it where](#who-tested-it-where)). To run the automated tests you also need [Node.js](https://nodejs.org) 18 or newer and a copy of the code (on GitHub, **Code → Download ZIP**, or the submission zip). There are no packages to install.
+   111	
+   112	```
+   113	# open the tool
+   114	https://[hidden].github.io/CandidateTracker/
+   115	
+   116	# run the automated tests in the downloaded folder (89 tests in 6 files, about 1 second)
+   117	npm test                       (or: node --test tests/core.test.js tests/qa-regressions.test.js tests/export.test.js tests/qa-round3-fixes.test.js tests/attention.test.js tests/guesses.test.js)
+   118	
+   119	# make a large test file (data/large-12000.csv) to try in the page
+   120	node tests/make-large-file.js 12000
+   121	```
+   122	
+   123	### Test files
+   124	
+   125	Download a file from GitHub (open it, then **Download raw file**) and drop it on the page. To see the same numbers as the tests and screenshots, set the report date to **1 Dec 2026**.
+   126	
+   127	| File | What it is |
+   128	|---|---|
+   129	| [data/sample.csv](data/sample.csv) | The sample export from the brief (47 rows) |
+   130	| [data/owner-tests/30-records-no-hiring-managers.csv](data/owner-tests/30-records-no-hiring-managers.csv) | Product owner's test: 30 candidates, none with a hiring manager, dates written several ways, some missing |
+   131	| [data/owner-tests/messy-100-records.csv](data/owner-tests/messy-100-records.csv) | Product owner's messy test (100 rows): columns in another order, an extra "Export Notes" column, dates written many ways, impossible dates (11/31/2026, 2026-02-29), missing or broken emails, a missing name and status, "N/A" and "Unassigned" managers, scores of 101 and -5, a name over two lines |
+   132	| [data/owner-tests/messy-100-records-redownload.csv](data/owner-tests/messy-100-records-redownload.csv) | The same 100 rows as downloaded again, with extra spaces around some values (" chris morgan ", " new CANDIDATE ") |
+   133	| [tests/fixtures/messy.csv](tests/fixtures/messy.csv) | The development agent's small messy file (27 rows), used by the automated tests |
+   134	| [data/large-12000.csv](data/large-12000.csv) | 12,000 made-up rows, to check speed |
+   135	
+   136	The product owner's files are used as they were made; the tool reads all three without errors (checked in Node, 14 Dec). The other files under `tests/fixtures/` and `qa/` are the agents' test files.
+   137	
+   138	### Who tested it where
+   139	
+   140	It was built and tested in Chrome on Windows. The product owner also tested it by hand in **Chrome on a MacBook** and in **Microsoft Edge on Windows** (see the screen recordings under [Evidence](#evidence)). Firefox and Safari have not been tested. All automated and QA browser checks used Chrome.
+   141	
+   142	### Files
+   143	
+   144	| Path | What it is |
+   145	|---|---|
+   146	| `HOW-TO-RUN.md` | One-page guide for reviewers: run it online or from the folder, test files, tests |
+   147	| `index.html` | The page the office manager opens |
+   148	| `src/core.js` | All the rules: CSV reading, column matching, dates, duplicates, "stuck" decisions, email text. No browser code, so it is tested directly |
+   149	| `src/app.js` | Page behaviour: file upload, the Fix missing details window, the guided tour, settings, sending |
+   150	| `tests/core.test.js` | Automated tests (sample, messy file, edge cases, 12,000 rows) |
+   151	| `tests/attention.test.js` | Tests for the later changes: the date rule (majority, dates read either way), "Needs your attention" answers (picked dates, "date is correct", remembered spellings, new statuses, corrected rows, typed-in emails, names and scores), line breaks in a name, capital letters, managers with only finished candidates, and the per-manager counts |
+   152	| `tests/fixtures/` | Test files: messy, empty, header-only, missing column, semicolon, plus the QA cases: `stray-quote.csv`, `day-first.csv`, `windows-1252.csv`, `qa-mix.csv` (placeholders, shared email, comma in a name, 1970 date, Hired/Withdrawn/On Hold) |
+   153	| `tests/guesses.test.js` | Tests for the tool's guesses (§41): furthest step for rows that disagree, "Hold back", status typos, Undo, the note in the email |
+   154	| `tests/qa-regressions.test.js` | One test per finding from the independent QA review |
+   155	| `src/export.js` | The email picture, the PDF and the ready email file |
+   156	| `tests/export.test.js` | Tests for the PDF, the picture's 40-row limit and the ready email file |
+   157	| `tests/qa-round3-fixes.test.js` | Tests for the five fixes from QA round 3 (written by the QA agent) |
+   158	| `qa/` | The independent QA agent's test plans, scripts, results and reports (rounds 1–4) |
+   159	| `docs/` | Submission notes: known limitations, decision log (who decided what, and why), submission checklist, draft note, and the hand-off used for QA round 3 |
+   160	| `logs/` | The full agent session logs (development, QA and documentation agents). Only one edit: the owner’s email address is replaced with "[email hidden]" (see `logs/README.md`) |
+   161	| `data/owner-tests/` | The product owner's own test files (see [Test files](#test-files)) |
+   162	| `tests/make-large-file.js` | Generates large fake exports |
+   163	| `evidence/` | Test output and screenshots of the page running on each test file |
+   164	| `rules.md` | The definition of "stuck", written **before** building |
+   165	| `done.md` | The definition of "done", revised on 14 Dec as targets for the next version. The original, written before building, is in the git history ([commit 5bc093d](https://github.com/[hidden]/CandidateTracker/blob/5bc093d/done.md)) |
+   166	| `decisions.md` | What changed from those, and why, after looking at the data |
+   167	| `CHANGELOG.md` | Every change in the order it was made, with how each was checked |
+   168	
+   169	### Evidence
+   170	
+   171	`evidence/test-output.txt` is the full test run. The screenshots were taken by loading the real `index.html` in headless Chrome and dropping each file onto it. The `JS ERRORS: []` line at the top of each screenshot was added by the test harness and confirms the page threw no errors.
+   172	
+   173	**Screen recordings** (Loom), made by the owner, testing the tool by hand. They are listed here by title; the agents did not check what they show.
+   174	
+   175	| Topic | Recordings |
+   176	|---|---|
+   177	| Testing the tool | [Part 1](https://www.loom.com/share/7604d7cf33024dd79c5ad5aefda0f463) · [Part 2](https://www.loom.com/share/367582afc76d475a87bed25b713e57e6) · [Part 3](https://www.loom.com/share/9216160325cc47a38f66806d9e3b955d) |
+   178	| Messy file | [Part 1](https://www.loom.com/share/b76e114fd72e4055bee6ff6cea4ab45c) · [Part 2](https://www.loom.com/share/0f7ee192d446413988358c2f4ee01a7a) · [Part 3](https://www.loom.com/share/fa4d418e01f34d6d8616254242f3a877) · [Part 4](https://www.loom.com/share/d0d98eb4fe094e278f564613b929ba8d) |
+   179	| Checking each email against the raw data | [Part 1](https://www.loom.com/share/4d52dc3cc1194830899a95a398f7966a) · [Part 2](https://www.loom.com/share/9c8878e7081243a98338b69433adcc8c) |
+   180	| On a MacBook | [Part 1](https://www.loom.com/share/5a1c0dacbc2842659f15d1e9e160660f) · [Part 2](https://www.loom.com/share/131ae9dafe89496790d5b98802334292) |
+   181	
+   182	**Older screenshots:** none of these pictures shows the current version. Since **14–15 Dec** the fix window has 3 steps (Please check, Hiring managers, Send emails) instead of 10, the tool makes some guesses, there is a guided tour, and the page shows only the upload area and the report date (CHANGELOG §41–43). For the current screens, see the Word guide [docs/How-to-run-Stuck-Candidates.docx](docs/How-to-run-Stuck-Candidates.docx) (screenshots taken 15 Dec). Each picture below shows the page as it was on the day it was taken (the "Taken" column), and the page kept changing after that. Pictures taken before **13 Dec, about 11:00** show the old names "Needs a human check" (now **Needs your attention**) and "No hiring manager" (now **No managers assigned**), and Send emails as step 8. Pictures taken before **13 Dec, 23:49** number the steps one lower than now, because **Missing emails & names** then became step 1: "Needs your attention" was step 8 (now step 9) and Send emails step 9 (now step 10). Pictures taken before **12 Dec, 20:04** also show the old step names, such as "Rows that disagree" (now **Clashing details**). They are kept as a record of each change; the CHANGELOG section in brackets says what changed.
+   183	
+   184	| Screenshot | Taken | Shows |
+   185	|---|---|---|
+   186	| `sample.png` | 12 Dec 00:17 | Sample export, report date 1 Dec 2026 (§2) |
+   187	| `assign.png` | 12 Dec 00:17 | After adding a new manager, assigning all Electrician candidates with "remember", and entering an email address (§2) |
+   188	| `messy.png` | 12 Dec 00:17 | Messy file: reordered and extra columns, bad dates, unknown status, duplicates, short and long rows (§2) |
+   189	| `empty.png`, `missing.png` | 12 Dec 00:17 | Empty file and missing-column messages (§2) |
+   190	| `large.png` | 12 Dec 00:17 | 12,000-row file (§2) |
+   191	| `sidebar.png`, `sidebar-mobile.png`, `sidebar-hidden.png` | 12 Dec 00:26–00:30 | The left-hand menu on a laptop screen, on a narrow screen, and hidden (§3) |
+   192	| `upload-log-running.png`, `upload-log-finished.png`, `upload-log-error.png` | 12 Dec 13:19 | The first upload log while it plays, when finished, and for a file missing a column (§4) |
+   193	| `fix-gate.png`, `fix-date.png`, `fix-status.png`, `fix-manager.png`, `fix-summary.png`, `fix-manager-rule.png` | 12 Dec 13:41–14:00 | The first Fix missing details window: the notice that holds the lists back, the dates table (with one row flagged), the status table, the managers table grouped by job, the summary, and a saved rule's rows (§5) |
+   194	| `settings.png` | 12 Dec 14:06 | The Settings screen, opened from the menu (§5) |
+   195	| `fix-conflict.png` | 12 Dec 15:25 | The "Rows that disagree" screen, now called **Clashing details**: pick which row is right (§7) |
+   196	| `email-preview.png` | 12 Dec 15:35 | An email to a hiring manager: stuck candidates (most overdue first), then an on-track table (least time left first) (§8) |
+   197	| `qa-stray-quote.png` | 12 Dec 17:35 | A file with a stray quote mark: the line count and warning (§9) |
+   198	| `qa-fix-tools.png` | 12 Dec 17:35 | 12,000-row file: the find box and "fill blank rows" in the Fix missing details window (§9) |
+   199	| `qa-finished-statuses.png` | 12 Dec 17:35 | Settings: finished statuses (Rejected, Hired, Withdrawn, plus your own) (§9) |
+   200	| `qa-probes-after-fixes.txt`, `large-file-timings.txt` | 12 Dec 17:35 | The QA probe results after the round 1 fixes (81 of 82; see §9), and real timings for the 12,000-row file in the browser |
+   201	| `multi-rows.png` | 12 Dec 18:02 | The "Multiple applications or rows" section on the sample (§10) |
+   202	| `manager-emails-step.png` | 12 Dec 19:35 | The hiring manager email addresses screen: Dana Wu saved, Mike Torres not saved yet (§13) |
+   203	| `multi-rows-review-step.png` | 12 Dec 19:50 | The Multiple applications step of the fix window: every row per person, possible errors marked, Keep / Delete with Rosa Lopez's line 6 picked: line 6 is "your choice", line 48 and Hana Lee's copy (line 47) are "suggested: delete" (§14) |
+   204	| `step-names.png` | 12 Dec 20:04 | The plain step names on the fix window's step buttons (§15) |
+   205	| `upload-log.png` | 12 Dec 20:11 | The faster, plainer upload log with the **Review Data** button (§16) |
+   206	| `email-status-date.png` | 12 Dec 20:21 | The email's Status date and Total wait time columns, and the footnote for a typed-in date (§17) |
+   207	| `fix-summary-table.png` | 12 Dec 21:17 | The summary of changes as a table (§18) |
+   208	| `missing-scores-retake.png` | 12 Dec 21:24 | Missing scores: "Score not found" and "Retake needed", with a reason (§19) |
+   209	| `email-image-version.png`, `followup-pdf.png`, `followup-list-dana-wu.pdf` | 12 Dec 21:46–21:47 | The email with the table as a picture, and the PDF attached to it (§21) |
+   210	| `send-with-menu.png` | 12 Dec 22:18 | The "Send with…" menu: Gmail, Outlook on the web, Outlook desktop, Apple Mail (§22) |
+   211	| `send-emails-step.png` | 13 Dec 00:10 | The Send emails step (then step 8; step 3 since §41): one manager at a time, marked Sent ✓ after Send with Gmail (§23) |
+   212	| `fix-summary-dashboard.png` | 13 Dec 01:34 | The fix-window summary: this week's result boxes (with the changes counted in) above the table of changes (§24) |
+   213	| `needs-attention-step.png` | 13 Dec 10:57 | Needs your attention (then step 8; part of Please check since §41): dates to pick or correct, and next steps (from `tests/fixtures/attention.csv`) (§27) |
+   214	| `finished-manager-card.png` | 13 Dec 10:58 | A manager whose candidates are all finished: no email, but shown on the page (§27) |
+   215	| `fix-status-and-row.png` | 13 Dec 11:17 | Needs your attention (then step 8): an unknown status kept as a new status, a damaged row being corrected, and "Did you mean…?" for a typo (§28) |
+   216	| `gmail-guide.png` | 13 Dec 12:04 | The steps shown on the right while Gmail is open on the left, with both Ctrl + V and ⌘ + V (§27, §29) |
+   217	| `needs-attention-back.png` | 13 Dec 12:27 | Needs your attention (then step 8) after saving and going back: fixed rows marked ✓, with the answers still there to change (§30) |
+   218	| `summary-per-manager.png` | 13 Dec 15:51 | The summary's per-manager count (file → removed → combined → moved → finished / being checked / on track / stuck) and the hiring-manager column with the manager filter (§31) |
+   219	| `send-step-per-manager.png` | 14 Dec 15:35 | The Send emails step with "From the file to this email" opened: the manager's count and each row not in the stuck list, grouped by reason in the order of the count line, with its spreadsheet row number (§33, §39) |
+   220	| `needs-attention-details.png` | 13 Dec 22:36 | Needs your attention (then step 8) on the product owner's messy file: a broken email, a score of 101 and a missing email, each with a box to type the right value or "Keep as is" (§34) |
+   221	| `fix-step1-details.png` | 13 Dec 23:49 | Fix missing details, step 1 "Missing emails & names" on the product owner's messy file: the nameless row, a broken email and Bea Lake's missing email, each with a box, "Keep as is" and (no name) "Remove this row"; the steps numbered 1 to 10 (§37) |
+
+---HOWTO
+     1	# How to run Stuck Candidates
+     2	
+     3	Stuck Candidates reads the weekly applicant export from Discovered (a CSV file), shows which candidates are stuck, and drafts one follow-up email per hiring manager.
+     4	
+     5	It runs in your web browser. There is nothing to install, and the file you choose is never uploaded: it is read only inside your browser.
+     6	
+     7	It was built and tested in **Chrome on Windows**. The product owner also tested it by hand in **Chrome on a MacBook** and in **Microsoft Edge on Windows** (see the screen recordings in the [README](README.md#evidence)). Firefox and Safari have not been tested.
+     8	
+     9	---
+    10	
+    11	## Open the tool
+    12	
+    13	1. Open <https://[hidden].github.io/CandidateTracker/>.
+    14	2. Download a test file. Open it on GitHub and click **Download raw file** (the arrow icon at the top right of the file):
+    15	
+    16	   | File | What it is |
+    17	   |---|---|
+    18	   | [`data/sample.csv`](https://github.com/[hidden]/CandidateTracker/blob/main/data/sample.csv) | **Normal:** the sample export from the brief (47 rows) |
+    19	   | [`tests/fixtures/messy.csv`](https://github.com/[hidden]/CandidateTracker/blob/main/tests/fixtures/messy.csv) | **Messy:** a small, deliberately broken file (27 rows) |
+    20	   | [`data/owner-tests/30-records-no-hiring-managers.csv`](https://github.com/[hidden]/CandidateTracker/blob/main/data/owner-tests/30-records-no-hiring-managers.csv) | Product owner's test: 30 candidates, none with a hiring manager |
+    21	   | [`data/owner-tests/messy-100-records.csv`](https://github.com/[hidden]/CandidateTracker/blob/main/data/owner-tests/messy-100-records.csv) | Product owner's messy test: 100 rows |
+    22	   | [`data/owner-tests/messy-100-records-redownload.csv`](https://github.com/[hidden]/CandidateTracker/blob/main/data/owner-tests/messy-100-records-redownload.csv) | The same 100 rows, downloaded again with extra spaces around some values |
+    23	
+    24	3. Drag the file onto the page, or click **Choose file…**.
+    25	4. Follow the steps described in "What you will see" below.
+    26	
+    27	---
+    28	
+    29	## What you will see
+    30	
+    31	The first time you open it, a short **guided tour** (5 steps) starts by itself. **Skip tour** closes it; **Take the tour** at the top right starts it again.
+    32	
+    33	The page itself only has the upload area and the report date. Everything else happens in one window:
+    34	
+    35	1. **Upload log:** a short list of what the tool found in the file: candidates, duplicates, missing details. Click **Review Data**.
+    36	2. **Fix missing details** opens after every upload, with 3 steps plus a summary (a step with nothing to do is skipped):
+    37	   - **1 Please check:** one row per candidate the tool couldn't judge by itself, with everything to fix for that person. Fill in what you know, or leave a box blank to skip it.
+    38	   - **2 Hiring managers:** choose a manager for candidates who have none, and type any missing manager email addresses.
+    39	   - **Summary:** the results, a per-manager count showing where every row of the file went, and **What the tool assumed for you**: the few things the tool decided by itself (for example, which of two clashing rows to use), each with a link to change it.
+    40	   - **3 Send emails:** a preview of each manager's email. **Send email…** asks which email app you use (Gmail, Outlook on the web, Outlook desktop, Apple Mail, or one of two choices that need no email account). With Gmail, a new Gmail message opens and the remaining steps are shown (paste, attach the PDF, press Send). Nothing is sent until you press Send in your own email app.
+    41	
+    42	   Nothing in your file is changed. **Finish later** closes the window; **Continue with [file name] →** under the upload area opens it again where you left it.
+    43	
+    44	**Report date:** the tool counts "days in status" up to the report date shown under the upload area, which is today by default. The test data is from late 2026. To get the same results as the tests and screenshots in `evidence/`, change the report date to **1 Dec 2026**.
+    45	
+    46	**Settings** (manager email addresses, "stuck after" days, remembered choices) are saved in your browser only.
+    47	
+    48	A step-by-step version of this guide, with a screenshot of every screen, is in Word: [`docs/How-to-run-Stuck-Candidates.docx`](docs/How-to-run-Stuck-Candidates.docx).
+    49	
+    50	---
+    51	
+    52	## Run the automated tests (optional)
+    53	
+    54	You need a copy of the code (on [GitHub](https://github.com/[hidden]/CandidateTracker), **Code → Download ZIP**, or the submission zip) and [Node.js](https://nodejs.org) 18 or newer. There are no packages to install. In the unzipped folder:
+    55	
+    56	```
+    57	npm test
+    58	```
+    59	
+    60	This runs 89 tests in 6 files and takes about a second.
+    61	
+    62	A large file (12,000 rows) to try in the page is included: `data/large-12000.csv`. To make it again:
+    63	
+    64	```
+    65	node tests/make-large-file.js 12000
+    66	```
+    67	
+    68	---
+    69	
+    70	## More
+    71	
+    72	- [`README.md`](README.md): the full guide (weekly use for the office manager, every file explained, evidence list).
+    73	- [`rules.md`](rules.md): the definition of "stuck", written before building.
+    74	- [`done.md`](done.md): the definition of "done", revised on 14 Dec as targets for the next version (the original, written before building, is in the git history).
+    75	- [`decisions.md`](decisions.md): what changed after looking at the data, and the questions for the customer.
+    76	- [`docs/KNOWN-LIMITATIONS.md`](docs/KNOWN-LIMITATIONS.md): what is still open.

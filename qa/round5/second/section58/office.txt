@@ -1,0 +1,35 @@
+﻿[
+  '1. Please check (4 missing)',
+  '2. Hiring managers (5 missing)',
+  'need your attention',
+  '4 candidates need you: Hal Ito, Jo King, Jo King, Ray Ru. These candidates are not in any email until fixed. Fix them'
+]
+[
+  [ '', 'Dana Wu' ],
+  [ '', 'Mike Torres' ],
+  [ '', 'No manager in the file' ],
+  [ 'sumFixThem', 'Fix them' ],
+  [ '', 'Fill it in myself' ],
+  [ '', 'Fill it in myself' ]
+]
+[
+  '1 detail filled in',
+  'Ida Jones\tOffice Assistant\tDana Wu\tStatus → Offer Sent'
+]
+resumed [
+  '1 detail filled in',
+  'Ida Jones\tOffice Assistant\tDana Wu\tStatus → Offer Sent'
+]
+Bea [
+  'Bea Lake',
+  'No email address, and another row has the same name and job: it may be the same person',
+  'Bea Lake',
+  'No email address, and another row has the same name and job: it may be the same person'
+]
+summary [
+  'need your attention',
+  '2 candidates need you: Bea Lake, Bea Lake. These candidates are not in any email until fixed. Fix them',
+  'Bea Lake\tOffice Assistant\tDana Wu\tEmail or name still missing',
+  'Bea Lake\tOffice Assistant\tDana Wu\tEmail or name still missing',
+  "What you left blank is left to the hiring manager: the email asks for it. Candidates who need you (a status the tool does not know, a damaged row) or have no hiring manager are left out of the managers' lists until that is fixed."
+]

@@ -1,2 +1,8 @@
 # Store every file byte for byte (test fixtures with CRLF/LF line endings, PDFs, logs).
 * -text
+# Raw browser downloads from earlier QA rounds: kept in the repository, left out of the submission zip.
+qa/round3/browser/downloads export-ignore
+qa/round4/rerun/round3/browser/downloads export-ignore
+# Temporary recording timer (decision 79): on GitHub while it is needed, never in the submission zip.
+index-timer.html export-ignore
+temp-timer.js export-ignore

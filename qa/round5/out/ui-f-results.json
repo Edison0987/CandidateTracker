@@ -1,0 +1,30 @@
+[
+ {
+  "id": "M1",
+  "status": "FAIL",
+  "title": "Only Rosa Smith moves to Dana Wu",
+  "expected": "1 more for Dana; 9 still without a manager",
+  "actual": "before saving {\"set\":10,\"blank\":9,\"grp\":\"\",\"label\":\"remember for future Electrician candidates\"} | message \"1 manager chosen\" | red \"\" | [\"Dana Wu 21 stuck 8 on track\",\"Mike Torres 8 stuck 3 on track\"] | rule {\"electrician\":{\"job\":\"Electrician\",\"manager\":\"Dana Wu\"}} | changes 1: [\"Rosa SmithElectricianDana Wu (your rule for Electrician)Hiring manager → Dana Wu\"]"
+ },
+ {
+  "id": "M2",
+  "status": "PASS",
+  "title": "Only Rosa Smith moves to Dana Wu",
+  "expected": "1 more for Dana; 9 still without a manager",
+  "actual": "before saving {\"set\":10,\"blank\":9,\"grp\":\"\",\"label\":\"remember for future Electrician candidates\"} | message \"1 manager chosen\" | red \"6 stuck candidates have no hiring manager, so nobody will be told about them. 3 other candidates have none either.\" | [\"Dana Wu 15 stuck 5 on track\",\"Mike Torres 8 stuck 3 on track\"] | rule {} | changes 9: [\"Rosa SmithElectricianDana Wu (added by you)Hiring manager → Dana Wu\",\"Hana SmithElectrician—Still no hiring manager\",\"Eli GarciaElectrician—Still no hiring manager\"]"
+ },
+ {
+  "id": "D-1",
+  "status": "FAIL",
+  "title": "Told that the pick is gone and she is finished again",
+  "expected": "a message",
+  "actual": "[\"3candidate rows read\",\"2applications\",\"1stuck\",\"0need your attention\",\"0no manager assigned\",\"0on track\",\"1finished (rejected, hired…)\"] | [\"Ada TechPlumberDana WuUsed line 3 (Rejected, 1 Oct 2026); line 2 combined into it\",\"Ada TechPlumberMike TorresRemoved line 3 (New candidate)\"]"
+ },
+ {
+  "id": "ui-f-Z",
+  "status": "PASS",
+  "title": "No errors in the page",
+  "expected": "none",
+  "actual": "none"
+ }
+]

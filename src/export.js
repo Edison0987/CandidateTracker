@@ -40,7 +40,7 @@
           if (r.email) cand.push({ text: r.email, size: 'small', color: 'link' });
           if (r.notes && r.notes.length) cand.push({ text: r.notes.join('; '), size: 'small', color: 'amber' });
           return [[{ text: String(r.n), color: 'muted' }], cand, [{ text: r.job }], [{ text: r.status }], [{ text: r.statusDate }],
-            [{ text: r.wait }], [{ text: r.overdue, bold: true, color: 'red' }], [{ text: r.next }]];
+            [{ text: r.wait }], [r.undated ? { text: r.overdue } : { text: r.overdue, bold: true, color: 'red' }], [{ text: r.next }]];
         }) });
       if (model.stuck.length > shown.length) {
         items.push({ type: 'para', text: 'Showing the ' + shown.length + ' most overdue of ' + model.stuck.length + '. The full list is in the attached PDF.', color: 'muted', size: 'small' });
@@ -276,7 +276,7 @@
     });
     objs[catalog - 1] = '<< /Type /Catalog /Pages ' + pagesObj + ' 0 R >>';
     objs[pagesObj - 1] = '<< /Type /Pages /Kids [' + kids.map(function (k) { return k + ' 0 R'; }).join(' ') + '] /Count ' + kids.length + ' >>';
-    var info = add('<< /Title (' + pdfText(pdfSafe('Follow-up list: ' + model.managerName + ' (' + model.asOf + ')')) + ') /Producer (Stuck Candidates) >>');
+    var info = add('<< /Title (' + pdfText(pdfSafe('Follow-up list: ' + model.managerName + ' (' + model.asOf + ')')) + ') /Producer (Pulse) >>');
     var out = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';
     var offsets = [];
     objs.forEach(function (o, i) { offsets.push(out.length); out += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
@@ -317,7 +317,7 @@
   function imageEmailHtml(model, imgSrc, size, withPdfLine) {
     var font = 'font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1d2430;';
     var alt = 'Follow-up list for ' + model.managerName + ': ' + model.stuck.length + ' need a next step' +
-      (model.stuck.length ? ', most overdue ' + model.stuck[0].name + ' (' + model.stuck[0].overdue + ')' : '');
+      (model.stuck.length && !model.stuck[0].undated ? ', most overdue ' + model.stuck[0].name + ' (' + model.stuck[0].overdue + ')' : '');
     return '<div style="' + font + '">' +
       '<p style="margin:0 0 10px;">' + esc(model.hi) + '</p>' +
       '<p style="margin:0 0 12px;">' + esc(model.intro) + '</p>' +

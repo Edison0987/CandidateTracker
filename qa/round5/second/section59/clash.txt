@@ -1,0 +1,35 @@
+﻿p in Discovered and type what you know. 1 needs you, and is not in the managers' lists until it is fixed.
+
+1 candidate
+Only show rows I can fix
+Candidate	Job	Status	What to check, and the fix
+Ada
+a@example.com · line 2, 3
+	Tech	New candidate	
+Status went backwards (Rejected on 1 Oct 2026, then New candidate on 1 Nov 2026). Could be a re-application or a data-entry mistake; check which is right (lines 2, 3)
+ Rejected · 1 Oct 2026 · Dana Wu line 2
+ New candidate · 1 Nov 2026 · Mike Torres line 3
+ Hold back until I check
+
+Dates cannot be after the report date (1 Dec 2026). What you type is used for this report only; the export file is not changed. Candidates who are finished (rejected, hired...) are not listed.
+
+Skip everything left and go to the emails
+Finish later
+← Back
+Save and continue →
+[ [ 'pick-0', '2' ], [ 'pick-0', '3' ], [ 'pick-0', 'hold' ] ]
+picked [
+  'Mike Torres\t1\t0\t0\t0\t0\t0\t0\t1',
+  'Ada\tTech\tMike Torres\tUsed line 3 (Mike Torres gets the email; the other row says Dana Wu) (New candidate, 1 Nov 2026); line 2 combined into it'
+]
+deleted [
+  'need your attention',
+  'finished (rejected, hired…)',
+  'Every line of the file is accounted for: 3 lines → 3 candidate rows → 2 applications (1 row removed by you for this report). 1 stuck + 1 to check + 0 on track + 0 finished = 2.',
+  `Each line adds up: in the file − removed − combined ± moved = finished + being checked + on track + stuck. The email's follow-up list is the "Stuck" number; on track candidates are listed below it, and "being checked" ones are named at the end. Finished candidates get no line. 1 candidate is held for you (the right row is not settled yet): counted under "No manager in the file", and in no email. Candidates with no manager are not in any email until they get one in step 2 (Hiring managers). Click a name to see their rows below.`,
+  'Ada: you removed the row you had picked. The row that is left says Rejected, 1 Oct 2026, under Dana Wu (finished, so in no email). This candidate is in no email until you confirm it. That is right',
+  'Ada\tTech\tMike Torres\tRemoved line 3 (New candidate)',
+  '1 row removed from this report. 1 candidate had that row picked as the right one: in no email until you confirm what is left, on the summary'
+] 1 row removed from this report. 1 candidate had that row picked as the right one: in no email until you confirm what is left, on the summary 1. Please check ✓
+2. Hiring managers (1 missing)
+3. Send emails

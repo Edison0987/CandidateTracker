@@ -1,0 +1,129 @@
+PASS Q-01   [Quoting] "" escapes inside a quoted value
+            expected: name O"Brien, Pat; stuck; no merged lines
+            actual:   O"Brien, Pat|stuck|days=21|mgr=Mike Torres|review=[]|warn=[]
+PASS Q-02   [Quoting] Legitimate quoted comma in a name
+            expected: Smith, Joe stuck under Mike Torres
+            actual:   Smith, Joe|stuck|days=21|mgr=Mike Torres|review=[]|warn=[]
+PASS Q-03   [Quoting] A quoted value with a real line break (e.g. a Notes column, Excel Alt+Enter) is a normal row, not "swallowed lines"
+            expected: A B stuck (19 days... 21 days), no swallowed-lines warning
+            actual:   A B|stuck|days=21|mgr=Mike Torres|review=[]|warn=[] mergedLines=0 notes=["Columns ignored because the tool does not use them: Notes."]
+PASS Q-03b  [Quoting] Same, with CRLF line endings and the line break inside the quoted value
+            expected: stuck
+            actual:   A B|stuck|days=21|mgr=Mike Torres|review=[]|warn=[]
+PASS Q-04   [Quoting] Quote right after a delimiter in the middle of a row, never closed: detected, lines accounted for
+            expected: mergedLines=2, row in review, line check adds up
+            actual:   counts={"dataRows":1,"blankRows":0,"duplicateRowsMerged":0,"removedRows":0,"applications":1,"stuck":0,"onTrack":0,"closed":0,"review":1,"unassigned":1,"mergedLines":2,"wrappedLines":0,"linesAfterHeader":3}
+PASS Q-05   [Quoting] File ends without a newline inside an open quote
+            expected: Zed row present and in review; line check adds up
+            actual:   Zed Last,z@x.com,Plumber,Mike Torres,Offer Sent,2026-11-10,|review|days=null|mgr=-|review=["Row has 1 value but the file has 7 columns (fewer values than columns), so required values are missing or shifted","No status","No status date, so days in status cannot be worked out"]|warn=[] counts={"dataRows":2,"blankRows":0,"duplicateRowsMerged":0,"removedRows":0,"applications":2,"stuck":1,"onTrack":0,"closed":0,"review":1,"unassigned":1,"mergedLines":0,"wrappedLines":0,"linesAfterHeader":2} notes=["The file ends inside a quoted value, so the last row may be cut short. Check the export finished downloading.","1 row could not be read reliably (wrong number of values, or lines run together). Their hiring manager is not trusted and they are listed under \"Needs your attention\"."]
+PASS Q-06   [Quoting] CRLF, LF and CR-only give identical results and line counts
+            expected: identical
+            actual:   {"dataRows":2,"blankRows":1,"duplicateRowsMerged":0,"removedRows":0,"applications":2,"stuck":2,"onTrack":0,"closed":0,"review":0,"unassigned":1,"mergedLines":0,"wrappedLines":0,"linesAfterHeader":3} | {"dataRows":2,"blankRows":1,"duplicateRowsMerged":0,"removedRows":0,"applications":2,"stuck":2,"onTrack":0,"closed":0,"review":0,"unassigned":1,"mergedLines":0,"wrappedLines":0,"linesAfterHeader":3} | {"dataRows":2,"blankRows":1,"duplicateRowsMerged":0,"removedRows":0,"applications":2,"stuck":2,"onTrack":0,"closed":0,"review":0,"unassigned":1,"mergedLines":0,"wrappedLines":0,"linesAfterHeader":3}
+PASS Q-07   [Quoting] Quoted value followed by a space before the comma ("Smith, Joe" ,…) is not silent
+            expected: 3 candidates, or swallowed lines reported
+            actual:   apps=1 counts={"dataRows":1,"blankRows":0,"duplicateRowsMerged":0,"removedRows":0,"applications":1,"stuck":0,"onTrack":0,"closed":0,"review":1,"unassigned":1,"mergedLines":2,"wrappedLines":0,"linesAfterHeader":3} names=Smith
+PASS Q-08   [Quoting] Unquoted value that starts with a quote ("Bud" Smith) is not silent
+            expected: 2 candidates, or swallowed lines reported
+            actual:   apps=1 counts={"dataRows":1,"blankRows":0,"duplicateRowsMerged":0,"removedRows":0,"applications":1,"stuck":0,"onTrack":0,"closed":0,"review":1,"unassigned":1,"mergedLines":1,"wrappedLines":0,"linesAfterHeader":2} names=["Bud\" Smith"]
+PASS L-01   [Lines] BOM + blank lines before header + blank lines between rows + trailing blank lines + comma-only line
+            expected: dataRows=2, blankRows=5 (lines 4,6,7,9,10), line check adds up
+            actual:   {"dataRows":2,"blankRows":5,"duplicateRowsMerged":0,"removedRows":0,"applications":2,"stuck":2,"onTrack":0,"closed":0,"review":0,"unassigned":0,"mergedLines":0,"wrappedLines":0,"linesAfterHeader":7}
+FAIL L-02   [Lines] Line accounting on every repo fixture and every QA fixture
+            expected: all invariants hold
+            actual:   55 files; attention.csv: line check: 12+0+0 != 13 || E24-multiline-extra-column.csv: line check: 2+0+0 != 3
+FAIL I-01   [Identity] Same person, name typo between two rows (Ana Kim New candidate 10 Nov → Anna Kim Interview Requested 20 Nov)
+            expected: the superseded New candidate row is NOT reported as stuck (merged with a warning, or sent to review)
+            actual:   Ana Kim|stuck|days=21|mgr=Mike Torres|review=[]|warn=["Shares the email ana@x.com and job with Anna Kim; kept as separate people. Check they really are different candidates"] || Anna Kim|stuck|days=11|mgr=Mike Torres|review=[]|warn=["Shares the email ana@x.com and job with Ana Kim; kept as separate people. Check they really are different candidates"]
+PASS I-02   [Identity] Names differing only by case/spaces are merged
+            expected: 1 application
+            actual:   apps=1
+FAIL I-03   [Identity] Names differing only by accents (José Peña / Jose Pena), otherwise identical
+            expected: one entry in Mike Torres's stuck list (merged, or the second flagged instead of listed twice)
+            actual:   apps=2 MikeStuck=Jose Pena,José Peña
+PASS I-04   [Identity] Old-format saved pick (email|job, no name) is ignored safely (candidate shown as unassigned, not crash)
+            expected: candidate unassigned (pick no longer applies)
+            actual:   Jo King|stuck|days=21|mgr=-|review=[]|warn=[]
+PASS I-05   [Identity] Row choice still works for a conflict group (key includes name)
+            expected: Offer Sent used, review cleared
+            actual:   Tara Reyes|on-track|days=7|mgr=Mike Torres|review=[]|warn=[]
+PASS P-01   [Placeholders] Email "none@x.com" and manager "Nan Tbd" are real values, kept
+            expected: kept
+            actual:   email=none@x.com mgr=Nan Tbd
+FAIL P-02   [Placeholders] Job "TBD" for two rows of the same person: still recognised as a duplicate or flagged
+            expected: one listing, or "possibly the same person" warning
+            actual:   MikeStuck=2 warn=[[],[]] notes=[["No job title, so it could not be checked for duplicates"],["No job title, so it could not be checked for duplicates"]]
+PASS P-03   [Placeholders] Status literally "Unknown" → review with a reason the office manager can act on
+            expected: review
+            actual:   A B|review|days=21|mgr=Mike Torres|review=["No status"]|warn=[]
+PASS P-04   [Placeholders] Score "-" on Assessment Completed → treated as no score (warning only)
+            expected: stuck + "no score" warning
+            actual:   A B|stuck|days=21|mgr=Mike Torres|review=[]|warn=["Status is \"Assessment Completed\" but there is no assessment score"]
+PASS D-01   [Dates] UK file with 10 day-first dates and ONE month-first typo: still read day-first
+            expected: file read day-first; only the typo flagged
+            actual:   convention=dmy-suspect; 0/10 genuine UK dates sent to review; 05/11/2026 read as 2026-11-05 (stuck, 26 days)
+PASS D-02   [Dates] UK file whose dates carry a time ("25/11/2026 14:00"): same convention as without times
+            expected: convention dmy (as without times); 05/11 read as 5 Nov
+            actual:   convention=dmy; 05/11/2026 08:15 → 2026-11-05 stuck 26 days, warnings=["Date read day-first (5 Nov 2026) because this file writes dates day-first"]
+FAIL D-03   [Dates] UK file with only 1 day-first date: either-way dates are warned (decision 18) — how misleading is it?
+            expected: per decision 18: warned "check the date"
+            actual:   03/11 → P1 Q|stuck|days=null|mgr=Mike Torres|review=[]|warn=[] || 01/12 → P2 Q|stuck|days=null|mgr=Mike Torres|review=[]|warn=[]
+FAIL D-04   [Dates] US file in the first week of a month (all dates ambiguous) + 3 day-first typos: file flips to day-first
+            expected: 12/03/2026 not reported ~270 days overdue
+            actual:   convention=dmy; 12/03/2026 → P2 Q|stuck|days=271|mgr=Mike Torres|review=[]|warn=["Date read day-first (12 Mar 2026) because this file writes dates day-first"]
+PASS D-05   [Dates] Day = month (05/05/2026) is not ambiguous
+            expected: 5 May, no ambiguity warning
+            actual:   P3 Q|stuck|days=210|mgr=Mike Torres|review=[]|warn=[]
+PASS D-06   [Dates] 365-day boundary: exactly 365 days → judged; 366 → review
+            expected: 365 stuck, 366 review
+            actual:   P0 Q|stuck|days=365|mgr=Mike Torres|review=[]|warn=[] || P0 Q|review|days=null|mgr=Mike Torres|review=["Status date 30 Nov 2025 is more than a year before the report date, so it is probably wrong. Check it in Discovered"]|warn=[]
+PASS D-07   [Dates] Time suffixes on every format parse
+            expected: all 2026-11-12
+            actual:   2026-11-12, 2026-11-12, 2026-11-12, 2026-11-12, 2026-11-12
+FAIL D-08   [Dates] Year 0026 invalid; 26 → 2026; 99 → 2099 (future → review)
+            expected: null, 2026-11-12, review
+            actual:   null, 2026-11-12, stuck
+PASS R-01   [Damaged rows] Every data row ends with a trailing comma, header does not (common export quirk)
+            expected: both stuck as normal (extra value is blank)
+            actual:   A B|stuck|days=21|mgr=Mike Torres|review=[]|warn=[] || C D|stuck|days=11|mgr=Mike Torres|review=[]|warn=[]
+PASS R-02   [Damaged rows] Trailing comma on header AND rows
+            expected: stuck
+            actual:   A B|stuck|days=21|mgr=Mike Torres|review=[]|warn=[]
+PASS R-03   [Damaged rows] Header has a blank last heading, rows do not
+            expected: stuck (perhaps with a note)
+            actual:   A B|stuck|days=21|mgr=Mike Torres|review=[]|warn=[]
+PASS R-04   [Damaged rows] A row missing the (optional) manager value in the MIDDLE, score present at the end: shift detected, no bogus manager
+            expected: flagged as shifted; no manager called "Offer Sent"
+            actual:   managers=[] A B|review|days=null|mgr=-|review=["Row has 6 values but the file has 7 columns (fewer values than columns), and its values look shifted (for example a date in the status column), so it cannot be read reliably","Unknown status \"2026-11-10\": the tool has no rule for it (a typo, or a status it doesn't know yet)","Status date is in a format the tool does not recognise (\"70\")"]|warn=[]
+PASS R-05   [Damaged rows] Short row missing only the optional trailing score: accepted with a note
+            expected: stuck
+            actual:   A B|stuck|days=21|mgr=Mike Torres|review=[]|warn=[]
+PASS R-06   [Damaged rows] Optional column in the middle of the header (Score before Status Date); row missing its final value
+            expected: review (status date missing / shifted), not stuck
+            actual:   A B|review|days=null|mgr=-|review=["Row has 6 values but the file has 7 columns (fewer values than columns), so required values are missing or shifted","No status date, so days in status cannot be worked out"]|warn=["Assessment score \"2026-11-10\" is not a number"]
+PASS F-01   [Finished] Removing Rejected: Rejected rows become visible in review, not stuck, not lost
+            expected: review
+            actual:   A B|review|days=21|mgr=Mike Torres|review=["Unknown status \"Rejected\": the tool has no rule for it (a typo, or a status it doesn't know yet)"]|warn=[]
+PASS F-02   [Finished] Adding a finished status that matches an active one ("offer sent") has no effect (app.js also refuses it)
+            expected: still stuck
+            actual:   A B|stuck|days=21|mgr=Mike Torres|review=[]|warn=[]
+PASS F-03   [Finished] Added status with odd casing/spacing (" on   HOLD ") matches "On Hold" in the file
+            expected: closed
+            actual:   A B|closed|days=null|mgr=Mike Torres|review=[]|warn=[]
+PASS F-04   [Finished] Backwards check with a custom finished status: "On Hold" (finished) then "Interview Requested" later → review
+            expected: review (went backwards from a finished status)
+            actual:   A B|review|days=11|mgr=Mike Torres|review=["Status went backwards (On Hold on 10 Nov 2026, then Interview Requested on 20 Nov 2026). Could be a re-application or a data-entry mistake; check which is right (lines 2, 3)"]|warn=[]
+FAIL E-01   [Email] Manager "Mike Torres, Jr." is greeted by first name
+            expected: Hi Mike,
+            actual:   Hi Jr.,
+PASS E-02   [Email] Sample: every stuck line's next step matches its status rule; on-track sorted by days left
+            expected: all match; ordering invariants hold
+            actual:   ok
+FAIL E-03   [Email] "Open in email app" link length for 40 stuck candidates (QA D18, not in the fix list)
+            expected: < ~2,000 characters or a warning in the UI
+            actual:   7638 characters
+PASS Z-01   [Fuzz] 1,000 random messy files: invariants always hold, never throws
+            expected: 0 failures
+            actual:   0 failures
+
+core.js sha256=c238b23818b8  2026-12-15T10:50:44.665Z
+TOTAL 42 {"PASS":33,"FAIL":9}

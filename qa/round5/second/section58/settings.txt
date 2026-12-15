@@ -1,0 +1,13 @@
+﻿[
+  'To: old@example.com',
+  'Subject: Follow-up needed: 1 candidate (as of 1 Dec 2026)'
+]
+download Follow-up list - Dana Wu - 2026-12-01.pdf
+[ [ 'email', 'old@example.com' ] ]
+[
+  '3. Send emails (0 of 1 sent)',
+  'To: new@example.com',
+  'Subject: No follow-ups needed: 1 candidate on track (as of 1 Dec 2026)',
+  'Good news: none of your candidates are stuck as of 1 Dec 2026. 1 candidate is on track (listed below).',
+  'Test Reviewer'
+]

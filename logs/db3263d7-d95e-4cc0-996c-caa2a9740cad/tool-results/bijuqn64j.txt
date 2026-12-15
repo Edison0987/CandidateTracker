@@ -1,0 +1,325 @@
+      1 qa/ACCEPTANCE.md
+      1 qa/TEST-PLAN.md
+      1 qa/acceptance/baseline-before-fixes-core-6239a251aeb7.txt
+      1 qa/acceptance/expected-sample-2026-12-01-rules-md-literal.md
+      1 qa/acceptance/expected-sample-2026-12-01.md
+      1 qa/acceptance/expected-sample-2026-12-12.md
+     43 qa/acceptance/fixtures
+      1 qa/acceptance/make-fixtures.js
+      1 qa/acceptance/oracle.js
+      1 qa/acceptance/run-acceptance.js
+      1 qa/qa-probe-output-2026-12-12.txt
+      1 qa/qa-probes.js
+      1 qa/round2/ROUND2-REPORT.md
+      1 qa/round2/acceptance-runner-r2-output.txt
+      1 qa/round2/attack-output.txt
+      1 qa/round2/attack.js
+     29 qa/round2/browser
+      1 qa/round2/npm-test-output.txt
+      1 qa/round2/qa-probes-r2-output.txt
+      1 qa/round2/qa-probes-r2.js
+      1 qa/round3/ROUND3-REPORT.md
+     12 qa/round3/after-dashboard
+     15 qa/round3/after-fixes
+     35 qa/round3/browser
+      1 qa/round3/check-downloads.js
+      1 qa/round3/counts-r3.js
+      1 qa/round3/export-checks.js
+      1 qa/round3/lib.js
+      1 qa/round3/n11-check.js
+     31 qa/round3/out
+     11 qa/round3/tmp
+      1 qa/round4/ROUND4-REPORT.md
+     64 qa/round4/after-fixes
+     18 qa/round4/browser
+      8 qa/round4/files
+      1 qa/round4/hashes.txt
+     31 qa/round4/out
+      1 qa/round4/r4-core.js
+    104 qa/round4/rerun
+      1 qa/round4/rows.py
+diff --git a/decisions.md b/decisions.md
+index 12b4c64..6a8b145 100644
+--- a/decisions.md
++++ b/decisions.md
+@@ -1,6 +1,6 @@
+ # Decisions made after looking at the data
+ 
+-`rules.md` and `done.md` were written before building and are left unchanged as that record. This file lists what was decided or changed once the sample export had been examined, and why.
++`rules.md` was written before building and was left unchanged as that record until 15 Dec, when one sentence in section 5, about missing, invalid and future dates, was updated (decision 64; the original is in the git history, commit `5bc093d`). `done.md` held the definition of done written before building; on 14 Dec the product owner replaced it with a revised definition (the original is in the git history, commit `5bc093d`). This file lists what was decided or changed once the sample export had been examined, and why.
+ 
+ ## What the sample showed
+ 
+@@ -28,7 +28,7 @@
+ | 9 | Day-first dates | A slash date that is impossible month-first but valid day-first (e.g. `25/11/2026`) is flagged, not guessed. *Replaced by decision 45: a date that can only be one date is now read that way, with a note.* | Clarifies section 5 |
+ | 10 | Spelling variants of a manager | "mike torres" and "Mike Torres" are treated as one manager, using the most common spelling, and the page says so. | New |
+ | 11 | Review items in emails | Candidates needing a check are not in a manager's main list. The email has one line saying they are being checked, so the manager isn't surprised. | New |
+-| 12 | Output format | An HTML page with copyable email drafts (plus .txt and .csv downloads). The office manager must make decisions (assign managers, read flags) before sending, which a static file can't support. Runs from disk with no install, so it meets the "under 10 minutes" requirement. | Confirms done.md |
++| 12 | Output format | An HTML page with copyable email drafts (plus .txt and .csv downloads). The office manager must make decisions (assign managers, read flags) before sending, which a static file can't support. Runs from disk with no install, so it meets the "under 10 minutes" requirement. | Confirms the original done.md |
+ | 13 | Filling in missing details | After upload, a step-by-step window asks for missing statuses, missing or unreadable dates, missing assessment scores and missing hiring managers, before the manager lists are created. Each kind of detail is one screen listing every affected candidate as a table with an input per row (blank = skip), to keep clicks down; managers are grouped by job with a "set all" choice. The order is status → date → score → manager, because a filled-in status or date can make a candidate newly stuck and so newly need a manager. Typed values are used for this report only, never written to the file, marked on the candidate, and can be undone. A typed date cannot be after the report date. | Extends sections 4 and 5: manual review can now be resolved in the tool |
+ | 14 | Rows that disagree | The fix window's first screen lists every application whose rows disagree (status went backwards, two statuses on one date, two managers). The office manager picks one row per candidate or skips. The choice applies to this report only (asked again next upload), and the manager's email notes "N records found; using <status> (<date>)". Skipped ones stay in "Needs a human check" (*renamed "Needs your attention", decision 38*). | Changes decision 2: these can now be resolved in the tool, still never automatically |
+ | 15 | Identity of an application | Rows are one application only if email, job **and name** match. Shared or placeholder emails no longer merge different people; they are kept apart and flagged. Saved one-off manager picks for candidates with no email (identified by row number) are kept for the session only, and saved picks for candidates absent from exports for 30 days are forgotten. | Changes section 3 (adds the name to the composite key) |
+@@ -72,6 +72,28 @@
+ | 53 | Sending without an email account | The "Send with…" list gets a last choice, **No email account (save it)**, for a computer where nobody is signed in to Gmail or Outlook and no email app is set up. Nothing opens and nothing asks for a password: the ready email file (table picture in the message, PDF attached) and the PDF are saved to the Downloads folder, and the email is copied, so it can be pasted into any email the person is signed in to, on that computer or another (a phone, another browser), or the email file opened in an email app later. The manager is marked Sent ✓ ("Saved to Downloads"), like the other choices, with undo; with "Remember my choice" the button says **Save email**. A page with no server cannot send an email itself: some email account is always needed to press Send. Product owner, 14 Dec, after trying the tool in a browser where they were not signed in: marked Sent like the others; named "No email account (save it)"; last in the list. **Split the same day** (product owner: "where's the copy option?"): "No email account (save it)" now only saves the email file and the PDF (marked "Saved to Downloads", button **Save email**), and a sixth choice, **Copy the email + PDF**, copies the email and saves the PDF (marked "Copied", button **Copy email + PDF**). | Extends decisions 29 and 39 |
+ | 54 | Fewer steps: the tool makes some guesses | The fix window goes from 10 steps to **3 plus the summary**: 1 **Please check**, 2 **Hiring managers**, 3 **Send emails**. Each candidate the tool can't judge by itself is now one row on "Please check", with everything to fix for them in that row: missing or broken email and name, rows held back under Clashing details, missing status, missing or unreadable status date, and everything that was in "Needs your attention" (dates that could be read two ways, future or very old dates, unknown statuses, scores outside 0–100, damaged rows). If an answer brings up something new to check, the screen shows it again with a note. "Hiring managers" has the candidates with no manager, then every manager's email address. The tool now **guesses three things by itself**: (1) when rows for the same candidate and job disagree, it uses the **furthest-along status** (then the latest date). The manager's email says "2 records found that disagree; using the furthest step, Offer Sent (24 Nov 2026). Please check", including for an on-track candidate; (2) a status that is **one or two letters off** a known one (at most 15% of the word, and only when one status is clearly closest) is read as that status, with a note, so "Assessment completedd" becomes Assessment Completed but "Fired", "Selected" and "On Hold" are still asked about; (3) Assessment Completed with **no score** is judged as usual, and the email says "No score on file". These guesses are listed on the summary under **What the tool assumed for you**, with **Change** (opens Clashing details, where a row can be picked or the candidate held back), **Undo** (the status is asked about on "Please check") or **Add a score** (opens Missing scores). Multiple applications is no longer a step; it opens from the summary ("Review or delete rows") and from the page. Not guessed, as the product owner chose: missing emails and names, dates with no majority reading (decision 47), dates over a year old, and a manager from other candidates for the same job. Product owner's answers, 14 Dec: "lessen the 10 steps … let the tool do more assumptions"; chose missing score → not found, status typo → auto-correct, clashing rows → furthest step, one "Please check" screen, one "Hiring managers" screen. | Changes decisions 2 and 14 (clashing rows are no longer held unless the office chooses to), 25, 30, 37 and 52 (the steps), and 27 (a missing score is no longer asked about) |
+ | 55 | Guided tour instead of the README | A 5-step tour in the page, so the office manager doesn't need to read the README: 1 **Upload your weekly export** (the drop area), 2 **Fill in what's missing** (the menu's "Fix missing details"), 3 **Check the date and the results** (the report date bar), 4 **Send the emails** ("Send them one by one", or the "Fill them in now" box while the lists aren't made yet), 5 **Need this again?** ("Take the tour" in the menu). The page around the item is darkened and the item outlined; a small card gives one or two plain sentences, "Step N of 5", **Back**, **Next** and **Skip tour** (Esc also skips). It starts by itself on the first visit in a browser and comes in **two parts**: with no file loaded, step 1 ends with "Got it" and the tour waits; after the first upload (and its log) it carries on at step 2, whose **Open it** opens the Fix missing details window; the tour does not point at anything inside that window, and carries on at step 3 when it closes. Finish or Skip is remembered in this browser (localStorage); **Take the tour**, first item in the menu, starts it again. On a narrow screen the menu opens for the menu steps; a hidden menu is shown for those steps without changing the saved choice. Product owner's answers, 15 Dec: two parts; 5 steps; stop at the window; "Take the tour" at the top of the menu. | New |
++| 56 | Less on the screen: everything goes through the window | The page shows only the **upload area** and the **report date**; the menu shows only **⚙ Settings**. The results sections (summary boxes, No managers assigned, Needs your attention, Multiple applications, Emails to send, Everything in the file) and the other menu links are **hidden, not deleted**: the code still works out everything they showed, and the window's summary and Send screens reuse parts of it. The Fix missing details window now opens after **every** upload that can be read (before, only when something was missing). A **Continue with [file] →** button under the upload area appears after an upload; it is the only way back into the window once it is closed. A file that cannot be read still shows its message on the page. Messages in the window that pointed to the hidden sections now point to the window's own screens or to Continue. **The tour changes** (decision 55): "Take the tour" is a button at the **top right**; step 1 is still the upload area, and steps 2–5 are tips **inside the window**, each shown the first time its screen opens: Please check (the table), Hiring managers, the summary ("What the tool assumed for you"), Send emails (the Send button). Back goes back a screen in the window (from the first screen, back to step 1); Esc ends the tour without closing the window. Restarting the tour with a file loaded opens the window at its first screen; answers are kept. Product owner, 15 Dec: "remove everything in the sidebar except settings", "remove everything in the home page … except the drop the CSV export section and the date setting", "everything will go through the window", "the tour … should focus on the window", tour link "to the top right part of the page", hide rather than delete. | Changes decision 55 (tour steps and link) and decision 12 (the output is now seen in the window, not on the page) |
++| 57 | Report date inside the window | The report date, with **Change** and **Use today**, is shown in a bar at the top of **every screen** of the window (the page keeps its own; both always show the same date). Changing it recounts everything at once and updates the screen on show; the Send screen stays on the same manager with a new preview. On Please check, answers typed but not saved are kept: the screen is then not redrawn, and a line says if the new date brings up more candidates to check. On the other screens that line has a **Show them** link. Candidates listed only because of a date that was then corrected leave the list again. The "Check the date" warning for old exports shows in the window too. Emails already marked as sent keep their mark, and a message says they used the earlier date. Product owner, 15 Dec: "when i already upload the file I dont have an option to change the reporting date within the flow". | Adds to decision 56 |
++| 58 | Guide every time the page opens | The tour starts **every time the page is opened or reloaded**, not only on the first visit, and looks the same each time (dark background, five tips). A second file uploaded without reloading does not start it again. **Skip tour**, Esc and **Finish** end it until the page is next opened, and a short message says so. A new switch in ⚙ Settings, **Show the guide every time the page opens** (on by default, remembered in this browser), turns it off; "Take the tour" still starts it at any time. People who finished the tour before this change see it again. Product owner's answers, 15 Dec: every time the page opens; same look as now; skip lasts until it would next start; can be turned off in Settings. | Changes decisions 55 and 56 (the tour started by itself only until it was finished or skipped once) |
++| 59 | Guide step on the upload log | After an upload, when the log has finished, the tour now points at **Review Data** with "Your file is loaded": the tool has finished loading the file and read all N rows, lines marked "!" need a look, click Review Data to go to the next step. Review Data and the tip's **Next** do the same. The tour therefore has **6 steps** (5 when the upload log is switched off, as there is then nothing to point at). No tip shows while the file is still being read, or when it could not be read. Back from Please check returns to the log; a tour restarted with a file loaded shows the log again. Product owner, 15 Dec: "the guide should point to click on the review data … add some commentary … that the system has finished loading the data and we should proceed to the next step". | Changes decisions 55 and 56 (5 steps) |
++| 60 | Guide points to the save button | On **Please check** and **Hiring managers**, after the user clicks "Got it" on the tip, the guide points at the save button: a ring around it and a short note beside it, "Done? Click **Save and continue** to go to the next step" (it names the button as shown, e.g. Save and finish). There is no dark background and nothing to close, so boxes can still be filled in. It stays until the screen is saved, comes back on returning to the screen, and goes when the tour is skipped or finished. It is part of the same step, so the tour stays at 6. The window's **bottom bar now stays in view** while a long screen scrolls, with any error message above it. Product owner's answers, 15 Dec: right after "Got it"; ring and small note without the dark background; both screens. | Adds to decisions 56 and 59 |
++| 61 | The save pointer is the guide's own card | The blue note of decision 60 looked like another button. It is now the guide's usual **white card** ("Step 3 of 6", "When you are done: click **Save and continue** to go to the next step", Skip tour, **Got it**), **to the right of the window**, level with the save button and with an arrow to it. The ring around the button stays; there is still no dark background. If there is too little room on the right, the window moves left; on a narrow screen the card goes above the button. Got it or Esc closes the card and leaves the ring. Product owner, 15 Dec: "the message looks like another button … move it to other side and make it look like the regular interactive guide". | Changes decision 60 (look and place of the note) |
++| 62 | Guide follows the sections of a screen | After "Got it" on a screen's main tip, the white card beside the window goes on through the other parts of that screen, with an outline around the part it explains and no dark background. **Please check:** the report date; the search and fill tools. **Hiring managers:** the addresses of managers just chosen (when there are any); Email addresses. **Summary:** each hiring manager; What the tool decided; What you changed. A part's card shows when the user scrolls to it, or with **Next**, which scrolls there; if the next part is out of view the card says "There is more below". Each part is explained once, and Next also goes to any that was jumped over. "When you are done" (the button to the next screen) comes last; on the summary it points at "Next: send the emails". The ring on that button shows all the time. The summary's main tip is now the week's numbers, at the top. The tour stays at 6 steps. Every screen of the window now opens at its top. Product owner's answers, 15 Dec: these three screens (not Send emails); card at the side with a ring; both scrolling and Next; save card last. | Changes decisions 56 (summary tip), 60 and 61 (when the save card shows) |
++| 63 | Closing note and Start again | The window's last screen now opens with a note. When every email is marked as sent (or none was needed): "✓ You have completed the process", close the page or **Start again with a new file**. When some are not marked as sent it does not say completed: the title is "Almost done" and the note says how many are left. **Start again** goes back to the empty upload area: the file, the answers, the sent marks and the changed report date are cleared; managers, email addresses, rules and other settings are kept. If the file is not finished it asks first ("Yes, start again" / "No, stay here"). "Finish later" is hidden on this screen, as Close does the same. Product owner, 15 Dec: "at the end of the process there should be a note saying that you are completed with the process and it can give the user the option to start again". The agent chose: the "Almost done" wording, the question before clearing, and what is kept. | New |
++| 64 | No status date means stuck | An active candidate with **no usable status date**, in the export or typed in by the office manager, is **stuck** and goes in the hiring manager's follow-up list. This covers a date that is blank, that cannot be read (2026-02-29), that could be read two ways where the file does not show which, or that is after the report date. Before, they were held as "to check" and only named at the end of the email. **In the email:** the status date says "No date on file", or "Check date: …" with what the file says when there is a date but it cannot be used; wait time and overdue say "unknown"; the next step is the usual one for the status. No number of days is invented. They are listed **after** everyone whose days are known, and the opening line says how many there are. They are still shown on Please check, and the summary lists them under "What the tool assumed for you" with **Add the date**; once a date is typed they are judged on it (and may turn out to be on track). **Not changed:** finished candidates are never stuck; a candidate with another problem (no status, no name, a damaged row…) is still held for checking; a date more than a year old is still held as probably wrong. On `data/sample.csv` at 1 Dec 2026: 5 candidates move, from 24 stuck and 5 to check to 29 stuck and 0 to check. Product owner, 15 Dec; answers the same day: "No date on file"; at the end of the list; unreadable, future and two-way dates count the same; update rules.md. | Changes rules.md section 5 (that sentence updated) and decision 47 (two-way dates are no longer kept out of the email) |
++| 65 | Warning before sending: no hiring manager | When candidates have no hiring manager, a red bar on the **summary and every Send screen** (the last one too) says so: "10 stuck candidates have no hiring manager, so nobody will be told about them." **Choose a hiring manager** opens the Hiring managers screen. It only warns; the emails can still be sent. If other open candidates have no manager either, it says how many; if none of them is stuck, it says they are not in any email. **Sent marks:** when candidates are added to a manager's email after it was marked as sent, the mark no longer counts and the screen says "Send again: N candidates were added after you sent this email". Product owner, 15 Dec: "I'd add a clear warning before sending … with a link to fix it. Build this". The agent added the sent-mark part, because the link would otherwise let people be added to an email shown as already sent. | New |
++| 66 | The guide points out missing hiring managers | On the summary, when the red bar of decision 65 shows, the guide's first card after the week's numbers is about it: "These candidates are in no email, because the tool doesn't know who to tell. Click Choose a hiring manager to fix it now, or Next to carry on without them." For someone who skips the summary, the Send tip mentions the red bar too. Neither shows when everyone has a manager. Product owner, 15 Dec: "the interactive guide did not flag the 10 stuck candidates have no hiring manager. please add it". | Adds to decisions 62 and 65 |
++| 67 | One folder for the PDFs | The first time a PDF is to be saved, the tool asks the user to choose or create a folder (suggested: **Stuck Candidates**, in Downloads) and then saves every PDF there, plus the email file of "No email account (save it)". The same manager and report date **replaces** the old file. Emails for Outlook (desktop) and Apple Mail still go to Downloads, because they are opened from the browser's download list. A web page cannot create a folder in Downloads by itself, so the user has to choose it once; the browser may ask for permission again when the page is reopened, and if it has forgotten the folder the tool asks for it by name. "Use Downloads instead" keeps the old way, and ⚙ Settings → **Folder for the PDFs** changes it at any time. Chrome and Edge only; other browsers keep using Downloads. If saving in the folder fails (the old PDF is open, the folder was moved), the file goes to Downloads and a message says so. Cancel sends nothing and marks nothing as sent. Messages and the Gmail/Outlook steps name the folder in use. Product owner's answers, 15 Dec: pick a folder once; PDFs plus saved emails; replace the old one. | New |
++| 68 | Who fills in what is missing | "Please check" now starts with **one line per kind of problem** instead of one mixed list: no clear status date, no status, missing or broken email, no name, a score outside 0–100, a status date more than a year old. Each line says how many and who, with two choices: **Ask the hiring manager** (already picked) or **I'll fill it in**. Continue goes on; only the kinds the office chose to fill in are listed next, with their boxes, and **a box left blank is asked of the hiring manager** too. **Asked of the hiring manager means:** the candidate counts as stuck, whatever the number of days, and is in that manager's list with a short request under the name ("Please reply with the date they reached this status"). Days are shown when they are known, "unknown" when not; nobody is given a made-up number. The manager answers by email; the tool cannot read the reply, so the office updates Discovered. **Only the office can fix** a status the tool has no rule for, a damaged row, or clashing rows it chose to hold back: these are always on the next screen and stay out of the lists until fixed. The summary lists everyone passed on, with **Fill it in myself**. A candidate with no hiring manager is asked of nobody until one is chosen (decision 65's warning). The guide explains the new screen, and has one more step (7) when there is something to fill in. Product owner's answers, 15 Dec: one short screen; all the kinds offered; "Ask the hiring manager" already picked; a short request under the name. | Changes decision 54 (one "Please check" list) and decision 64 (a date more than a year old now counts as stuck too) |
++| 69 | Wording: "Leave it to the hiring manager" | The two choices of decision 68 now read **Leave it to the hiring manager** and **I'll fill it in now**. "Ask the hiring manager" sounded like something the user has to do, while the tool does it in the email, and it did not say the candidate counts as stuck. The line above the choices says so: "If you leave it to the hiring manager, the candidate is marked as stuck and the email asks for the missing details." The guide, the summary and the upload log use the same words. Not chosen: "Mark as stuck" (does not say the manager is asked) and "Mark as stuck and email the manager" (long, and sounds as if the email goes at once). Product owner, 15 Dec. | Changes the wording of decision 68 |
++| 70 | Applied again after being finished | If someone was rejected, hired or withdrawn and then has a newer active row (a later date), the newer row is used and they are active again, with a note to the hiring manager. A finished row that is newer, or on the same day, still wins. Product owner, 15 Dec, answering QA round 5 question 1. |
++| 71 | Two rows, two hiring managers: the office picks | When rows for one candidate name different hiring managers, the tool does not guess any more: the candidate is held under Please check with the managers shown beside each row, and in no email until the office picks. The summary then says who gets the email and what the other row says. A picked row that is later deleted is dropped, and the candidate is asked about again. (QA round 5 question 2, R5-6, R5-18.) |
++| 72 | Within the time limit, a missing detail does not make someone stuck | A missing or broken email, a missing name or an odd score no longer makes a candidate stuck by itself. If their status and date are known and they are still within the day limit, they stay On track, and the email asks for the detail next to their name. No status or no usable date is still stuck, because nobody can tell. This narrows decision 68. (QA round 5 question 4.) |
++| 73 | Same name and job, no email: the office is asked | When two rows share a name and job and both lack an email, they may be one person. The tool holds them for the office to type the email (so they join into one) instead of passing the question to the hiring manager, so nobody is listed twice. A single row with no email is still left to the manager. (QA round 5 question 3.) |
++| 74 | The last screen only says "completed" when it is | If some candidates are in no email (no hiring manager, or still waiting for the office), the last screen says "The emails are sent, but N candidates are in no email", not "You have completed the process". A failed copy or a blocked Gmail/Outlook window no longer marks an email as sent; it shows a note that stays. The summary names the candidates that need the office, with a Fix them button. What was typed on Please check is kept when leaving the screen. The preview is always the email that will be sent. One pick for one candidate no longer assigns the whole job. (QA round 5, R5-1 to R5-5, R5-17.) |
++| 75 | Held means held, everywhere | A candidate held for a manager pick (decision 71) is now named in no manager's email at all, not even under "Also checking" or in another job's note, until the office picks. A row set back to skip always wins over the group's "Set all" box, which now follows the rows; a job rule is saved only when every candidate in the job has the same manager. A picked row that is deleted leaves a note on the summary until the office confirms it. A new recipient address removes the sent mark, and an email that changed since it was sent says so. Two same-name rows with no email stay with the office until both are settled, and are named once in the footer. A broken address links nobody. An on-track candidate with a missing detail gets a plain subject ("Details needed for N candidates"), shows the email in the file if there is no name, and can be filled in on Please check. `rules.md` updated for decisions 70 to 74. (QA round 5 recheck.) |
++| 76 | Skip, broken addresses and deleted picks | **Skip beats a saved rule:** a candidate left on skip stays without a manager, also next week, until the office chooses one. The rule stays for the others; unticking "remember" ends it. **A broken email address identifies nobody:** it never merges rows, links two jobs or connects people. Rows with the same name and job and no usable address are asked of the office. **All or nothing:** those rows all wait until each has an answer (a real address or "Keep as is"). **A held candidate** is not named in another candidate's "shares the email" note either. **A picked row that is deleted:** the row that is left is in no email until the office clicks "That is right" on the summary. This replaces the part of decision 75 that only showed a note. (QA review of changelog 58.) |
++| 77 | Nothing carries over by row number; changed emails are not "completed" | **New file, clean start:** a manager or a skip chosen for a candidate with no valid address belongs to that file only, also when the page stays open. Choices for candidates with a real address, and job rules, are still remembered. **Rows waiting for the office** (same name and job, no valid address) are not mentioned in an email about the same person's other job. **Changed after sending:** the Send and last screens say "Changed since sent" and the email does not count as sent, until it is sent again or the office clicks "The email I sent is fine". That covers only that version; another change asks again, and a new address always needs a new send. Product owner, 15 Dec. (QA review of changelog 59.) |
+ | — | Assessment Completed wording (dropped) | The documentation agent suggested changing the next step to "Review results; call if not done", because the export can't show whether anyone already called. The product owner **dropped this for now**, 13 Dec, so the wording stays "Review results and call". Two other wording fixes from the same suggestion were applied to the README on 13 Dec: Interview Scheduled → "Check the interview date; if it has passed, record the outcome", and Hired and Withdrawn listed as finished. | No change |
+ 
+ ## Questions for the customer
+@@ -80,5 +102,5 @@
+ 2. Who is the hiring manager for Electrician roles?
+ 3. Do Rosa Lopez and Tara Reyes really have two applications each, or was a status entered by mistake?
+ 4. Can the export include a unique application ID and the date of the last contact or booked interview? Either would make "stuck" much more accurate.
+-5. Are there statuses we haven't seen (e.g. Hired, Withdrawn, On Hold)? Unknown statuses currently go to "Needs your attention", where the office can map them to a known status or add them as a new one (decision 42).
++5. Are there statuses we haven't seen (e.g. Hired, Withdrawn, On Hold)? Unknown statuses currently go to Please check, where the office can map them to a known status or add them as a new one (decision 42).
+ 6. Do hiring managers' email addresses live anywhere we could import them from?
+diff --git a/docs/NOTE-DRAFT.md b/docs/NOTE-DRAFT.md
+index 1381cde..50566d8 100644
+--- a/docs/NOTE-DRAFT.md
++++ b/docs/NOTE-DRAFT.md
+@@ -1,7 +1,5 @@
+ # What I would build next, and what could be reused
+ 
+-*Draft: about half a page. Updated 13 Dec, late evening.*
++**For this customer, next.** First, prove it on real data. Four rounds of independent QA closed every Critical and High finding, and I've sent one of its emails through Gmail myself, but every test used the sample or made-up files. I'd run it beside the office manager for two Mondays and compare it with her manual check. Then I'd remove the manual steps: pull the applicants from Discovered every Monday, and send her one link where each manager's email waits for her approval, sent from her own account. I'd also ask Discovered for two fields the export lacks, a unique application ID and the date of the last contact or booked interview. With those, "stuck" becomes a real measure instead of "the status hasn't moved", and most duplicate and clashing-row problems go away. Finally, I'd measure the Monday time saved and how many flagged candidates were actually contacted.
+ 
+-**For this customer, next.** First, I'd prove it on real data. Three rounds of independent QA closed every Critical and High finding, and I have sent one of its emails through Gmail myself, but every test used the sample and made-up files, not a real Discovered export. A tool that replaces a two-hour check has to be one the office manager can trust without re-checking, so I'd run it beside her for two Mondays and compare. Next, I'd take the manual steps away. Today she still exports a CSV, opens a page, and pastes and attaches each email. I would pull the applicant list straight from Discovered every Monday morning and email her one link. Each manager's email would sit there ready to approve and send through her own account. Sending would stay a deliberate click. I would also ask Discovered for two fields the export lacks: a unique application ID and the date of the last contact or booked interview. With those, "stuck" stops being a guess based on a status that hasn't moved and becomes a real measure, and most duplicate and conflict problems go away. Finally, I'd measure it: time spent on Mondays before and after, and how many flagged candidates were actually contacted. That would show whether the two hours really went away.
+-
+-**What could be reused for the other 200 customers.** All 200 customers export from the same product, so most of the work is the same for every one. The rules sit in a separate engine (`src/core.js`) with no page code in it. It reads messy exports: columns in any order, several date formats, duplicates and conflicting rows, and empty or very large files. It also accounts for every row. That engine and its tests carry over unchanged. What differs between customers is configuration, not code: their status names, how many days each status may wait, the suggested next step, and job → manager defaults. Today those defaults are in the code and are edited per browser. The reusable product would keep them as a per-customer settings file that Discovered's team could set up in minutes. The same applies to the "fix missing details" step (including "Needs your attention", where the office manager settles what the tool can't), the upload log, the "every line accounted for" check, the per-manager count that traces every row of the file to the email, and the email output (a picture of each list plus a full PDF). They help any customer whose data is imperfect, which is all of them. Questions from one customer, such as who to email when no manager is set, would become standard setup questions for every customer.
++**What could be reused for the other 200 customers.** They all export from the same product, so most of the work carries over. The rules live in one engine (`src/core.js`) with its own tests: it reads messy exports, settles dates, duplicates and clashing rows, and accounts for every line of the file. What changes per customer is configuration: status names, day limits, next steps and job → manager defaults. These would become a per-customer settings file that Discovered's team sets up in minutes. The fix-missing-details steps, the row-by-row count from file to email, and the picture-plus-PDF emails help every customer, because every export is imperfect.
+diff --git a/done.md b/done.md
+index 9ffda4a..6e2594f 100644
+--- a/done.md
++++ b/done.md
+@@ -1,29 +1,39 @@
+-# Definition of Done
+-
+-## Customer Problem
+-
+-The office manager currently spends approximately two hours every Monday manually reviewing applicant records, identifying candidates who need follow-up, and preparing individual reports for hiring managers.
+-
+-The goal is to eliminate most of this repetitive work while allowing the office manager to review and resolve data quality issues before sending the reports.
+-
+-## Definition of Done
+-
+-The solution is complete when the office manager can upload a weekly CSV export, review candidates requiring follow-up, resolve missing hiring manager assignments, and generate ready-to-send reports for each hiring manager.
+-
+-Each report must include the candidate's name, position, reason for being flagged, number of days in their current status where calculable, and recommended next action.
+-
+-The tool must handle missing fields, multiple date formats, duplicate records, multiple job applications, reordered columns, additional columns, empty files, and files containing more than 10,000 records.
+-
+-Data quality issues must be clearly communicated rather than silently ignored.
+-
+-All candidate data must be processed locally in the browser without requiring an external API, database, or account.
+-
+-The application must be runnable in under ten minutes using the repository's README instructions.
+-
+-The solution must be verified through automated tests and independent manual testing before submission.
+-
+-## Expected Customer Outcome
+-
+-The office manager should be able to replace the repetitive spreadsheet review process with a simple upload, review, and report-generation workflow.
+-
+-Actual time savings will need to be validated with the customer.
+\ No newline at end of file
++# Definition of Done
++
++**Revised on 14 Dec 2026 by the product owner.** This replaces the definition of done written before building (11 Dec, 23:51). That original is still in the git history: [done.md at commit 5bc093d](https://github.com/[hidden]/CandidateTracker/blob/5bc093d/done.md).
++
++These are the targets for the next version of the tool. None of them has been checked yet. Each one says how it will be checked.
++
++## Revision acceptance criteria
++
++1. **A first-time user can complete a typical Monday routine in under 5 minutes.**
++   How it is checked: someone who has never seen the tool opens the live link and uploads [data/sample.csv](data/sample.csv). They deal with whatever the tool asks and send or save every hiring manager's email. The clock runs from opening the link to the last email being sent or saved, and must stop under 5:00.
++
++2. **The primary workflow consists of no more than three stages.**
++   How it is checked: the steps from opening the tool to sending the emails are shown on screen as no more than three stages: upload, review and send. We count the stages a first-time user goes through.
++
++3. **Valid candidate records can be processed without resolving unrelated exceptions.**
++   How it is checked: upload a file in which some rows have problems, such as [tests/fixtures/messy.csv](tests/fixtures/messy.csv). The emails for candidates whose rows have no problems can be sent without first answering the questions about the other rows.
++
++4. **Records requiring attention are clearly identified and accounted for.**
++   How it is checked: every row in the file ends up in exactly one place: a manager's email, on track, finished, needs attention, or removed with a stated reason (a blank row or a duplicate). The numbers on screen add up to the number of rows in the file. This is checked with messy.csv and the files in [data/owner-tests/](data/owner-tests/).
++
++5. **Emails are reviewed before sending.**
++   How it is checked: the user can read each email in full before sending it, including the recipient, the subject and the list of candidates. Nothing is sent until the user chooses to send it.
++
++6. **No duplicate emails or incorrect recipients.**
++   How it is checked: each upload produces one email per hiring manager. Each email goes only to that manager's address and lists only that manager's candidates. This is checked by the automated tests, and by hand by comparing the emails with the raw data.
++
++7. **A one-page guide is sufficient to operate the application.**
++   How it is checked: the first-time user in point 1 is given only a guide that fits on one printed page, and gets no other help. If they have to ask a question, the guide is not yet sufficient.
++
++8. **A first-time user's completion time is recorded.**
++   How it is checked: the attempt in point 1 is written down in [evidence/](evidence/). The record gives the date, the browser, the file used, the time taken and anywhere the user got stuck. A screen recording of the attempt is kept as well.
++
++9. **Existing automated tests continue to pass.**
++   How it is checked: `npm test` passes every existing test (84 at the time of this revision) and any new ones. The output is saved to [evidence/test-output.txt](evidence/test-output.txt).
++
++10. **New raw agent session logs are preserved.**
++    How it is checked: every agent session used for the revision is copied into [logs/](logs/), unedited except that the owner's email address is hidden. The product owner keeps the fully unedited originals privately.
++
++The five-minute target is the product owner's own benchmark, not a requirement from Discovered.
+qa/round5:
+ROUND5-REPORT.md
+browser
+compare.js
+files
+hashes-start.txt
+out
+r5-core.js
+reference.js
+rerun
+second
+
+qa/round5/second:
+16321c83-e3b4-4ddc-81f3-f3a63c2b27f7
+296b5b8b-9ac1-4824-87e8-fc95ab84b8b3
+54bf94eb-125c-47e6-9207-fd8ef367ba61
+5a075306-2c18-40f8-a2d1-ae0e81a8e37b
+5a10f803-681f-446d-9812-1b6c184a1900
+66a74044-0f82-4bb7-aeb3-81242fe512ca
+6c45e343-8b5e-4b42-8f25-03a588672eba
+6da998af-e83d-4bd4-a701-c21066adbf51
+7bc22c8e-73ee-4a31-b36b-feb724c46183
+8d37ce6d-8668-4093-a3d7-724f19721834
+Follow-up email - Dana Wu - 2026-12-01.eml
+Follow-up list - Dana Wu - 2026-12-01.pdf
+Follow-up list - Dana Wu - 2026-12-02.pdf
+Follow-up list - Dana Wu - 2026-12-15.pdf
+ROUND5-REPORT.md
+assign.js
+assign.txt
+assignment-false.png
+assignment-true.png
+attention.js
+attention.txt
+audit.cjs
+audit.txt
+b660631f-fb4c-48a0-97de-8589c53f7702
+back.js
+back.txt
+bcba1dc4-c1a8-42e4-8fc8-bc3800ce9525
+case.js
+change.js
+change.txt
+conflict.js
+conflict.txt
+d54305ef-452c-4049-96c2-fe33beeb2c04
+d9a7b6b1-a47d-4b1b-9b69-2ecaab419835
+dates.js
+dates.txt
+e0a0356e-d654-427a-acb1-4adf03a993d6
+flow.js
+flow.txt
+folder.js
+folder.txt
+http.js
+http.txt
+inspect.js
+join.js
+join.txt
+later.js
+later.txt
+older.cjs
+older.txt
+recheck
+section58
+section59
+section60
+send.js
+send.txt
+speed.js
+speed.txt
+tests.txt
+tour.js
+tour.txt
+tour0.js
+typo.js
+typo.txt
+ui.cjs
+548
+# Stuck Candidates
+
+Upload the weekly applicant export from Discovered. The tool shows which candidates are stuck and writes one ready-to-send email per hiring manager.
+
+It runs in your web browser. The file you choose is never uploaded, and there is nothing to install.
+
+**Open the tool:** <https://[hidden].github.io/CandidateTracker/> (hosted on GitHub Pages). The file you choose is read only inside your browser: it is never sent to GitHub or anywhere else. Settings (managers, email addresses, rules) are saved in that browser. To try it without real data, use one of the [test files](#test-files).
+
+**Source code:** <https://github.com/[hidden]/CandidateTracker>
+
+**Reviewers:** [HOW-TO-RUN.md](HOW-TO-RUN.md) is a one-page guide to running the tool and the tests. The same guide with a screenshot of every screen is in Word: [docs/How-to-run-Stuck-Candidates.docx](docs/How-to-run-Stuck-Candidates.docx).
+
+---
+
+## For the office manager: weekly use
+
+**Setup (once):** bookmark <https://[hidden].github.io/CandidateTracker/> in your browser.
+
+**Every Monday:**
+
+1. Export last week's applicants from Discovered as a CSV file.
+2. **Open the tool** from your bookmark. It was built and tested in Chrome on Windows. The product owner also tested it by hand in **Chrome on a MacBook** and in **Microsoft Edge on Windows** (see the screen recordings under [Evidence](#evidence)). Firefox and Safari have not been tested.
+3. **Drag the CSV file onto the page**, or click **Choose file…**. The page itself only has the upload area and the report date (step 4); everything else happens in a window. First an **upload log** lists, in a few short lines, what the tool found: how many candidates, duplicates removed, missing dates or managers, and how many emails were drafted. Problems are marked **!** in amber. The last line says "Done. Every row is accounted for" only when that's true; if lines were run together by a stray quote mark it ends in amber, and if the line count doesn't add up it ends in red. Click **Review Data** when you have read it. (Untick "Show this log every time I upload a file" to skip it.)
+4. **Check the report date.** Days are counted up to this date, and it starts as today. It is shown under the upload area and again at the top of every screen of the window, with **Change** and **Use today**; changing it in one place changes it everywhere and recounts at once. If you're working from an older export, change it to the day you exported. A warning shows when the newest status date in the file is more than 7 days before the report date, or when an early date puts many status dates in the future.
+5. **Work through the window.** After every upload the tool can read, the **Fix missing details** window opens. It has **3 steps plus a summary**, shown as buttons at the top; a step with nothing to do is skipped.
+   - **1 Please check** opens with one line per kind of problem: no clear status date (blank, unreadable, could be read two ways, or after the report date), no status, a missing or broken email address, no name, a score that is not between 0 and 100, and a status date more than a year old. Each line says how many candidates and who, with two choices:
+     - **Leave it to the hiring manager** (already picked): the candidate counts as **stuck**, and the manager's email asks for the missing detail under the name, for example "Please reply with the date they reached this status". The manager answers you by email; you then update Discovered.
+     - **I'll fill it in now:** the next screen has a box for each of those candidates: a date, a status, an email, a name or a score, with **Keep as is** where the value may be right. A box left blank is left to the hiring manager too. **Fill blank status dates with**, **Fill all blank dates: month-first (US) / day-first (UK)**, a **Find a candidate** box and **Only show rows I can fix** help with long lists.
+
+     Not sure? Just click **Continue**. Some things only you can fix, and are always on the next screen: a status the tool doesn't know (**Did you mean …?**, pick one from the list, or add it as a new status) and a damaged row (**Edit this row**). Those candidates stay out of the managers' lists until they are fixed; the email only says their record is being checked.
+   - **2 Hiring managers:** first the candidates with no hiring manager, grouped by job. Use **Set all to** to give a whole job the same manager (or **+ Add a new manager…**); leave "remember" ticked and next week those candidates are assigned automatically. Below that, every hiring manager in the file with their email address, **saved** or **not saved**: type a missing one. Addresses are remembered in this browser.
+   - **Summary ("Ready to create the lists"):** this week's numbers with your changes (rows read, applications, stuck, need your attention, no manager assigned, on track, finished) and the line-count check. If anyone has no hiring manager, a **red bar** says how many stuck candidates nobody will be told about, with **Choose a hiring manager**; it stays on the Send screens too. Then **Each hiring manager: from the file to the email**, one line per manager: rows in the file − removed by you − combined ± moved = finished + being checked + on track + stuck. Then **What the tool assumed for you** (see below), with **Fill it in myself**, **Change**, **Undo** or **Add a score** on each line, and **Review or delete rows**, which opens every person with more than one row with a **Keep / Delete** switch on each row. Then **What you changed**: every answer, with **Show rows for [manager]**.
+   - **3 Send emails:** click **Next: send the emails →** on the summary. One screen per hiring manager: who it goes to, the subject and a preview. Click **Send email…** (see "Sending" below). The manager is then marked **Sent ✓** (the tool can't see your email app, so **undo** removes the mark if you didn't send it). **Next manager →** moves on, and the row of names at the top jumps to anyone. A manager with no address saved shows **Add it in step 2 (Hiring managers)**. Under the preview, **From the file to this email** gives that manager's count in one line; click it to see every row of theirs that is *not* in the stuck list, grouped by reason, with its row number as in Excel or Google Sheets. Managers whose candidates are all finished get no email, but are still listed, marked "–". If candidates are added to an email after you marked it as sent, the mark no longer counts and the tool asks you to send it again. The last screen lists who was sent and who wasn't: **You have completed the process** when every email is marked as sent, or **Almost done** with how many are left. **Start again with a new file** clears this file and your answers (it asks first if an email is not marked as sent) and keeps your managers, addresses and settings.
+
+   Fill in what you know, then click **Continue** or **Save and continue**. **← Back** returns to the previous screen with your entries kept. If something is wrong (for example a date after the report date) the row turns red and nothing is saved until you fix or clear it. **Skip everything left and go to the emails** (not on the first screen) jumps to the end. What you type is used for this report only: the export file is never changed.
+
+   **Finish later** closes the window. A **Continue with [file name] →** button then appears under the upload area and opens the window where you left it, with your answers kept. (Closing the window and uploading the file again starts over.)
+6. **What the tool decides by itself** (to keep the steps short). Each of these is listed on the summary under **What the tool assumed for you**, together with the details left to the hiring manager. The email says so too, except for a corrected status typo and a candidate judged finished, who is in no email:
+   - **Rows that disagree** (the same candidate and job on two rows, such as "Offer Sent" on 24 Nov, then "New candidate" on 30 Nov): the **furthest-along status** is used, then the latest date. The manager's email says, for example, "2 records found that disagree; using the furthest step, Offer Sent (24 Nov 2026). Please check". **Change** opens **Clashing details**, where you can pick the right row, let the tool decide, or **Hold back until I check** (the candidate then goes to Please check). Rejected, Hired and Withdrawn count as the furthest steps, so someone who was rejected and later applied again for the same job is judged finished until you click **Change**.
+   - **A status one or two letters off a known one** ("Assessment completedd"): read as that status, with a note. Only close matches are corrected; "Fired", "Selected" or "On Hold" are still asked about. **Undo** sends it back to Please check.
+   - **Assessment Completed with no score:** judged as usual, and the email says "No score on file". **Add a score** opens **Missing scores**, where you can type the score, or choose **Score not found** or **Retake needed** (which puts the candidate on the manager's list with the next step "Arrange a retake").
+
+   Not guessed: a number of days when the date is missing, missing emails and names, dates that could be read two ways when the file doesn't show which way it writes them, dates over a year old, and a manager taken from other candidates for the same job.
+7. **The tour.** A guided tour starts every time the page is opened (6 steps, or 7 when there is something to fill in): the upload area, **Review Data** on the upload log, then inside the window Please check, Hiring managers, the summary and Send emails. On the longer screens, a card beside the window explains each further section as you scroll to it or click **Next**, and the last card points at the button to the next screen. **Skip tour** (or Esc) ends it until the page is next opened. **Take the tour** at the top right starts it again, and **⚙ Settings → Guide** switches off the automatic start.
+
+**Sending.** Each email is a short table with one row per candidate, **most overdue first** ("overdue" = days past that status's limit). Candidates with no usable date come after everyone whose days are known. The table shows the **Status date** (from the export, or the date you typed in, marked with * and a one-line footnote; "No date on file" or "Check date: …" when there is no usable date, with the wait time and overdue days "unknown"), the **Total wait time** (days since that status date, so you can check it by hand), and the next step. Below it, a smaller **On track** table lists that manager's candidates who are moving normally, with how many days are left before each would count as overdue. The table is sent as a **picture** (so it looks the same in every email app), with the full list as a **PDF**. **Send email…** asks which email app you use; tick "Remember my choice" and from then on the button says, e.g., **Send with Gmail** and goes straight there; **change** picks another.
+
+- **Gmail** or **Outlook on the web:** a new message opens in a window on the **left** of the screen, with the address and subject filled in. The email (greeting and table picture) is already copied and the PDF has just been downloaded. The steps show on the **right**, with small pictures: 1 click in the message, 2 paste: **Ctrl+V** on Windows, **⌘ Cmd+V** on a Mac, or right-click → Paste (both keys are always shown, since the tool can't tell which computer you use), 3 click the paperclip and pick the PDF from **Downloads** or your chosen folder (its name is shown), 4 press Send in Gmail. **Copy the email again** and **Show Gmail again** help if something went wrong; tick "Don't show these steps again" once you know them. (A web page can't put anything on Gmail's own page, and a link can't carry a picture or a file, so these steps can't be skipped without connecting to the Google account.)
+- **Outlook (desktop app)** or **Apple Mail:** a ready email is downloaded; opening it shows a new message with the table and the PDF already attached. A one-time tip explains how to make Chrome open these files automatically (right-click the download → "Always open files of this type"), so after that one click is enough.
+- **No email account (save it)** and **Copy the email + PDF** need nothing to sign in to. The first saves the ready email (table and PDF inside) and the PDF to your chosen folder, or Downloads, to open in an email app later. The second copies the email and saves the PDF, so you can paste it (Ctrl+V or ⌘V) into any email, on this computer or another. The manager is marked "Saved to Downloads" or "Copied" (§40).
+- The picture shows up to the 40 most overdue candidates; when there are more, it says so and the PDF has everyone.
+- **Names with unusual letters:** the picture always shows names exactly. The PDF prints Western European letters exactly (including Š, Ž and Œ) but writes some others without their accent (Łukasz as Lukasz), and Chinese characters or emoji as "?". When that happens, the PDF says so at the top, and the page's message names the affected candidates.
+
+**Where the PDFs go.** The first time a PDF is saved, the tool asks you to choose a folder: click **Choose a folder…**, make a new folder called **Stuck Candidates** inside Downloads, and select it. After that the PDFs (and the email files of "No email account (save it)") go there, and saving the same manager and date again replaces the old file. **Use Downloads instead** keeps everything in Downloads, and **⚙ Settings → Folder for the PDFs** changes it later. The ready emails for Outlook (desktop app) and Apple Mail always go to Downloads. A web page can't create the folder by itself, and only Chrome and Edge have this feature; the browser may ask for permission again after the page is reopened.
+
+Nothing is ever sent automatically.
+
+### What counts as "stuck"
+
+A candidate is stuck when they have been in the same status for **more than**:
+qa/round5/second/section60/REVIEW.md

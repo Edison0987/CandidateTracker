@@ -1,0 +1,21 @@
+﻿back [
+  'Mike Torres\t17\t0\t−3\t0\t3\t0\t4\t7',
+  '1 detail filled in',
+  'Lena Lee\tHVAC Technician\tMike Torres\tStatus date → 30 Nov 2026'
+]
+skip [
+  'Mike Torres\t17\t0\t−3\t0\t3\t0\t4\t7',
+  '1 detail filled in',
+  'Lena Lee\tHVAC Technician\tMike Torres\tStatus date → 30 Nov 2026'
+]
+later [
+  'Mike Torres\t17\t0\t−3\t0\t3\t0\t4\t7',
+  '1 detail filled in',
+  'Lena Lee\tHVAC Technician\tMike Torres\tStatus date → 30 Nov 2026'
+]
+esc [
+  'Mike Torres\t17\t0\t−3\t0\t3\t0\t4\t7',
+  '1 detail filled in',
+  'Lena Lee\tHVAC Technician\tMike Torres\tStatus date → 30 Nov 2026'
+]
+invalid true 1 row needs fixing (marked in red), or clear them to skip.

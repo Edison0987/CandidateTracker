@@ -1,0 +1,1 @@
+﻿await start(null,'',true,420);log(await txt('#tour'));await click('#tourNext');await L('#file').setInputFiles(sample);await L('#logClose:visible').waitFor({timeout:12000});await wt(350);log(await txt('#tour'),await txt('#logDialog').then(x=>x.slice(-150)));await click('#tourNext');log(await txt('#tour'));await click('#tourNext');await snap();log(await txt('#saveTip'));

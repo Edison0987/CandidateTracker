@@ -1,0 +1,93 @@
+[
+ {
+  "id": "F3-1",
+  "status": "INFO",
+  "title": "In the window",
+  "expected": "a way to put a row back",
+  "actual": "body \"This week's results, with your changes2candidate rows read0applications0stuck0need your attention0no manager assigned0on track0finished (rejected, hired…)Every line of the file is accounted for: 2 lines → 2 candidate rows → 0 applications (2 rows removed by yo\" | buttons [\"Dana Wu\"] | Back true → \"Hiring managers\", keep/delete choices there: false"
+ },
+ {
+  "id": "F3-2",
+  "status": "FAIL",
+  "title": "After \"Finish later\" (or Esc)",
+  "expected": "Continue is there, to undo",
+  "actual": "{\"cont\":false,\"msg\":\"Every candidate row has been removed. Undo some of the removed rows to see the lists.\",\"toast\":\"Click \\\"Continue\\\" under the file to carry on\"}"
+ },
+ {
+  "id": "F4-1",
+  "status": "FAIL",
+  "title": "Ida's typed status (Offer Sent) is still listed somewhere it can be undone",
+  "expected": "on Please check, or in \"What you changed\"",
+  "actual": "choices [\"date: 4 have no clear status dateCy Diaz, Ed Ford, Flo Gray,\",\"email: 3 have a missing or broken email addressJo King, Jo K\",\"office: 2 need you: the tool can't read the row, or doesn't \"] | boxes for [\"Hal Ito\",\"Ray Ru\"] | 0 details filled in | Ida in changes: false"
+ },
+ {
+  "id": "F5-1",
+  "status": "PASS",
+  "title": "\"Hold back until I check\"",
+  "expected": "counted as \"need your attention\", named at the end of the email",
+  "actual": "Ready to create the lists [\"1. Please check (1 missing)\",\"2. Hiring managers (12 missing)\",\"3. Send emails\"] [\"Rosa SmithElectrician—Still no hiring manager\",\"Hana SmithElectrician—Still no hiring manager\",\"Eli GarciaElectrician—Still no hiring manager\",\"Lena LeeElectrician—Still no hiring manager\",\"Ben KimElectrician—Still no hiring manager\",\"Pia LopezElectrician—Still no hiring manager\",\"Hana NguyenElectrician—Still no hiring manager\",\"Pia LeeElectrician—Still no hiring manager\",\"Ana SmithElectrician—Still no hiring manager\",\"Rosa LopezPlumberMike TorresClashing details not resolved\"] | email: Also checking 1 record before they can be judged: Rosa Lopez (Plumber): conflicting records."
+ },
+ {
+  "id": "F6-1",
+  "status": "FAIL",
+  "title": "Esc closes the window with a typed, unsaved date",
+  "expected": "kept, or asked first",
+  "actual": "window closed: true, message \"\"; after Continue the box holds \"\""
+ },
+ {
+  "id": "T1280-1",
+  "status": "PASS",
+  "title": "Every tip on screen, nothing needed is covered; starts again after a reload",
+  "expected": "no problems",
+  "actual": "open: Step 1 of 6 Upload your weekly export → log: Step 2 of 7 Your file is loaded → 0: Step 3 of 7 Who fills in what is missing? → 1: side Step 3 of 7 The report date → 2: side Step 3 of 7 When you are done → 3: Step 4 of 7 Fill in what you know → 4: side Step 4 of 7 For long lists → 5: side Step 4 of 7 When you are done → 6: Step 5 of 7 Hiring managers → 7: side Step 5 of 7 There is more below → 8: side Step 5 of 7 Email addresses → 9: side Step 5 of 7 When you are done → 10: Step 6 of 7 This week's results → 11: side Step 6 of 7 No hiring manager → 12: side Step 6 of 7 Each hiring manager → 13: side Step 6 of 7 What the tool decided → 14: side Step 6 of 7 What you changed → 15: side Step 6 of 7 When you are done → 16: Step 7 of 7 Send the emails | problems: none | after reload [\"Step 1 of 6\",\"Upload your weekly export\",\"Got it\",true]"
+ },
+ {
+  "id": "T1920-1",
+  "status": "PASS",
+  "title": "Every tip on screen, nothing needed is covered; starts again after a reload",
+  "expected": "no problems",
+  "actual": "open: Step 1 of 6 Upload your weekly export → log: Step 2 of 7 Your file is loaded → 0: Step 3 of 7 Who fills in what is missing? → 1: side Step 3 of 7 The report date → 2: side Step 3 of 7 When you are done → 3: Step 4 of 7 Fill in what you know → 4: side Step 4 of 7 For long lists → 5: side Step 4 of 7 When you are done → 6: Step 5 of 7 Hiring managers → 7: side Step 5 of 7 Email addresses → 8: side Step 5 of 7 When you are done → 9: Step 6 of 7 This week's results → 10: side Step 6 of 7 No hiring manager → 11: side Step 6 of 7 Each hiring manager → 12: side Step 6 of 7 What the tool decided → 13: side Step 6 of 7 What you changed → 14: side Step 6 of 7 When you are done → 15: Step 7 of 7 Send the emails | problems: none | after reload [\"Step 1 of 6\",\"Upload your weekly export\",\"Got it\",true]"
+ },
+ {
+  "id": "T420-1",
+  "status": "PASS",
+  "title": "Every tip on screen, nothing needed is covered; starts again after a reload",
+  "expected": "no problems",
+  "actual": "open: Step 1 of 6 Upload your weekly export → log: Step 2 of 7 Your file is loaded → 0: Step 3 of 7 Who fills in what is missing? → 1: side Step 3 of 7 There is more above → 2: side Step 3 of 7 The report date → 3: side Step 3 of 7 When you are done → 4: Step 4 of 7 Fill in what you know → 5: side Step 4 of 7 For long lists → 6: side Step 4 of 7 When you are done → 7: Step 5 of 7 Hiring managers → 8: side Step 5 of 7 There is more below → 9: side Step 5 of 7 Email addresses → 10: side Step 5 of 7 When you are done → 11: Step 6 of 7 This week's results → 12: side Step 6 of 7 No hiring manager → 13: side Step 6 of 7 Each hiring manager → 14: side Step 6 of 7 What the tool decided → 15: side Step 6 of 7 What you changed → 16: side Step 6 of 7 When you are done → 17: Step 7 of 7 Send the emails | problems: none (the card covers \"Finish later\" until Got it: accepted in decision 61) | after reload [\"Step 1 of 6\",\"Upload your weekly export\",\"Got it\",true]"
+ },
+ {
+  "id": "T-ctl-1",
+  "status": "PASS",
+  "title": "Back goes to step 1, Next returns, Esc ends the tour and leaves the window open",
+  "expected": "yes",
+  "actual": "[\"Step 2 of 5\",\"Who fills in what is missing?\",\"Got it →\",true] → Back [\"Step 1 of 5\",\"Upload your weekly export\",\"Next →\",true] → Next [\"Step 2 of 5\",\"Who fills in what is missing?\",\"Got it →\",true] → Esc: tip null, window open true"
+ },
+ {
+  "id": "T-ctl-2",
+  "status": "PASS",
+  "title": "Skip; switched off in Settings",
+  "expected": "gone; does not start",
+  "actual": "null null"
+ },
+ {
+  "id": "N420-1",
+  "status": "PASS",
+  "title": "Fits",
+  "expected": "all ok",
+  "actual": "choices: 18-402 of 420 ok | boxes: 18-402 of 420 ok | managers: 18-402 of 420 ok | summary: 18-402 of 420 ok | send: 18-402 of 420 ok"
+ },
+ {
+  "id": "WEB-1",
+  "status": "PASS",
+  "title": "Uploading a file sends nothing anywhere",
+  "expected": "no other address",
+  "actual": "stats [\"47candidate rows read\",\"44applications\",\"29stuck\",\"0need your attention\",\"10no manager assigned\",\"11on track\",\"4finished (rejected, hired…)\"]; outside requests []"
+ },
+ {
+  "id": "ui-d-Z",
+  "status": "FAIL",
+  "title": "No errors in the page",
+  "expected": "none",
+  "actual": "Uncaught TypeError: Cannot read properties of null (reading 'addEventListener')"
+ }
+]

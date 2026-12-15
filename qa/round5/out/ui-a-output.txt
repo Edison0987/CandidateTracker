@@ -1,0 +1,86 @@
+
+=== A1: Counts shown on screen, nothing filled in, 1 Dec
+PASS A1-sample Summary boxes
+      expected: 29/0/11/4
+      actual:   29/0/11/4 | first screen "Please check" ["date: 5 have no clear status dateLena Lee, Carla Nguyen, Pia Lee, Eli Kim and 1 more [ask]"] | Every line of the file is accounted for: 47 lines → 47 candidate rows → 44 applications (1 exact duplicate row merged; 2 rows combined with another row for the same person and job). 29 stuck + 0 to check + 11 on track + 4 finished = 44. | red: 6 stuck candidates have no hiring manager, so nobody will be told about them. 4 other candidates have none either.
+PASS A1-messy Summary boxes
+      expected: 18/2/3/1
+      actual:   18/2/3/1 | first screen "Please check" ["date: 4 have no clear status dateCy Diaz, Ed Ford, Flo Gray, Gus Hill [ask]","status: 1 has no statusIda Jones [ask]","email: 3 have a missing or broken email addressJo King, Jo King, Pat Qi [ask]","office: 2 need you: the tool can't read the row, or doesn't know the status. They are on the next screen.Hal Ito, Ray Ru [-]"] | Every line of the file is accounted for: 28 lines → 27 candidate rows → 24 applications (1 exact duplicate row merged; 2 rows combined with another row for the same person and job; 1 blank row skipped). 18 stuck + 2 to check + 3 on track + 1 finished = 24. | red: 2 stuck candidates have no hiring manager, so nobody will be told about them. 1 other candidate has none either.
+PASS A1-messy-100-records Summary boxes
+      expected: 65/0/17/9
+      actual:   65/0/17/9 | first screen "Please check" ["date: 11 have no clear status dateFinn Gray, Nora West, Liam Moss, Leo Lim and 7 more [ask]","status: 1 has no statusAsh Hill [ask]","email: 3 have a missing or broken email addressCole Lake, Bea Lake, Bea Lake [ask]","name: 1 has no namenameless.test@example.com [ask]","score: 1 has a score that is not between 0 and 100Max Bell [ask]","old: 1 has a status date more than a year oldJuno West [ask]"] | Every line of the file is accounted for: 101 lines → 100 candidate rows → 91 applications (3 exact duplicate rows merged; 6 rows combined with another row for the same person and job; 1 extra line inside quoted values, such as a note typed over two lines (read as part of their row)). 65 stuck + 0 to check + 17 on track + 9 finished = 91. | red: 10 stuck candidates have no hiring manager, so nobody will be told about them. 5 other candidates have none either.
+PASS A1-messy-100-records-redownload Summary boxes
+      expected: 65/0/17/9
+      actual:   65/0/17/9 | first screen "Please check" ["date: 11 have no clear status dateFinn Gray, Nora West, Liam Moss, Leo Lim and 7 more [ask]","status: 1 has no statusAsh Hill [ask]","email: 3 have a missing or broken email addressCole Lake, Bea Lake, Bea Lake [ask]","name: 1 has no namenameless.test@example.com [ask]","score: 1 has a score that is not between 0 and 100Max Bell [ask]","old: 1 has a status date more than a year oldJuno West [ask]"] | Every line of the file is accounted for: 101 lines → 100 candidate rows → 91 applications (3 exact duplicate rows merged; 6 rows combined with another row for the same person and job; 1 extra line inside quoted values, such as a note typed over two lines (read as part of their row)). 65 stuck + 0 to check + 17 on track + 9 finished = 91. | red: 10 stuck candidates have no hiring manager, so nobody will be told about them. 5 other candidates have none either.
+PASS A1-30-records-no-hiring-managers Summary boxes
+      expected: 18/0/9/3
+      actual:   18/0/9/3 | first screen "Please check" ["date: 3 have no clear status dateIsla Morgan, Amelia Reed, Owen King [ask]"] | Every line of the file is accounted for: 30 lines → 30 candidate rows → 30 applications. 18 stuck + 0 to check + 9 on track + 3 finished = 30. | red: 18 stuck candidates have no hiring manager, so nobody will be told about them. 9 other candidates have none either.
+
+=== A5: Filling in on the 100-row file: a typed date makes someone on track; blanks are left to the manager; Back and switching both ways
+PASS A5-1 Finn Gray (Interview Requested) typed 30 Nov: on track, not asked about; the rest stay with the manager
+      expected: 64 stuck, 18 on track
+      actual:   listed 11: Finn Gray, Nora West, Liam Moss, Leo Lim, Pia Lee, Ezra Fox, Eli Kim, Luna Fox, Lena Lee, Quinn Santos, Carla Nguyen | ["100candidate rows read","91applications","64stuck","0need your attention","15no manager assigned","18on track","9finished (rejected, hired…)"]
+PASS A5-2 Back: the answer is shown, then the choice
+      expected: Finn Gray ✓; choice still on "fill"
+      actual:   Please check: Finn Gray ✓, Nora West, Liam Moss, Leo Lim, Pia Lee, Ezra Fox, Eli Kim, Luna Fox, Lena Lee, Quinn Santos, Carla Nguyen | ["date: 10 have no clear status dateNora West, Liam Moss, Leo Lim, Pia Lee and 6 more [fill]","status: 1 has no statusAsh Hill [ask]","email: 3 have a missing or broken email addressCole Lake, Bea Lake, Bea Lake [ask]","name: 1 has no namenameless.test@example.com [ask]","score: 1 has a score that is not between 0 and 100Max Bell [ask]","old: 1 has a status date more than a year oldJuno West [ask]"]
+PASS A5-3 Switch back to "Leave it to the hiring manager": the typed date is not lost silently
+      expected: typed date still used (64 stuck), or a warning
+      actual:   ["100candidate rows read","91applications","64stuck","0need your attention","15no manager assigned","18on track","9finished (rejected, hired…)"] | changes mention Finn: ["Finn GrayPlumberMike TorresStatus date → 30 Nov 2026"]
+PASS A5-4 Switch to "fill" again: the typed date is in its box
+      expected: 2026-11-30
+      actual:   Please check ["date: 10 have no clear status dateNora West, Liam Moss, Leo Lim, Pia Lee and 6 more [ask]","status: 1 has no statusAsh Hill [ask]","email: 3 have a missing or broken email addressCole Lake, Bea Lake, Bea Lake [ask]","name: 1 has no namenameless.test@example.com [ask]","score: 1 has a score that is not between 0 and 100Max Bell [ask]","old: 1 has a status date more than a year oldJuno West [ask]"] → Finn's box: 2026-11-30; rows Finn Gray ✓, Nora West, Liam Moss, Leo Lim, Pia Lee, Ezra Fox, Eli Kim, Luna Fox, Lena Lee, Quinn Santos, Carla Nguyen
+FAIL A5-5 Type a date, do not save, click Back, Continue: kept, or a warning
+      expected: the date still in the box, or a warning
+      actual:   after Back: toast "No changes" error ""; Pia Lee's box now: ""
+FAIL A5-6 Type a date, do not save, click "Skip everything left and go to the emails": kept, or a warning
+      expected: kept or warned
+      actual:   went to "Send the emails: 1 of 3", toast "No changes"; summary: ["Pia LeeCustomer Service RepMissing: a clear status date. Counted as stuck; left to Dana Wu, and the email asks for itFill it in myself","Pia LeeElectricianNo score in the export: judged as usual, and the email says \"No score on file\"Add a score"]
+
+=== A6: Only the office can fix: skip ahead; is it still shown?
+FAIL A6-1 After "Skip everything left", the summary names the rows only the office can fix
+      expected: Hal Ito (On Hold) and Ray Ru (damaged) listed
+      actual:   fill screen: Hal Ito, Ray Ru | step chips ["1. Please check (2 missing)","2. Hiring managers (5 missing)","3. Send emails"] | boxes ["27candidate rows read","24applications","18stuck","2need your attention","3no manager assigned","3on track","1finished (rejected, hired…)"] | "What you changed" ["0 details filled in","2 managers without an email address"] []
+INFO A6-2 Send screens after skipping
+      expected: the red bar or the step says something is open
+      actual:   ["1. Please check (2 missing)","2. Hiring managers (5 missing)","3. Send emails (0 of 2 sent)"] red "2 stuck candidates have no hiring manager, so nobody will be told about them. 1 other candidate has none either." | Dana Wu 11 stuck 1 to check 2 on track
+FAIL A6-3 R4-5: screen saved with both left open: the summary lists both as "Still to check", as the step chip counts them
+      expected: 2 listed
+      actual:   chips ["1. Please check (2 missing)","2. Hiring managers (5 missing)","3. Send emails"] | ["0 details filled in","4 still missing","2 managers without an email address"] ["Hal ItoOffice AssistantDana WuStill to check","Ray RuPlumberMike TorresStill no hiring manager"]
+
+=== A7: Clashes on the summary: is it clear, and does Change fix it?
+PASS A7-1 Rejected in October, applied again in November: the summary says she is in no email
+      expected: said
+      actual:   ["Ann LeePlumberRows disagree (Rejected on 5 Oct 2026, then Interview Requested on 20 Nov 2026). Used Rejected (5 Oct 2026), the furthest step: finished, so not in any emailChange"]
+FAIL A7-2 Rows naming two managers: the summary says the managers differ
+      expected: names Mike Torres and Dana Wu
+      actual:   ["Alex RiveraPlumberRows disagree (Offer Sent on 10 Nov 2026, then Interview Requested on 25 Nov 2026). Used Offer Sent (10 Nov 2026), the furthest step; the email asks the manager to checkChange"]
+INFO A7-3 Two finished statuses (Hired, then Rejected); Offer Sent then a blank status
+      expected: -
+      actual:   ["Eve OrrPlumberMissing: the status. Counted as stuck; left to Dana Wu, and the email asks for itFill it in myself","Dee PoePlumberDana WuLine 8 (Hired) combined into line 9 (Rejected)","Eve OrrPlumberDana WuLine 10 (Offer Sent) combined into line 11"]
+PASS A7-4 Change: pick the newer rows, saved, back on the summary
+      expected: both settled; Alex with Dana Wu
+      actual:   options ["Rejected · 5 Oct 2026 line 2 tool's guess Interview Requested · 20 Nov 2026 line 3 Let the tool decide (the furthest step) Hold back until I check","Offer Sent · 10 Nov 2026 · Mike Torres line 4 tool's guess Interview Requested · 25 Nov 2026 · Dana Wu line 5 Let the tool decide (the furthest step) Hold back until I check"] | after: ["Dana Wu 2 stuck / Follow-up list for Dana Wu: 2 need a next step, most overdue Alex Rivera (3 days) / From the file to this email: 6 rows in the file − 2 combined − 2 finished = 2 stuck in this email Show the 4 rows not in the stuck list","Mike Torres 1 stuck / Follow-up list for Mike Torres: 1 need a next step, most overdue Ann Lee (8 days) / From the file to this email: 4 rows in the file − 2 combined − 1 finished = 1 stuck in this email Show the 3 rows not in the stuck list"]
+FAIL A8-1 Undo on Bo Ng's typo: does it say that Cy Fox (same spelling) is undone too?
+      expected: either only Bo Ng changes, or the screen says both
+      actual:   typo lines ["Bo NgPlumberStatus \"Rejectd\" read as Rejected (it looks like a typo)Undo","Cy FoxPlumberStatus \"rejectd\" read as Rejected (it looks like a typo)Undo"] → "Please check" lists Bo Ng, Cy Fox; message "Undone. That status is now asked about under Please check"
+
+=== A9: Rows that join after answers on both (100-row style): the email has the right date
+FAIL A9-2 "What you changed" shows the date that was typed (20 Nov)
+      expected: 20 Nov 2026
+      actual:   ["Bea LakePlumberDana WuStatus date → 15 Nov 2026"]
+PASS A9-1 One Bea Lake; Offer Sent keeps 15 Nov although 20 Nov was typed for the other row
+      expected: Dana Wu 2 stuck; Offer Sent 15 Nov
+      actual:   Hiring managers "" | Dana Wu 2 stuck | Follow-up list for Dana Wu: 2 need a next step, most overdue Al Bo (22 days) | assumed ["Bea LakePlumberRows disagree (Offer Sent on 15 Nov 2026, then Interview Requested on 20 Nov 2026). Used Offer Sent (15 Nov 2026), the furthest step; the email asks the manager to checkChange"] changed ["Bea LakePlumberDana WuEmail → bea@x.com (line 2)","Bea LakePlumberDana WuEmail → bea@x.com (line 3)","Bea LakePlumberDana WuLine 2 (Interview Requested) combined into line 3 (Offer Sent)","Bea LakePlumberDana WuStatus date → 15 Nov 2026"]
+
+=== A-dup: Bea Lake twice on the 100-row file, default choice; a "Total" footer row
+PRODUCT DECISION A-dup-1 Bea Lake left to the manager
+      expected: once
+      actual:   ["Bea LakeOffice AssistantMissing: a valid email address. Counted as stuck; left to Dana Wu, and the email asks for itFill it in myself","Bea LakeOffice AssistantMissing: a valid email address. Counted as stuck; left to Dana Wu, and the email asks for itFill it in myself"]
+INFO A-dup-2 A "Total" row at the end of the export
+      expected: can be removed, or is not called a stuck candidate
+      actual:   ["date: 1 has no clear status dateTotal [ask]","status: 1 has no statusTotal [ask]","email: 1 has a missing or broken email addressTotal [ask]"] | "Remove this row" offered: false | red bar: 1 stuck candidate has no hiring manager, so nobody will be told about them.
+PASS ui-a-Z No errors in the page
+      expected: none
+      actual:   none
+
+TOTAL 24 {"PASS":13,"FAIL":7,"INFO":3,"PRODUCT DECISION":1} 2026-12-15T11:01:22.746Z

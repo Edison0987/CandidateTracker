@@ -1,6 +1,6 @@
 # Changelog
 
-All changes to the Stuck Candidates tool, in the order they were made. These are rebuilt from the raw agent session log submitted with this work (the folder had no version control, so the session log is the record). Times are local (UTC+8).
+All changes to **Pulse** (called Stuck Candidates until section 62), in the order they were made. These are rebuilt from the raw agent session log submitted with this work (the folder had no version control, so the session log is the record). Times are local (UTC+8).
 
 Each entry says what I asked for, what changed, and how it was checked. Where a change altered a rule, the matching row in [decisions.md](decisions.md) is linked. Screenshots are in [evidence/](evidence/).
 
@@ -49,12 +49,33 @@ Each entry says what I asked for, what changed, and how it was checked. Where a 
 | 40. Send with: a choice that needs no email account | 14 Dec | 84 |
 | 41. Fewer steps: 10 down to 3, and the tool makes some guesses | 14 Dec | 89 |
 | 42. Guided tour | 15 Dec | 89 |
+| 43. Less on the screen; the tour moves into the window | 15 Dec | 89 |
+| 44. Report date inside the window | 15 Dec | 89 |
+| 45. The guide shows every time the page opens | 15 Dec | 89 |
+| 46. Guide step on the upload log (Review Data) | 15 Dec | 89 |
+| 47. The guide points to the save button | 15 Dec | 89 |
+| 48. The save pointer looks like the rest of the guide | 15 Dec | 89 |
+| 49. The guide explains each section as you scroll | 15 Dec | 89 |
+| 50. Closing note and Start again | 15 Dec | 89 |
+| 51. No status date means stuck | 15 Dec | 96 |
+| 52. Warning before sending: no hiring manager | 15 Dec | 96 |
+| 53. The guide points out missing hiring managers | 15 Dec | 96 |
+| 54. One folder for the PDFs | 15 Dec | 96 |
+| 55. Who fills in what is missing | 15 Dec | 102 |
+| 56. Wording: "Leave it to the hiring manager" | 15 Dec | 102 |
+| 57. Fixes from QA round 5 | 15 Dec | 108 |
+| 58. Fixes from the QA recheck | 15 Dec | 112 |
+| 59. Fixes from the review of changelog 58 | 15 Dec | 118 |
+| 60. Fixes from the review of changelog 59 | 15 Dec | 119 |
+| 61. Submission preparation | 15 Dec | 119 |
+| 62. New name: Pulse | 15 Dec | 119 |
+| 63. Published as Pulse, with a temporary timer | 15 Dec | 119 |
 
 ---
 
 ## 0. Definitions written before building
 
-- [rules.md](rules.md) (what "stuck" means) and [done.md](done.md) (what "done" means) were written before any code. They are left unchanged as that record. Everything decided later is in [decisions.md](decisions.md).
+- [rules.md](rules.md) (what "stuck" means) and [done.md](done.md) (what "done" means) were written before any code. rules.md was left unchanged as that record until 15 Dec, when one sentence in section 5 (§51) and then parts of sections 3, 4, 5 and 7 (§58–60) were updated; the original is in the git history, commit `5bc093d`. done.md was replaced on 14 Dec by the product owner's revised definition of done; the original is in the git history (commit `5bc093d`). Everything decided later is in [decisions.md](decisions.md).
 
 ## 1. Scoping with the agent
 
@@ -1002,3 +1023,285 @@ What was done:
 - At 420 px wide: step 1 and the card fit; step 2 opens the menu and rings "Fix missing details"; after "Skip everything left and go to the emails" and closing the window, step 4 rings "Send them one by one"; step 5 opens the menu; Finish closes it.
 - 89 tests pass (the tour is page-only; `core.js` and `export.js` are unchanged by it).
 - QA's browser scripts start with a fresh browser, so the tour now appears over the page on their first load. Their clicks still work (they click elements directly), but screenshots will show it. Setting `localStorage['stuckCandidates.tourDone'] = '1'` before loading the page turns it off.
+
+## 43. Less on the screen; the tour moves into the window
+
+**Asked for:** "remove everything in the sidebar except settings" and "remove everything in the home page … except the drop the CSV export section and the date setting". I answered the agent's questions: everything goes through the window; the tour link at the top right; hide the sections rather than delete them; the tour should focus on the window ([decision 56](decisions.md)).
+
+**What changed:**
+- **Page:** only the upload area and the report date (with its "check the date" warning) are shown. The results sections are hidden with one CSS rule; their code still runs, because the window's summary and Send screens reuse parts of it. A file that cannot be read still shows its message.
+- **Menu:** only ⚙ Settings. The Settings page's button is now "← Back".
+- **The window opens after every upload** that can be read, even when nothing is missing (it then opens at the summary).
+- **Continue with [file] →** under the upload area, after an upload: reopens the window where it was left. Without it, closing the window would have meant uploading again and losing the answers.
+- **Wording:** messages that pointed to hidden parts of the page ("on the page under Emails to send", "Details you filled in", "in the menu"…) now point to the window's screens, to ← Back, or to Continue.
+- **Tour:** "Take the tour" is at the top right. Step 1 is the upload area. Steps 2–5 are tips inside the window, each shown the first time its screen opens: **Please check** (the table), **Hiring managers**, **Check what the tool decided** (the summary's "What the tool assumed for you", or its result boxes), **Send the emails** (the Send button; **Finish** ends the tour). The tip is placed inside the window so it can sit above it. **Back** takes the window back a screen and shows that screen's tip (from Please check, back to step 1). **Esc** ends the tour and leaves the window open. Restarting the tour with a file loaded opens the window at its first screen, with the answers kept.
+
+**Checked** (headless Chrome, fresh profile; no errors in the page):
+- First visit: step 1 around the upload area; Got it; uploading `data/sample.csv` and closing the log opens the window at Please check with tip 2 around the table; saving shows tip 3 (Hiring managers); Back returns to Please check with tip 2; tip 4 on the summary; "Next: send the emails" shows tip 5 around Send email…; Esc ends the tour (stored as done) and the window stays open.
+- Finish later shows the page with just the upload area, "Continue with sample.csv →" and the report date; Continue reopens the window at the Send screen; "Take the tour" at the top right restarts at step 1, and Next opens the window at Please check with tip 2.
+- 89 tests pass (page and tour only; `core.js` and `export.js` unchanged).
+
+## 44. Report date inside the window
+
+**Asked for:** "can you add the reporting date in the Fix details Window flow? … when i already upload the file I dont have an option to change the reporting date within the flow" ([decision 57](decisions.md)).
+
+**What changed:**
+- **A report date bar on every screen of the window:** the date, **Change**, **Use today** (hidden when it already is today), and the "Check the date" warning for old exports. The date bar on the page stays; the two always match.
+- **Changing it recounts at once:** the lists, the summary numbers, the managers' "stuck" counts and the email previews. The Send screen stays on the same manager.
+- **Typed answers are kept:** if something on Please check is typed but not saved, the screen is left as it is and a line says how many more candidates the new date brings up. On the other screens the line has a "Show them" link.
+- Enter in the date box does not save the screen, and a half-typed year (0202) is ignored.
+
+**Found while testing and fixed:** picking a wrong date and then correcting it left the candidates it had brought up on Please check, marked "fixed ✓". They now leave the list; answered ones stay.
+
+**Checked** (headless Chrome; `data/sample.csv` and the messy 100-row file; no errors in the page): the date changed on Please check (with and without a typed answer), Hiring managers, the summary and Send; Use today; Show them; Enter in the date box; the whole tour again. 89 tests pass (page only; `core.js` and `export.js` unchanged, and no automated test covers the window itself).
+
+## 45. The guide shows every time the page opens
+
+**Asked for:** "can we make the interactive guide appear all the time even if it is not the first time?" I answered the agent's questions: every time the page opens; the same look as now; Skip lasts until the next time; an off switch in Settings ([decision 58](decisions.md)).
+
+**What changed:**
+- The tour starts on every page open or reload. Finishing or skipping it no longer stops it for good; a short message says it shows again next time and where to switch it off.
+- **⚙ Settings → Guide → "Show the guide every time the page opens"**, on by default. Switching it off also ends a tour that is waiting for an upload.
+- The browser now stores `stuckCandidates.tourOff` ("1" = off). The old `stuckCandidates.tourDone` is no longer read, so browser test scripts must use the new one to keep the tour away.
+
+**Checked** (headless Chrome; no errors in the page): a browser that had finished the old tour sees it again; skip, then upload (no tips), then reload (starts again); all five tips to Finish; a second file without a reload (no tips); switched off and reloaded (does not start), started by hand, switched on again. 89 tests pass (page only).
+
+## 46. Guide step on the upload log (Review Data)
+
+**Asked for:** "after I upload in this part there is no interactive guide. the guide should point to click on the review data. add some commentary to it as well that the system has finished loading the data and we should proceed to the next step" ([decision 59](decisions.md)).
+
+**What changed:**
+- A new step 2, **Your file is loaded**, points at **Review Data** once the upload log has finished. Its Next button does the same as Review Data.
+- The tour is now 6 steps. With "Show this log every time I upload a file" switched off it stays 5, numbered 1 to 5.
+- Back from Please check goes to the log, and Back from the log to step 1. A tour restarted with a file loaded shows the log again.
+- **Fixed on the way:** after Back, going forward again did not show the tip of the screen you came from. It does now.
+
+**Checked** (headless Chrome; no errors in the page): no tip while the file is read; the tip when the log finishes; Review Data and Next; Back and forward at each step; restart; Esc (the log stays open and Review Data still works); an empty file (no tip), then a good one; the log switched off. 89 tests pass (page only).
+
+## 47. The guide points to the save button
+
+**Asked for:** "I want the interactive guide to point to the save and continue section to let the user know they need to click it to proceed to the next step if they are done". I answered the agent's questions: right after "Got it"; a ring and a small note, no dark background; on Hiring managers too ([decision 60](decisions.md)).
+
+**What changed:**
+- After "Got it" on Please check and Hiring managers, the save button gets a ring and a note beside it: "Done? Click Save and continue to go to the next step." Nothing is blocked or covered.
+- **The window's bottom bar stays in view** when a screen is longer than the window. Before, on a smaller screen, the save button could be out of sight below. Error messages sit just above the bar, so they stay in view too.
+
+**Checked** (headless Chrome; no errors in the page): the note and ring on both screens; date boxes usable while it shows; a date after the report date (the error shows and the note stays); changing the report date; Back; Finish later and Continue; Skip and Finish (the note goes); a narrow 420px window; every guide path of section 46 again. 89 tests pass (page only).
+
+## 48. The save pointer looks like the rest of the guide
+
+**Asked for:** "the message looks like another button. re design it move it to other side and make it look like the regular interactive guide" ([decision 61](decisions.md)).
+
+**What changed:**
+- The blue note between Back and Save is gone. The guide's white card now stands to the right of the window, with an arrow to the save button: step number, "When you are done", one sentence, Skip tour and Got it.
+- If the right side is too narrow for the card, the window moves left to make room (from about 1,150 pixels wide). On narrower screens the card goes above the button, where it can cover part of the list until Got it is clicked.
+- Esc closes the card first, not the window.
+
+**Checked** (headless Chrome; no errors in the page): both screens; 420, 1060, 1150, 1344 and 1900 pixels wide; typing dates while the card shows; a wrong date; Back; Finish later and Continue; Skip tour; Esc. 89 tests pass (page only).
+
+## 49. The guide explains each section as you scroll
+
+**Asked for:** "can you make it so that if i scroll down on a window and a new section comes up the interactive guide shows and explains that part". I answered the agent's questions: Please check, Hiring managers and the summary; a white card at the side with a ring on the section; shown by scrolling and by Next; the save card last ([decision 62](decisions.md)).
+
+**What changed:**
+- The card beside the window now explains each further section of those screens, outlined in blue, as it comes into view. Next scrolls to the next one. "There is more below" shows when the next section is out of view.
+- A section that appears later (the address boxes of managers just chosen) gets its card too.
+- On the summary the tour starts with the week's numbers at the top, and ends by pointing at "Next: send the emails".
+- Esc closes the card and leaves the window open.
+
+**Found while testing and fixed:** screens could open part-way down, at the place the last one was scrolled to; they now open at the top. A section jumped over with a quick scroll was skipped by Next; it is now offered before the last card.
+
+**Checked** (headless Chrome; no errors in the page): the sample file, the messy 100 rows and the 30 rows without managers; windows of 420, 1150, 1344 and 1920 pixels; scrolling, Next, jumping to the end and back up, adding a new manager, tour Back, Skip, Esc; the checks of sections 44 to 46 again. 89 tests pass (page only; no automated test covers the tour).
+
+## 50. Closing note and Start again
+
+**Asked for:** "at the end of the process there should be a note saying that you are completed with the process and it can give the user the option to start again" ([decision 63](decisions.md)).
+
+**What changed:**
+- The last screen opens with a green note, "✓ You have completed the process", and a **Start again with a new file** button.
+- If any email is not marked as sent, the note is amber, says how many are left, and the title is "Almost done" rather than "All done".
+- **Start again** clears the file, the answers, the sent marks and a changed report date, and returns to the empty upload area. Managers, addresses, rules and other settings stay. It asks first when the file is not finished.
+- "Finish later" is hidden on this screen (Close does the same).
+
+**Checked** (headless Chrome; no errors in the page): no email sent, both sent, and a file with no managers; Yes and No on the question; the same file uploaded again after starting over (no answers or sent marks carried over). 89 tests pass (page only).
+
+## 51. No status date means stuck
+
+**Asked for:** "I want those candidates without a status date or was not given one by the office manager to be considered stuck and must be included in the email that will be sent to the hiring manager". I answered the agent's questions: show "No date on file"; list them last; unreadable, future and two-way dates count the same; update rules.md ([decision 64](decisions.md)).
+
+**What changed:**
+- **The rule** (`src/core.js`): an active candidate with no usable status date, and nothing else to check, is stuck, with no day count.
+- **The email**, as text, table, picture and PDF: "No date on file" or "Check date: …", "unknown" for wait time and overdue, listed last, and the opening line says how many.
+- **The window:** Please check says these candidates count as stuck until a date is filled in; the summary lists them under "What the tool assumed for you" with Add the date; the upload log says the same.
+- **rules.md**, section 5: the one sentence about missing, invalid and future dates.
+
+**Tests:** 16 tests expected the old rule and were updated to the new one; 7 new ones are in `tests/undated.test.js`. 96 tests pass.
+
+**Checked** (headless Chrome; no errors in the page): the sample file (at 15 Dec: 40 stuck, 0 to check) and the messy 100 rows (75 stuck, 7 to check): the log, Please check, a date typed for one candidate (moved to on track), the summary, Add the date, each email and its picture, and an early report date.
+
+## 52. Warning before sending: no hiring manager
+
+**Asked for:** after asking who is left out of the emails when nothing is filled in, I chose the agent's suggestion: "a clear warning before sending, such as '10 stuck candidates have no hiring manager, so nobody will be told about them', with a link to fix it" ([decision 65](decisions.md)).
+
+**What changed:**
+- A red bar on the summary and the Send screens counts the stuck candidates with no hiring manager, with **Choose a hiring manager**. It shows even after "Skip everything left and go to the emails", which jumps over the summary.
+- An email marked as sent asks to be sent again when candidates are added to it afterwards; the last screen shows "Send again: list changed".
+
+**Checked** (headless Chrome; no errors in the page): the sample file (10 without a manager): skip to Send, send Dana Wu's email, follow the link, give the 10 to Dana Wu (the bar goes; her email goes from 19 to 29 stuck and asks to be sent again), send it again; the 30 rows without managers. 96 tests pass (page only).
+
+## 53. The guide points out missing hiring managers
+
+**Asked for:** "the interactive guide did not flag the 10 stuck candidates have no hiring manager. please add it" ([decision 66](decisions.md)).
+
+**What changed:** on the summary, the guide's first card after the week's numbers outlines the red bar and explains it. The Send tip mentions the bar as well, for anyone who skips the summary. Both only when someone has no hiring manager.
+
+**Checked** (headless Chrome; no errors in the page): the card, Next, the bar's button, giving the 10 a manager (the card does not come back), and skipping straight to Send. 96 tests pass (page only).
+
+## 54. One folder for the PDFs
+
+**Asked for:** "can you make it so that the PDF files are all stored in 1 folder inside the downloads folder? I want it to create its own folder and it will save it there". The agent found that a web page cannot create a folder in Downloads by itself (the browser turns "Stuck Candidates/x.pdf" into "Stuck Candidates_x.pdf"). I chose: pick a folder once; PDFs plus saved emails; replace a PDF with the same name ([decision 67](decisions.md)).
+
+**What changed:**
+- The first Send that saves a PDF asks for a folder, with the steps to create one. After that the PDFs go there without asking, and the same name is replaced, so no more (1), (2), (3).
+- ⚙ Settings → Folder for the PDFs: shows the folder, changes it, or goes back to Downloads.
+- If the browser wants permission again, the tool asks first and then carries on with the email.
+- Messages, the note under Send and the Gmail/Outlook steps say where the PDF is.
+
+**Checked** (headless Chrome; no errors in the page): choosing, cancelling, saving twice, Gmail, copy, a folder that cannot be written to, the folder forgotten, permission refused and then given, Use Downloads, Settings, a browser without this feature, Outlook desktop. On a web address the folder was remembered after a reload and the PDF in it was whole. **Not checked:** the browser's own folder window and its permission message, which an automatic test cannot click, and whether Chrome remembers the folder when the page is opened from disk (if not, the tool asks for it again). 96 tests pass (page only).
+
+## 55. Who fills in what is missing
+
+**Asked for:** "in the please check part all of the issues are combined and it may confuse the user … ask the user which issues the user will answer, which one will be automatically considered stuck … make everything easy for the user and let the tool do most of the heavy lifting". I answered the agent's questions: one short screen; status, email, name, odd score and very old date can be passed on as well as dates; "Ask the hiring manager" already picked; a short request under the name in the email ([decision 68](decisions.md)).
+
+**What changed:**
+- **Please check** opens with one line per kind of problem and two choices. With the choices as they are, Continue goes straight to Hiring managers.
+- **The boxes** are shown only for the kinds the office fills in, and for rows only it can fix.
+- **`src/core.js`**, option `askManager` (the page always uses it): candidates who only miss such details are stuck, with `asks` listing what to ask. The email, picture and PDF show the request.
+- **Summary:** "Missing: … Mike Torres is asked for it in the email", with Fill it in myself.
+- **Report date:** an early date that puts many status dates in the future is pointed out in the date bar.
+- **"Skip everything left and go to the emails"** is no longer on the first screen (Continue does that job); it is still on the next ones.
+
+**Result on the messy 100 rows:** from 75 stuck and 7 to check to 82 stuck and 0 to check.
+
+**Tests:** 6 new ones in `tests/ask-manager.test.js`; 102 pass.
+
+**Checked** (headless Chrome; no errors in the page): the messy file and the sample with the choices as they are; filling in some kinds, leaving boxes blank, Back at each step, Fill it in myself; the report date changed on the new screen; files with rows only the office can fix; the guide forwards and back; the checks of sections 45 to 54 again.
+
+## 56. Wording: "Leave it to the hiring manager"
+
+**Asked for:** "is ask the hiring manager really the correct wording? can you suggest something else". I chose the agent's suggestion ([decision 69](decisions.md)).
+
+**What changed:** "Ask the hiring manager" is now **Leave it to the hiring manager**, and "I'll fill it in" is **I'll fill it in now**, with a clearer line above them. The guide, the boxes screen, the summary and the upload log use the same words. Wording only: who is stuck and what the email asks are the same.
+
+**Checked** (headless Chrome; no errors in the page): the messy 100 rows, with and without the guide. 102 tests pass.
+
+## 57. Fixes from QA round 5
+
+**Asked for:** review the evaluation of the two QAs and fix the prioritised items. Answers to QA's questions: fix the two High and the Medium faults; the newer row wins for someone who applied again; two managers: the tool asks; a missing detail within the time limit stays On track; and, as recommended, ask for the email when two rows share a name and job, and say so when some candidates are in no email ([decisions 70 to 74](decisions.md)).
+
+**What changed:**
+- **R5-17 (High):** choosing a manager for one candidate no longer gives everyone in that job the same manager, and no job rule is saved. A job rule is made only for "Set all to", or when every candidate in the job got the same manager.
+- **R5-1 (High):** the preview is the email that will be sent: it is rebuilt every time the numbers are recalculated.
+- **R5-2:** "Sent ✓" is set only after the copy worked and the email window opened. Otherwise a red note stays on the Send screen (or a message box on the main page), and the Gmail guide's "Open Gmail" button marks it sent once the window opens.
+- **R5-3, R5-11:** the summary names candidates only the office can fix, with a **Fix them** button.
+- **R5-4:** what was typed on Please check is kept on Back, Skip everything left, Finish later and Esc. A typed mistake keeps you on the screen.
+- **R5-5:** Continue after Finish later keeps the list of answers.
+- **R5-6, R5-18:** the summary says who gets the email when rows name different managers; a picked row that is then deleted is dropped and the candidate asked about again.
+- **Questions 1 to 5:** decisions 70 to 74.
+- `src/core.js`: `furthestRow` (newer active row), `managersDiffer`, `sameNoEmail`, on-track `asks`. `src/app.js`, `index.html`: the rest.
+
+**Tests:** 6 new ones in `tests/qa-round5-fixes.test.js`; two in `tests/ask-manager.test.js` updated for decision 72; 108 pass.
+
+**Checked** (headless Chrome; no errors in the page): one pick in the sample; the preview after a new date; a refused copy, a blocked window and a working Gmail window; skipping with a candidate only the office can fix; typed dates kept on Finish later; the messy file's choices; the closing screen with candidates in no email. Not done: the other Low items in the QA report (R5-7 to R5-10, R5-12 to R5-16), the real folder window and a real email app.
+
+## 58. Fixes from the QA recheck
+
+**Asked for:** fix the six findings in `qa/round5/second/recheck/RECHECK.md`, add regression tests (also in the browser), update `rules.md` for decisions 70 to 74 and fix outdated instructions in the interface. Not pushed; returned for independent QA ([decision 75](decisions.md)).
+
+**What changed:**
+- **1 (High), explicit skip:** a row set back to skip beats the group's "Set all" box; the box follows the rows; a job rule is saved only when every candidate in the job has the same manager.
+- **2 (High), held candidate:** a candidate held for a manager pick is in nobody's email, footer or other-job note until picked (`result.held` in `src/core.js`). Office accounting is unchanged.
+- **3 (High), deleted pick:** the old answer is forgotten, and a note on the summary says the candidate's new state until the office clicks "That is right".
+- **4 (High), broken addresses:** a broken address no longer links candidates ("shares the email…").
+- **5, two rows with no email:** the second row stays with the office while the first has a typed email; the footer names the person once.
+- **6, new recipient:** the sent mark belongs to the address; a changed email (date, counts) shows a red "send it again".
+- **Decision 72 follow-up:** subject "Details needed for N candidates" when nobody is stuck; the email in the file shown for a nameless on-track candidate; these candidates can be filled in on Please check.
+- **Interface text:** the choice line, the guide and the summary no longer say that everyone with a missing detail is stuck.
+- **`rules.md`:** sections 3, 5 and 7 updated (decisions 70 to 74), with the approval of the product owner.
+
+**Tests:** 4 new in `tests/qa-round5-fixes.test.js` (112 pass); browser checks in `tests/browser/recheck-round5.js` (run by hand, 9 checks: skip kept, deleted pick, new recipient, no page errors).
+
+**Not done:** the Low items still open from the QA report; native folder window; real email apps.
+
+## 59. Fixes from the review of changelog 58
+
+**Asked for:** fix the three High findings in `qa/round5/second/section58/REVIEW.md`, with regression tests that use QA2's own cases; also the half-answered pair with no email, and the deleted pick that did not match `rules.md`. Kept local until QA has checked it ([decision 76](decisions.md)).
+
+**What changed:**
+- **1 (High), skip and a saved job rule:** skip is now stored as a choice of its own (`settings.skips`, option `skips` in `src/core.js`) and beats the rule, after Back, after a reload and with a rule from an earlier week. The rule stays for the others. ⚙ Settings shows how many candidates are on skip, with "clear".
+- **2 (High), shared-address note:** it is written after it is known who is held, and leaves held candidates out. After a pick, the candidate is an ordinary one again.
+- **3 (High), broken addresses:** one check (`idEmail`) is used for every place an email identifies someone: grouping, saved answers, "also applied for", people with several rows. The boxes where you type an email use the same check.
+- **Half-answered pair:** both rows wait for the office until both are answered. Each row says which other line needs an answer.
+- **Deleted pick:** the summary says what the row that is left contains, and the candidate is in no email until "That is right" is clicked. The message, `rules.md` and the tool now say the same.
+- **`rules.md`:** sections 3 and 4.
+
+**To know:** a candidate with a broken or missing address can only be recognised by the row number, so a manager or a skip chosen for them is not remembered next week.
+
+**Result:** the counts for the five test files are the same as in QA2's table.
+
+**Tests:** 6 new ones in `tests/qa-round5-fixes.test.js`, and the half-answered pair test changed to the new rule; 118 pass. New browser script `tests/browser/section58.js`: 20 checks that read the saved email files. QA2's own browser cases and balance check were run again from a copy, with no page errors.
+
+**Not done:** an email that changed after it was sent still counts as sent on the last screen (QA2's second workflow question, for the product owner); the remaining Low items; the real folder window; real email apps.
+
+## 60. Fixes from the review of changelog 59
+
+**Asked for:** fix the two findings in `qa/round5/second/section59/REVIEW.md`, and stop the last screen from saying "completed" while a sent email has changed. Kept local until QA has checked it ([decision 77](decisions.md)).
+
+**What changed:**
+- **59-1 (High), next file:** choices tied to a row number were left out of the stored settings but stayed in memory while the page was open, so the next file could pick them up. Every new file and Start again now clear them (`forgetRowChoices` in `src/app.js`), for managers and for skips. Choices for real addresses and job rules stay.
+- **59-2 (Medium), other-job note:** rows still waiting for the office are left out of "Also applied for" (`otherJobNotes` in `src/core.js`).
+- **Changed after sending:** the same comparison is used on the Send screen, the step counter and the last screen. The last screen names the managers and offers Review. On the Send screen, send again or click "The email I sent is fine". Start again asks first.
+- **Wording:** the summary and last screen say such candidates are "in no manager's list", because a manager's email may say that a record is being checked.
+
+**Tests:** 1 new in `tests/qa-round5-fixes.test.js` (119 pass). New browser script `tests/browser/section59.js`, 29 checks: broken and blank addresses, with Start again and with a direct upload, reading the saved email; a real address still remembered; the other-job note; changed, accepted, changed again, sent again, back to the sent version, new sign-off, new address. The two earlier browser scripts still pass (20 and 10). QA2's own cases for these findings and their balance check were run again from a copy.
+
+**Not done:** the remaining Low items; the real folder window; real email apps.
+
+## 61. Submission preparation
+
+**Asked for:** QA2 passed the build of section 60 ([review](qa/round5/second/section60/REVIEW.md)). Refresh the test evidence and the session logs, keep the known limitations, and leave QA scratch files out of the package. **No change to the tool.**
+
+**What changed:**
+- [evidence/test-output.txt](evidence/test-output.txt): the full run, 119 of 119.
+- [logs/](logs/): copied again, and QA2's Codex session added. Private details are hidden; [logs/README.md](logs/README.md) lists every edit.
+- `.gitignore`: browser profiles and raw downloads in `qa/round5/` are left out. The reports and every file they link to are kept.
+
+**Still open in this build** (known, and accepted for the submission):
+- **From QA round 5, not worked on:** deleting every row leaves a dead end until you start again (R5-8); Undo on one typo undoes everyone with that spelling, without saying so (R5-9); "What you changed" can show another row's date when two rows join (R5-10); a newer row with a blank status is used over an older row with a status (R5-12); a "Total" row at the end of the export counts as a candidate (R5-13); the step numbers count different things (R5-15); 12,000 rows with thousands of problems take 2 to 5 seconds on some screens (R5-16).
+- **From earlier rounds:** the items QA round 5 lists as "Still there" in section 5 of its [report](qa/round5/ROUND5-REPORT.md), except those fixed in sections 57 to 60 (R3-4, R3-6, R3-7, R4-5 and R4-6).
+- **Not tested by anyone:** the browser's own folder window, opening the saved email in Outlook or Apple Mail, Firefox and Safari, and this build on the live page.
+- **Not done yet:** a timed trial by a first-time user (`done.md` 1, 7 and 8).
+- The other limits are in [docs/KNOWN-LIMITATIONS.md](docs/KNOWN-LIMITATIONS.md). (It was brought up to date with sections 57 to 62 later the same evening.)
+
+## 62. New name: Pulse
+
+**Asked for:** "let's rebrand the whole project, the name of this system is Pulse", with a simple logo, today's line beside the name, and new web addresses at the next push ([decision 78](decisions.md)).
+
+**What changed:**
+- **Page:** the name and a small heartbeat-line logo at the top, and the same icon in the browser tab. Both are inside `index.html`, so nothing is loaded from elsewhere.
+- **PDF folder:** the tool suggests a folder called "Pulse". A folder already chosen stays in use.
+- **Not changed:** rules, emails, file names, colours and layout. Settings saved in the browser keep working, because their stored names are the same.
+- **Documents:** the README, the guides and `docs/` use the new name and links (documentation agent, the same evening).
+- **QA:** QA2 checked the renamed build and passed it ([review](qa/round5/second/pulse/REVIEW.md)).
+- **Still to do:** rename the GitHub repository at the next push; the new links work only after that.
+
+## 63. Published as Pulse, with a temporary timer
+
+**Asked for:** "push it to github including the timer, because i will need to test Pulse on my macbook".
+
+**What changed:**
+- **GitHub:** the repository is now <https://github.com/Edison0987/Pulse> and the tool is at <https://edison0987.github.io/Pulse/>. The old live link no longer works.
+- **Temporary timer** ([decision 79](decisions.md)): <https://edison0987.github.io/Pulse/index-timer.html> is the same page with a timer for recordings. To remove it, delete `index-timer.html` and `temp-timer.js`.
+- **Evidence and logs:** refreshed.
+
+**No change to Pulse itself:** the build is the one QA2 passed in section 62.

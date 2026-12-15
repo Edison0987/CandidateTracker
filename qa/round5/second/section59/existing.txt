@@ -1,0 +1,14 @@
+﻿created { electrician: { job: 'Electrician', manager: 'Dana Wu' } }
+back Hiring managers true
+skip   true
+{ electrician: { job: 'Electrician', manager: 'Dana Wu' } } [
+  'no manager assigned',
+  'Dana Wu\t20\t0\t0\t+9\t1\t0\t7\t21',
+  'Rosa Smith\tElectrician\t—\tStill no hiring manager'
+]
+fresh upload 
+saved { electrician: { job: 'Electrician', manager: 'Dana Wu' } } [
+  'no manager assigned',
+  'Dana Wu\t20\t0\t0\t+9\t1\t0\t7\t21',
+  'Rosa Smith\tElectrician\t—\tStill no hiring manager'
+]

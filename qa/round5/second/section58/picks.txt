@@ -1,0 +1,29 @@
+﻿single  [ 'Dana Wu', '', '', '', '', '', '', '', '', '' ]
+[
+  '6 stuck candidates have no hiring manager, so nobody will be told about them. 3 other candidates have none either.',
+  'Dana Wu\t20\t0\t0\t+1\t1\t0\t5\t15'
+] [ {} ]
+all Dana Wu [
+  'Dana Wu', 'Dana Wu',
+  'Dana Wu', 'Dana Wu',
+  'Dana Wu', 'Dana Wu',
+  'Dana Wu', 'Dana Wu',
+  'Dana Wu', 'Dana Wu'
+]
+[ 'Dana Wu\t20\t0\t0\t+10\t1\t0\t8\t21' ] [ { electrician: { job: 'Electrician', manager: 'Dana Wu' } } ]
+except  [
+  '',        'Dana Wu',
+  'Dana Wu', 'Dana Wu',
+  'Dana Wu', 'Dana Wu',
+  'Dana Wu', 'Dana Wu',
+  'Dana Wu', 'Dana Wu'
+]
+[ 'Dana Wu\t20\t0\t0\t+9\t1\t0\t7\t21' ] [ {} ]
+manual Dana Wu [
+  'Dana Wu', 'Dana Wu',
+  'Dana Wu', 'Dana Wu',
+  'Dana Wu', 'Dana Wu',
+  'Dana Wu', 'Dana Wu',
+  'Dana Wu', 'Dana Wu'
+]
+[ 'Dana Wu\t20\t0\t0\t+10\t1\t0\t8\t21' ] [ { electrician: { job: 'Electrician', manager: 'Dana Wu' } } ]

@@ -40,12 +40,12 @@ test('sample export: counts and nothing dropped', () => {
   assert.equal(r.fatal, null);
   assert.deepEqual(r.counts, {
     dataRows: 47, blankRows: 0, duplicateRowsMerged: 1, removedRows: 0, applications: 44,
-    stuck: 23, onTrack: 10, closed: 4, review: 7,
+    stuck: 28, onTrack: 10, closed: 4, review: 2,   // the 5 without a status date are stuck (decision 64)
     unassigned: 10,            // 6 stuck/to check + 4 on track, all Electrician
     mergedLines: 0, wrappedLines: 0, linesAfterHeader: 47
   });
   assertNothingDropped(r);
-  assert.deepEqual(r.managers.map((m) => [m.name, m.stuck.length]), [['Dana Wu', 13], ['Mike Torres', 5]]);
+  assert.deepEqual(r.managers.map((m) => [m.name, m.stuck.length]), [['Dana Wu', 15], ['Mike Torres', 7]]);
 });
 
 test('sample export: reading facts for the upload log add up', () => {
@@ -89,12 +89,14 @@ test('sample export: backwards status moves go to review, not to a manager list'
   assert.equal(find(r, 'Rosa Lopez', 'HVAC Technician').outcome, 'stuck');
 });
 
-test('sample export: missing dates go to review with no invented day count', () => {
+test('sample export: missing dates count as stuck, with no invented day count (decision 64)', () => {
   const r = run('data/sample.csv');
   for (const name of ['Lena Lee', 'Carla Nguyen', 'Pia Lee', 'Quinn Santos']) {
     const app = r.applications.find((a) => a.name === name && !a.dateRaw);
-    assert.equal(app.outcome, 'review', name);
+    assert.equal(app.outcome, 'stuck', name);
+    assert.equal(app.undated, true, name);
     assert.equal(app.daysInStatus, null, name);
+    assert.equal(app.overdueDays, null, name);
   }
 });
 
@@ -103,7 +105,7 @@ test('sample export: all Electrician rows have no manager and are listed as unas
   assert.ok(r.unassigned.length > 0);
   assert.ok(r.unassigned.every((a) => a.job === 'Electrician'));
   assert.ok(r.unassigned.some((a) => a.outcome === 'on-track'), 'on-track candidates with no manager are listed, not just counted');
-  assert.ok(r.unassigned.some((a) => a.outcome === 'review'), 'review items without a manager are listed too');
+  assert.ok(r.unassigned.some((a) => a.undated), 'candidates without a date or a manager are listed too');
 });
 
 test('sample export: score/status mismatches are flagged without changing the verdict', () => {
@@ -162,7 +164,7 @@ test('report date defaults to today and can be changed', () => {
   assert.equal(Core.isoDate(today), `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`);
   const early = run('data/sample.csv', { reportDate: '2026-11-20' });
   assert.equal(find(early, 'Kai Lopez').daysInStatus, 10);
-  assert.equal(find(early, 'Tara Smith').outcome, 'review', 'a date after the report date is flagged, not counted');
+  assert.equal(find(early, 'Tara Smith').undated, true, 'a date after the report date is never counted in days');
 });
 
 // ---------------------------------------------------------------- dates
@@ -207,13 +209,15 @@ test('messy file: problems go to review with a plain reason', () => {
   // 25/11/2026 in a month-first file can only be 25 Nov: read, with a note (decision 45).
   assert.notEqual(find(r, 'Di Evans').outcome, 'review');
   assert.match(find(r, 'Di Evans').notes.join(' '), /read as 25 Nov 2026/);
-  assert.match(reason('Ed Ford'), /not a real date/);
-  assert.match(reason('Flo Gray'), /does not recognise/);
-  assert.match(reason('Gus Hill'), /after the report date/);
+  // No usable date: stuck, with the plain reason kept (decision 64).
+  assert.match(find(r, 'Ed Ford').dateIssue.text, /not a real date/);
+  assert.match(find(r, 'Flo Gray').dateIssue.text, /does not recognise/);
+  assert.match(find(r, 'Gus Hill').dateIssue.text, /after the report date/);
+  for (const n of ['Ed Ford', 'Flo Gray', 'Gus Hill']) assert.ok(find(r, n).outcome === 'stuck' && find(r, n).undated, n);
   assert.match(reason('Hal Ito'), /Unknown status "On Hold"/);
   assert.match(reason('Ida Jones'), /No status/);
   assert.match(reason('Ned Oh'), /Conflicting rows.*do not show which is current/);
-  for (const n of ['Ed Ford', 'Flo Gray', 'Gus Hill', 'Hal Ito', 'Ida Jones', 'Ned Oh']) {
+  for (const n of ['Hal Ito', 'Ida Jones', 'Ned Oh']) {
     assert.equal(find(r, n).outcome, 'review', n);
   }
   // Rejected with no date is still simply closed (no date needed)
@@ -275,7 +279,7 @@ test('manual assignment and job defaults fill blanks but never override the file
   assert.equal(find(withJob, 'Ben Kim').assignedManager, 'Sam Ortiz');
   assert.equal(find(withJob, 'Ben Kim').managerSource, 'job-default');
   assert.equal(find(withJob, 'Kai Lopez').assignedManager, 'Dana Wu', 'file value kept');
-  assert.ok(withJob.managers.some((m) => m.name === 'Sam Ortiz' && m.stuck.length === 5));
+  assert.ok(withJob.managers.some((m) => m.name === 'Sam Ortiz' && m.stuck.length === 6));
 
   const one = run('data/sample.csv', { assignments: { [ben.key]: 'Dana Wu' }, jobDefaults: { electrician: 'Sam Ortiz' } });
   assert.equal(find(one, 'Ben Kim').assignedManager, 'Dana Wu', 'one-off pick beats job default');
@@ -285,9 +289,9 @@ test('manual assignment and job defaults fill blanks but never override the file
 // ---------------------------------------------------------------- corrections
 test('corrections fill missing fields without touching the file, and change the verdict', () => {
   const base = run('data/sample.csv');
-  const carla = find(base, 'Carla Nguyen');           // Interview Scheduled, no date -> review
+  const carla = find(base, 'Carla Nguyen');           // Interview Scheduled, no date -> stuck, days unknown
   const rosa = find(base, 'Rosa Lopez', 'HVAC Technician'); // Assessment Completed, no score
-  assert.equal(carla.outcome, 'review');
+  assert.equal(carla.undated, true);
 
   const fixed = run('data/sample.csv', {
     overrides: {
@@ -297,13 +301,14 @@ test('corrections fill missing fields without touching the file, and change the 
   });
   const carla2 = find(fixed, 'Carla Nguyen');
   assert.equal(carla2.outcome, 'stuck');
+  assert.equal(carla2.undated, false);
   assert.equal(carla2.daysInStatus, 11);
   assert.deepEqual(carla2.corrected, ['status date']);
   assert.equal(carla2.original.dateRaw, '', 'what the file said is kept');
   const rosa2 = find(fixed, 'Rosa Lopez', 'HVAC Technician');
   assert.equal(rosa2.scoreRaw, '77');
   assert.ok(!rosa2.warnings.some((w) => /no assessment score/.test(w)), 'warning gone once a score is given');
-  assert.equal(fixed.counts.review, base.counts.review - 1);
+  assert.equal(fixed.counts.stuck, base.counts.stuck, 'stuck before and after, now with a day count');
   assertNothingDropped(fixed);
   // other candidates untouched
   assert.deepEqual(find(fixed, 'Kai Lopez').corrected, []);
@@ -320,7 +325,7 @@ test('corrections: missing status can be filled in', () => {
   assert.deepEqual(ida2.corrected, ['status']);
   // an invalid typed date is ignored rather than guessed
   const bad = run('tests/fixtures/messy.csv', { overrides: { [find(base, 'Flo Gray').key]: { date: 'soon' } } });
-  assert.equal(find(bad, 'Flo Gray').outcome, 'review');
+  assert.equal(find(bad, 'Flo Gray').undated, true);
 });
 
 test('rows that disagree: offered as choices, and the picked row is used', () => {
@@ -434,7 +439,7 @@ test('"also applied for" names the other job, its manager and where it stands', 
   assert.deepEqual(Core.otherJobNotes(ivan), ['Also applied for Office Assistant (Dana Wu · Assessment Completed, 5 days)']);
   const lena = r.applications.find((a) => a.name === 'Lena Lee' && a.job === 'Plumber');
   assert.deepEqual(Core.otherJobNotes(lena), [
-    'Also applied for HVAC Technician (Mike Torres · record being checked)',
+    'Also applied for HVAC Technician (Mike Torres · Interview Requested, no clear status date)',
     'Also applied for Electrician (no hiring manager yet · Interview Scheduled, 11 days)'
   ]);
 });
@@ -474,12 +479,12 @@ test('email: compact table (HTML) and one line per candidate (plain text), most 
   const mike = r.managers.find((m) => m.name === 'Mike Torres');
   const em = Core.buildEmail(mike, r.reportDate, { to: 'mike@example.com', signature: 'Office' });
   assert.equal(em.to, 'mike@example.com');
-  assert.equal(em.subject, 'Follow-up needed: 5 candidates (as of 1 Dec 2026)');
+  assert.equal(em.subject, 'Follow-up needed: 7 candidates (as of 1 Dec 2026)');
   // plain text: short lines in overdue order
-  assert.match(em.body, /^Hi Mike,\n\n5 candidates need a next step, most overdue first/);
+  assert.match(em.body, /^Hi Mike,\n\n7 candidates need a next step, most overdue first \(as of 1 Dec 2026\)\. 2 have a missing or unclear status date and are listed last\./);
   assert.match(em.body, /\n1\. Kai Brown \(Plumber\) \| Interview Requested since 11 Nov 2026, 20d, 17d overdue \| Get the interview booked\n/);
   assert.match(em.body, /\n2\. Rosa Lopez \(HVAC Technician\) \| Assessment Completed since 12 Nov 2026, 19d, 17d overdue \| Review results and call\n {3}Note: No score on file; Also applied for Plumber \(Mike Torres · record being checked\)\n/);
-  assert.match(em.body, /Also checking 4 records before they can be judged: Lena Lee \(HVAC Technician\): date missing or unreadable; Carla Nguyen \(HVAC Technician\): date missing or unreadable; Rosa Lopez \(Plumber\): conflicting records; Tara Reyes \(HVAC Technician\): conflicting records\./);
+  assert.match(em.body, /Also checking 2 records before they can be judged: Rosa Lopez \(Plumber\): conflicting records; Tara Reyes \(HVAC Technician\): conflicting records\./);
   assert.match(em.body, /Thanks,\nOffice\n$/);
   // One line per candidate (+ a note line where needed) plus a fixed handful of greeting/heading lines.
   const noteLines = (em.body.match(/\n {3}Note:/g) || []).length;
@@ -488,7 +493,7 @@ test('email: compact table (HTML) and one line per candidate (plain text), most 
   assert.match(em.html, /<table[^>]*>/);
   assert.match(em.html, /<th[^>]*>Overdue by<\/th>/);
   const firstTable = em.html.split("</table>")[0];
-  assert.equal((firstTable.match(/<tr>/g) || []).length, 1 + 5, "stuck table: header + 5 rows");
+  assert.equal((firstTable.match(/<tr>/g) || []).length, 1 + 7, "stuck table: header + 7 rows");
   // On track: listed below the stuck table, least time left first.
   assert.match(em.body, /2 other candidates are on track \(listed below, no action needed yet\)/);
   assert.match(em.body, /On track \(no action needed yet\):\n- Hana Lopez \(HVAC Technician\) \| Send Assessment since 25 Nov 2026, 6d, 1 day left\n- Ivan Santos \(Plumber\) \| Interview Scheduled since 25 Nov 2026, 6d, 1 day left\n/);

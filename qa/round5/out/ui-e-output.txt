@@ -1,0 +1,34 @@
+
+=== OUT: Every manager on four files: email text, attached PDF and picture against the independent reference
+PASS OUT-sample All of their stuck candidates, nobody else's, the same in every output
+      expected: 0 problems
+      actual:   Dana Wu 15 stuck, Follow-up needed: 15 candidates (as of 1 Dec 2026) | Mike Torres 8 stuck, Follow-up needed: 8 candidates (as of 1 Dec 2026) || 0 problems
+PASS OUT-messy All of their stuck candidates, nobody else's, the same in every output
+      expected: 0 problems
+      actual:   Dana Wu 11 stuck, Follow-up needed: 11 candidates (as of 1 Dec 2026) | Mike Torres 5 stuck, Follow-up needed: 5 candidates (as of 1 Dec 2026) || 0 problems
+PASS OUT-messy-100-records All of their stuck candidates, nobody else's, the same in every output
+      expected: 0 problems
+      actual:   Chris Morgan 2 stuck, Follow-up needed: 2 candidates (as of 1 Dec 2026) | Dana Wu 29 stuck, Follow-up needed: 29 candidates (as of 1 Dec 2026) | Mike Torres 24 stuck, Follow-up needed: 24 candidates (as of 1 Dec 2026) || 0 problems
+PASS OUT-attention All of their stuck candidates, nobody else's, the same in every output
+      expected: 0 problems
+      actual:   Dana Wu 5 stuck, Follow-up needed: 5 candidates (as of 1 Dec 2026) | Mike Torres 2 stuck, Follow-up needed: 2 candidates (as of 1 Dec 2026) | Lisa Park – none || 0 problems
+
+=== S1: Answers from the summary: Fill it in myself, Add a score, Retake, Score not found
+PASS S1-1 Both open the right boxes and the answers show on the summary
+      expected: yes
+      actual:   scores for ["Rosa Lopez","Pia Lee"] → ["Rosa LopezHVAC TechnicianMike TorresRetake needed","Pia LeeElectrician—Score → 88"] | "Fill it in myself" lists ["Lena Lee","Carla Nguyen","Pia Lee","Eli Kim","Quinn Santos"] → then "Hiring managers"
+
+=== S2: A manager's address changed after their email was marked as sent
+FAIL S2-1 A hint that it went to the old address
+      expected: hint
+      actual:   To: new@x.com | Subject: Follow-up neede | Copy email + PDFchangeSent ✓ Copied, 7:03 PM undo
+
+=== S3: The same person, a detail changed after sending (status fixed under Change)
+FAIL S3-1 R3-6: the list itself changed (two people moved from stuck to on track)
+      expected: hint
+      actual:   Mike Torres 8 stuck 3 on track → Mike Torres 7 stuck 4 on track | Copy email + PDFchangeSent ✓ Copied, 7:03 PM undo
+PASS ui-e-Z No errors in the page
+      expected: none
+      actual:   none
+
+TOTAL 8 {"PASS":6,"FAIL":2} 2026-12-15T11:03:47.447Z

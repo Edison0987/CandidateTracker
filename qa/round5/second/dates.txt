@@ -1,0 +1,42 @@
+﻿preview Dana Wu
+Dana Wu 5 stuck
+To: dana@example.com
+Subject: Follow-up needed: 5 candidates (as of 1 Dec 2026)
+Save email
+change
+Not sent yet
+
+Hi Dana,
+
+5 candidates need a next step, most overdue first (as of 1 Dec 2026). For 4 of them we are missing details: please reply with what is asked for under the name. If a status is out of date, just let me know.
+
+Thanks,
+
+From the file to this email: 6 rows in the file − 1 finished = 5 stuck in this email Show the 1 row not in the stuck list
+
+Clicking Send marks the email as sent: the tool cannot see your email app, so use undo if you did not send it. Sent marks are for this report only.
+download Follow-up email - Dana Wu - 2026-12-01.eml
+download Follow-up list - Dana Wu - 2026-12-01.pdf
+inline matches preview true
+[ 967, 790, 162708, 5796 ]
+pdf identical true
+Hi Dana,
+
+5 candidates need a next step, most overdue first (as of 1 Dec 2026). For 4 of them we are missing details: please reply with what is asked for under the name. If a status is out of date, just let me know.
+
+1. Name0 (Tech) | Offer Sent since 1 Nov 2026, 30d, 23d overdue | Chase the offer decision
+2. Name1 (Tech) | Offer Sent, no date on file, waiting time unknown | Chase the offer decision
+   Note: Please reply with the date they reached this status
+3. Name2 (Tech) | Offer Sent, check date: 2026-02-29, waiting time unknown | Chase the offer decision
+   Note: Please reply with the correct status date
+4. Name3 (Tech) | Offer Sent, check date: 11/12/2026, waiting time unknown | Chase the offer decision
+   Note: Please reply with the correct status date
+5. Name4 (Tech) | Offer Sent, check date: 12 Dec 2026, waiting time unknown | Chase the offer decision
+   Note: Please reply with the correct status date
+
+Thanks,
+
+The list is in the attached PDF.
+
+he offer decision 3 Name2 a2@example.com Please reply with the correct status date Tech Offer Sent Check date: 2026-02-29 unknown unknown Chase the offer decision 4 Name3 a3@example.com Please reply with the correct status date Tech Offer Sent Check date: 11/12/2026 unknown unknown Chase the offer decision 5 Name4 a4@example.com Please reply with the correct status date Tech Offer Sent Check date: 12 Dec 2026 unknown unknown Chase the offer decision Follow-up list: Dana Wu As of 1 Dec 2026 · 5 need a next step Need a next step (most overdue first) # Candidate Job Status Status date Total wait time Overdue by Next step 1 Name0 a0@example.com Tech Offer Sent 1 Nov 2026 30 days 23 days Chase the offer decision 2 Name1 a1@example.com Please reply with the date they reached this status Tech Offer Sent No date on file unknown unknown Chase the offer decision 3 Name2 a2@example.com Please reply with the correct status date Tech Offer Sent Check date: 2026-02-29 unknown unknown Chase the offer decision 4 Name3 a3@example.com Please reply with the correct status date Tech Offer Sent Check date: 11/12/2026 unknown unknown Chase the offer decision 5 Name4 a4@example.com Please reply with the correct status date Tech Offer Sent Check date: 12 Dec 2026 unknown unknown Chase the offer decision
+Follow-up list: Dana Wu As of 1 Dec 2026 \267 5 need a next step Need a next step \(most overdue first\) # Candidate Job Status Status date Total wait time Overdue by Next step 1 Name0 a0@example.com Tech Offer Sent 1 Nov 2026 30 days 23 days Chase the offer decision 2 Name1 a1@example.com Please reply with the date they reached this status Tech Offer Sent No date on file unknown unknown Chase the offer decision 3 Name2 a2@example.com Please reply with the correct status date Tech Offer Sent Check date: 2026-02-29 unknown unknown Chase the offer decision 4 Name3 a3@example.com Please reply with the correct status date Tech Offer Sent Check date: 11/12/2026 unknown unknown Chase the offer decision 5 Name4 a4@example.com Please reply with the correct status date Tech Offer Sent Check date: 12 Dec 2026 unknown unknown Chase the offer decision Page 1 of 1

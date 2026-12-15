@@ -1,0 +1,85 @@
+
+=== B10: Sent marks when something fails
+FAIL B10-1 R3-4: the browser blocks the Gmail window
+      expected: not marked as sent (or clearly "not sent")
+      actual:   mark "Send email…Sent ✓ Gmail, 7:01 PM undo" | guide "Your browser blocked the window: click "Open Gmail" below. The email for Dana Wu is copied, and the PDF is in your Downloads folder."
+FAIL B10-2 "Copy the email + PDF" when copying is refused
+      expected: not marked "Copied"
+      actual:   mark "Send email…Sent ✓ Copied, 7:01 PM undo" | message "Could not copy automatically; select the text and press Ctrl+C (Windows) or ⌘ Cmd+C (Mac)" | note "The email is copied and the PDF is in your Downloads folder. Open a new message in any email you are signed in to (on this computer or another), paste the email with Ctrl+V (Windows) or ⌘ Cmd+V (Mac), attach the PDF and press Send."
+FAIL B10-3 Gmail when copying is refused: does the guide still say the email is copied?
+      expected: says it could not be copied
+      actual:   guide "Gmail is open in a window on the left, with the address and subject filled in. The email for Dana Wu is copied, and the PDF is in your Downloads folder." | message "Could not copy automatically; select the text and press Ctrl+C (Windows) or ⌘ Cmd+C (Mac)"
+PASS B10-4 Cancel on "Send with…"
+      expected: Not sent yet
+      actual:   Send email…Not sent yet
+
+=== B13: The PDF folder (a pretend folder: the browser's own window needs a person)
+PASS B13-1 The first save asks for a folder; Cancel sends nothing and marks nothing
+      expected: asks; Not sent yet
+      actual:   true | Send email…Not sent yet
+PASS B13-2 Closing the browser's window without choosing
+      expected: says no folder chosen
+      actual:   No folder chosen yet.
+PASS B13-3 Choosing a folder: the email file and the PDF are saved there
+      expected: 2 files; marked
+      actual:   [["Follow-up email - Dana Wu - 2026-12-01.eml",129586],["Follow-up list - Dana Wu - 2026-12-01.pdf",3578]] | Save emailchangeSent ✓ Saved to Stuck Candidates, 7:01 PM undo
+PASS B13-4 Saving the same manager again: same names, so the old files are replaced
+      expected: same names
+      actual:   ["Follow-up email - Dana Wu - 2026-12-01.eml","Follow-up list - Dana Wu - 2026-12-01.pdf","Follow-up email - Dana Wu - 2026-12-01.eml","Follow-up list - Dana Wu - 2026-12-01.pdf"]
+PASS B13-5 The folder was deleted or moved: files go to Downloads and the screen says so
+      expected: in Downloads; the mark says Downloads
+      actual:   Follow-up list - Mike Torres - 2026-12-01.pdf | Save emailchangeSent ✓ Saved to Downloads, 7:01 PM undo | The ready email file and the PDF are in your Downloads folder. To send it, open the email file in an email app (the table and the PDF are already in it) and press Send there, or attach the PDF to an email anywhere. | ""Follow-up email - Mike Torres - 2026-12-01.eml" could not be saved in the folder "Gone" (is it open in another app, or was the folder moved?). It is in your Downloads folder instead."
+PASS B13-6 "Use Downloads instead"
+      expected: carries on
+      actual:   Copy email + PDFchangeSent ✓ Copied, 7:01 PM undo | The email is copied and the PDF is in your Downloads folder. Open a new message in any email you are signed in to (on this computer or another), paste the email with Ctrl+V (Windows) or ⌘ Cmd+V (Mac), attach the PDF and press Send.
+
+=== B11: Send again, and what is out of date after sending
+PASS B11-1 A candidate added after sending
+      expected: "Send again"
+      actual:   first sent Dana Wu 1 stuck 1 on track; now Dana Wu 2 stuck 1 on track: Copy email + PDFchangeSend again 1 candidate was added after you sent this email
+FAIL B11-2 R3-6: a candidate taken off a list that was already sent
+      expected: a hint that the sent email is out of date
+      actual:   Dana Wu 1 stuck 1 on track: Copy email + PDFchangeSent ✓ Copied, 7:01 PM undo
+PASS B11-3 Report date changed after sending
+      expected: a message, or a hint on the screen
+      actual:   Dana Wu 2 stuck: Copy email + PDFchangeSent ✓ Copied, 7:01 PM undo | message "Days are now counted up to 9 Dec 2026. 1 email already marked as sent used the earlier date"
+INFO B11-4 Last screen after the date change
+      expected: hint that the sent emails used the earlier date
+      actual:   a few seconds later the message is "Days are now counted up to 9 Dec 2026. 1 email already marked as sent used the earlier date"; last screen "Almost done": 1 email is not marked as sent yetClick Open below to send it. If you are finished with this file, you can start again with another one.Start again with a new file
+
+=== B-stale: Finish later on the Send screen, change the report date on the page, Continue: is the preview the new one?
+FAIL B-stale-1 The preview must show the same email that would be sent
+      expected: preview for 10 Dec
+      actual:   subject "To: No email address saved Add it in step 2 (Hiring managers) | Subject: Follow-up needed: 2 candidates (as of 10 Dec 2026)"; heading Dana Wu 2 stuck; preview same as before the change: true; same as the right one: false; preview says "Follow-up list for Dana Wu: 1 need a next step, most overdue Dee Poe (21 days)", right one "Follow-up list for Dana Wu: 2 need a next step, most overdue Dee Poe (30 days)"; still old after leaving and coming back: true
+FAIL B-stale-2 The same with a sign-off typed in Settings
+      expected: preview ends with the sign-off
+      actual:   preview ends "…ate is on track (listed below, no action needed yet).Thanks,"
+FAIL B-stale-3 The same with a new day limit in Settings (Offer Sent 7 → 40 days)
+      expected: heading and preview agree
+      actual:   heading "Dana Wu 0 stuck 2 on track", subject "To: No email address saved Add it in step 2 (Hiring managers) | Subject: No follow-ups needed: 2 candidates on track (as of 1 Dec 2026)", preview "Follow-up list for Dana Wu: 1 need a next step, most overdue Dee Poe (21 days)" (true)
+
+=== B12: The red bar's number, everywhere
+PASS B12-sample Same, right number on every screen
+      expected: 6 stuck
+      actual:   ["6 stuck candidates have no hiring manager, so nobody will be told about them. 4 other candidates have none either.","Send the emails: 1 of 2: 6 stuck candidates have no hiring manager, so nobody will be told about them. 4 other candidates have none either.","Send the emails: 2 of 2: 6 stuck candidates have no hiring manager, so nobody will be told about them. 4 other candidates have none either.","Almost done: 6 stuck candidates have no hiring manager, so nobody will be told about them. 4 other candidates have none either."]
+PASS B12-sample-skip Same, right number on every screen
+      expected: 6 stuck
+      actual:   ["6 stuck candidates have no hiring manager, so nobody will be told about them. 4 other candidates have none either.","Send the emails: 1 of 2: 6 stuck candidates have no hiring manager, so nobody will be told about them. 4 other candidates have none either.","Send the emails: 2 of 2: 6 stuck candidates have no hiring manager, so nobody will be told about them. 4 other candidates have none either.","Almost done: 6 stuck candidates have no hiring manager, so nobody will be told about them. 4 other candidates have none either."]
+PASS B12-messy-skip Same, right number on every screen
+      expected: 2 stuck
+      actual:   ["2 stuck candidates have no hiring manager, so nobody will be told about them. 1 other candidate has none either.","Send the emails: 1 of 2: 2 stuck candidates have no hiring manager, so nobody will be told about them. 1 other candidate has none either.","Send the emails: 2 of 2: 2 stuck candidates have no hiring manager, so nobody will be told about them. 1 other candidate has none either.","Almost done: 2 stuck candidates have no hiring manager, so nobody will be told about them. 1 other candidate has none either."]
+
+=== B14: All six choices: what opens, what is saved, what it contains
+PASS B14-1 Right address, only Dana's candidates, in every output
+      expected: six ok
+      actual:   gmail: Follow-up list - Dana Wu - 2026-12-01.pdf window https://mail.google.com/mail/?view=cm&fs=1&to=dana%40x.com&s "Send email…Sent ✓ Gmail, 7:01 PM undo" ok || outlookweb: Follow-up list - Dana Wu - 2026-12-01.pdf no window "Send email…Sent ✓ Outlook on the web, 7:01 PM undo" ok || outlook: Follow-up email - Dana Wu - 2026-12-01.eml no window "Send email…Sent ✓ Outlook, 7:01 PM undo" ok || applemail: Follow-up email - Dana Wu - 2026-12-01.eml no window "Send email…Sent ✓ Apple Mail, 7:01 PM undo" ok || save: Follow-up email - Dana Wu - 2026-12-01.eml + Follow-up list - Dana Wu - 2026-12-01.pdf no window "Send email…Sent ✓ Saved to Downloads, 7:02 PM undo" ok || copy: Follow-up list - Dana Wu - 2026-12-01.pdf no window "Send email…Sent ✓ Copied, 7:02 PM undo" ok
+
+=== B-name: One manager written two ways, with a full stop; the right address each time
+PASS B-name-1 One address box and one email per manager
+      expected: same number
+      actual:   Hiring managers: boxes ["M. Torres","Mike Torres"] | ["M. Torres 1 stuck To: m0@x.com | Subject: Follow-up needed: 1 candidate (as of 1 Dec 2026)","Mike Torres 2 stuck To: m1@x.com | Subject: Follow-up needed: 2 candidates (as of 1 Dec 2026)"]
+PASS ui-b-Z No errors in the page
+      expected: none
+      actual:   none
+
+TOTAL 23 {"FAIL":7,"PASS":15,"INFO":1} 2026-12-15T11:02:06.437Z

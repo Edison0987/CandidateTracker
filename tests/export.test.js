@@ -56,7 +56,7 @@ test('ready email (.eml): opens as a draft with To, Subject, the picture in the 
   const pdf = X.buildPdf(dana);
   const png = '\x89PNG\r\n\x1a\nfake-image-bytes';
   const eml = X.buildEml(dana, png, { width: 1000, height: 800 }, pdf.data, 'Follow-up list - Dana Wu.pdf', btoa);
-  assert.match(eml, /^To: dana@example\.com\r\nSubject: Follow-up needed: 17 candidates \(as of 12 Dec 2026\)\r\nX-Unsent: 1\r\n/);
+  assert.match(eml, /^To: dana@example\.com\r\nSubject: Follow-up needed: 19 candidates \(as of 12 Dec 2026\)\r\nX-Unsent: 1\r\n/);
   assert.match(eml, /Content-Type: multipart\/related/);
   assert.match(eml, /Content-ID: <followup-table>/);
   assert.match(eml, /Content-Disposition: attachment; filename="Follow-up list - Dana Wu\.pdf"/);
