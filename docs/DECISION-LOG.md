@@ -2,6 +2,8 @@
 
 Every decision made while building **Pulse** (called Stuck Candidates until 15 Dec 2026, row 75), who made it, and why. These come from the raw agent session logs submitted with this work. Times are local (UTC+8), 12 Dec 2026 unless stated otherwise. *Updated 13 Dec ~10:05 (sections D–E, everything after 12 Dec 16:32) 13 Dec late evening and 14 Dec afternoon (sections F–G, everything from 13 Dec 10:41 to 14 Dec 15:39; section H, what is still open), 14 Dec evening (P21–P22, row 62), 15 Dec late morning (P23, rows 63–65) and 15 Dec evening (P24–P25, rows 66–74, section H), and 15 Dec 22:35 (row 75, the new name) and 23:40 (P26–P29, rows 76–82, section H).*
 
+**Older entries use older step numbers.** The window had up to 10 steps until 14 Dec; names such as "step 8" or "Needs your attention" in entries before row 63 refer to that version. Pulse has **3 steps plus a summary** and an interactive guide.
+
 The numbers in sections C, E and G are this log's own; they don't match the decision numbers in decisions.md, which are given in brackets.
 
 [decisions.md](../decisions.md) records the *rules* that changed after looking at the data. This log adds *who* decided and *why*, including product and process decisions that aren't rules.
@@ -184,6 +186,5 @@ Decision numbers in brackets are decisions.md's. "Agent" here is the development
   3. Treat a placeholder name ("N/A", "TBD", "test") like a missing name? QA recommends yes.
   4. Capitalise a manager written only in lower or upper case ("dana wu" → "Hi Dana,")? QA recommends yes.
 - **What §43 hid** (row 65): keep Copy as text, Copy subject, the .txt and .csv downloads, the Everything in the file table and reopening the upload log out of reach, or bring them back into the window?
-- **When to commit and push §43–62**, which are on my computer only (15 Dec, evening).
 - **Rejected and active on the same day** (Iris Tan): the finished row wins, so the candidate is in no email. QA recommended holding these for the office; decision 70 kept today's rule.
 - **The six questions for the customer** in decisions.md are unanswered.

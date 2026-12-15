@@ -267,6 +267,21 @@
   /* "Please check": every fix for a candidate in one cell, one under the other */
   .pc-cell { min-width: 320px; }
   .pc-part + .pc-part { border-top: 1px dashed var(--line); margin-top: 8px; padding-top: 8px; }
+  /* ...in groups, one per thing that is missing (decision 80). The title stays in view while its group scrolls. */
+  .pc-group .pc-title td { position: sticky; top: 35px; z-index: 1; background: var(--accent-soft); border-top: 2px solid var(--accent); padding: 8px 10px; }
+  .pc-group.must .pc-title td { background: var(--bad-soft); border-top-color: var(--bad); }
+  .pc-title .tag.bad { background: var(--bad); color: #fff; }
+  .pc-inline { display: inline-flex; }
+  .pc-fold { border: none; background: none; padding: 0; margin-right: 6px; font: inherit; font-size: 15px; font-weight: 700; color: var(--ink); cursor: pointer; text-align: left; }
+  .pc-fold .pc-n { font-weight: 600; color: var(--muted); }
+  .pc-arrow { display: inline-block; width: 14px; transition: transform .15s; }
+  .folded .pc-arrow { transform: rotate(-90deg); }
+  .pc-group.folded tr:not(.pc-title) { display: none; }
+  .pc-help td { font-size: 13px; color: var(--muted); background: #fbfcfe; }
+  .pc-must { color: var(--bad); margin-top: 4px; }
+  .pc-tools { display: flex; gap: 8px 18px; flex-wrap: wrap; align-items: center; margin-top: 8px; color: var(--ink); }
+  .pc-tools .fix-bulk { margin-left: 0; }
+  .pc-also { font-size: 12px; color: var(--warn); margin-top: 2px; }
   .pc-why { font-size: 13px; margin-bottom: 6px; }
   .pc-label { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
   .send-nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }

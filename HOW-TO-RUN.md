@@ -4,7 +4,7 @@ Pulse reads the weekly applicant export from Discovered (a CSV file), shows whic
 
 It runs in your web browser. There is nothing to install, and the file you choose is never uploaded: it is read only inside your browser.
 
-It was built and tested in **Chrome on Windows**. The product owner also tested it by hand in **Chrome on a MacBook** and in **Microsoft Edge on Windows** (see the screen recordings in the [README](README.md#evidence)). Firefox and Safari have not been tested.
+It was built and tested in **Chrome on Windows**. The product owner tested an **earlier version** (14 Dec, before the 3-step window) by hand in **Chrome on a MacBook** and in **Microsoft Edge on Windows** (see the screen recordings in the [README](README.md#evidence)). Firefox and Safari have not been tested.
 
 ---
 

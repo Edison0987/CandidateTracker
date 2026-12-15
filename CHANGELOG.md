@@ -2,7 +2,9 @@
 
 All changes to **Pulse** (called Stuck Candidates until section 62), in the order they were made. These are rebuilt from the raw agent session log submitted with this work (the folder had no version control, so the session log is the record). Times are local (UTC+8).
 
-Each entry says what I asked for, what changed, and how it was checked. Where a change altered a rule, the matching row in [decisions.md](decisions.md) is linked. Screenshots are in [evidence/](evidence/).
+Each entry says what I asked for, what changed, and how it was checked. Where a change altered a rule, the matching row in [decisions.md](decisions.md) is linked. Screenshots are in [evidence/](evidence/); the current ones are in [evidence/pulse/](evidence/pulse/).
+
+**Older entries use older step numbers.** The window had up to 10 steps until 14 Dec; names such as "step 8" or "Needs your attention" in entries before section 41 refer to that version. Pulse has **3 steps plus a summary** (Please check, Hiring managers, Send emails) and an interactive guide (sections 41 to 49).
 
 | Stage | When | Tests passing |
 |---|---|---|
@@ -70,6 +72,7 @@ Each entry says what I asked for, what changed, and how it was checked. Where a 
 | 61. Submission preparation | 15 Dec | 119 |
 | 62. New name: Pulse | 15 Dec | 119 |
 | 63. Published as Pulse, with a temporary timer | 15 Dec | 119 |
+| 64. Please check, grouped by what is missing | 16 Dec | 119 |
 
 ---
 
@@ -1305,3 +1308,17 @@ What was done:
 - **Evidence and logs:** refreshed.
 
 **No change to Pulse itself:** the build is the one QA2 passed in section 62.
+
+## 64. Please check, grouped by what is missing
+
+**Asked for:** "can you separate them by groups … all those with missing status dates go together, all those with missing email go together, each group should have each header title so that the user can be guided". My answers to the agent's questions are in [decision 80](decisions.md).
+
+**What changed** (the screen with the boxes, after "I'll fill it in now"):
+- **Groups with a title and a count,** red ones first. The title of the group you are in stays in view while you scroll, and can be clicked to fold the group.
+- **One thing per row:** a candidate who misses two things is in both groups, with "Also under: …". A missing email and a missing name of one row used to share one set of boxes; "Keep as is" and "Remove this row" still count for the whole row.
+- **Less text:** the help is said once per group. "Fill" moved from the top to the group it fills, and now fills every blank date in it, also dates after the report date.
+- **Small things:** a search opens folded groups; a mistake in a folded group opens it; the count is of candidates, not rows; the screen opens at its first group; the guide explains the groups.
+
+**Not changed:** the rules, who is stuck, the emails, and what each answer does.
+
+**Checked:** 119 tests pass. New browser script `tests/browser/groups.js`, 22 checks (the owner's 100 rows, `messy.csv`, two problems on one candidate, only some kinds chosen); the three earlier scripts pass (29, 20 and 10). With 12,000 rows and 3,691 boxes the screen shows in about 1.5 seconds.

@@ -1,6 +1,6 @@
 # Known limitations
 
-What Pulse (called Stuck Candidates until 15 Dec 2026) does not do, or does not yet do correctly, as of **15 Dec 2026, evening (UTC+8)**. The build is the one listed in [SUBMISSION-CHECKLIST.md](SUBMISSION-CHECKLIST.md) (CHANGELOG §0–62, 119 tests). §41 and §42 are committed and online; **§43–62 are on the product owner's computer only, not committed or online yet**. This replaces the version written for §56 earlier that evening.
+What Pulse (called Stuck Candidates until 15 Dec 2026) does not do, or does not yet do correctly, as of **15 Dec 2026, evening (UTC+8)**. The build is the one listed in [SUBMISSION-CHECKLIST.md](SUBMISSION-CHECKLIST.md) (CHANGELOG §0–63, 119 tests). It is **online** since 15 Dec 23:51 (commit `72136f8`). This replaces the version written for §56 earlier that evening.
 
 The limitations fall into four groups:
 1. Limits that come from the export itself.
@@ -84,12 +84,12 @@ Also cosmetic: the stray-quote warning says "1 line of the file were swallowed",
 
 ## 4. Not verified, or only partly
 
-- **The live page.** It still has §42, and nothing after that has been checked online.
+- **The live page.** Its four tool files are identical to the ones QA passed (documentation agent, 15 Dec, 23:57), and the development agent ran the sample file through the live timer copy without errors (§63). QA has not tested the live page.
 - **The browser's own folder window and permission message** (§54). An automatic test can't click them. Also not checked: whether Chrome remembers the folder when the page is opened from disk.
 - **The window and the tour have no automated tests.** `npm test` covers the rules, the email, the picture and the PDF. Everything on screen was checked by hand or by scripts outside `npm test` (`tests/browser/` and `qa/`), which need Chrome and are run by hand.
 - **A first-time user.** Criteria 1, 7 and 8 of [done.md](../done.md) need a person who has never used the tool, timed, with only the one-page guide. Not done yet.
 - **Sending a real email.** The product owner sent one through Gmail on 13 Dec, 10:41, before the on-screen Gmail guide existed. Nobody has opened a ready-email file in Outlook desktop or Apple Mail, or tried the current Gmail guide on a real screen.
-- **Other browsers:** all agent and QA browser checks used Chrome on Windows. The product owner tested it by hand in Chrome on a MacBook and in Microsoft Edge on Windows (Loom links in the README); the agents have not checked those runs. Firefox and Safari have not been tested.
+- **Other browsers:** all agent and QA browser checks used Chrome on Windows. The product owner tested an **earlier version** by hand in Chrome on a MacBook and in Microsoft Edge on Windows (reported 14 Dec 20:45, before the 3-step window; Loom links in the README); the agents have not checked those runs. **The current version has not been tested on a Mac or in Edge** (a MacBook test is planned, §63). Firefox and Safari have not been tested.
 - **Setup time:** the product owner tried the README and said it was well under 10 minutes. It's not recorded whether that was on a separate, clean computer. The online page needs no setup at all.
 - **Accessibility and multiple tabs:** keyboard-only use, screen readers, and two tabs at once.
 - **Real Discovered exports.** Testing used the sample, made-up files, and the product owner's own test files (`data/owner-tests/`). No real export has been tried.

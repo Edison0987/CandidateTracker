@@ -21,7 +21,7 @@ It runs in your web browser. The file you choose is never uploaded, and there is
 **Every Monday:**
 
 1. Export last week's applicants from Discovered as a CSV file.
-2. **Open the tool** from your bookmark. It was built and tested in Chrome on Windows. The product owner also tested it by hand in **Chrome on a MacBook** and in **Microsoft Edge on Windows** (see the screen recordings under [Evidence](#evidence)). Firefox and Safari have not been tested.
+2. **Open the tool** from your bookmark. It was built and tested in Chrome on Windows. The product owner tested an **earlier version** (14 Dec, before the 3-step window) by hand in **Chrome on a MacBook** and in **Microsoft Edge on Windows** (see the screen recordings under [Evidence](#evidence)). Firefox and Safari have not been tested.
 3. **Drag the CSV file onto the page**, or click **Choose file…**. The page itself only has the upload area and the report date (step 4); everything else happens in a window. First an **upload log** lists, in a few short lines, what the tool found: how many candidates, duplicates removed, missing dates or managers, and how many emails were drafted. Problems are marked **!** in amber. The last line says "Done. Every row is accounted for" only when that's true; if lines were run together by a stray quote mark it ends in amber, and if the line count doesn't add up it ends in red. Click **Review Data** when you have read it. (Untick "Show this log every time I upload a file" to skip it.)
 4. **Check the report date.** Days are counted up to this date, and it starts as today. It is shown under the upload area and again at the top of every screen of the window, with **Change** and **Use today**; changing it in one place changes it everywhere and recounts at once. If you're working from an older export, change it to the day you exported. A warning shows when the newest status date in the file is more than 7 days before the report date, or when an early date puts many status dates in the future.
 5. **Work through the window.** After every upload the tool can read, the **Fix missing details** window opens. It has **3 steps plus a summary**, shown as buttons at the top; a step with nothing to do is skipped.
@@ -147,7 +147,7 @@ The product owner's files are used as they were made; the tool reads all three w
 
 ### Who tested it where
 
-It was built and tested in Chrome on Windows. The product owner also tested it by hand in **Chrome on a MacBook** and in **Microsoft Edge on Windows** (see the screen recordings under [Evidence](#evidence)). Firefox and Safari have not been tested. All automated and QA browser checks used Chrome.
+It was built and tested in Chrome on Windows. The product owner tested an **earlier version** (14 Dec, before the 3-step window) by hand in **Chrome on a MacBook** and in **Microsoft Edge on Windows** (see the screen recordings under [Evidence](#evidence)). Firefox and Safari have not been tested. All automated and QA browser checks used Chrome.
 
 ### Files
 
@@ -173,7 +173,7 @@ It was built and tested in Chrome on Windows. The product owner also tested it b
 | `logs/` | The full agent session logs (development, two QA agents, documentation). Edited for privacy only: the owner’s email address and account ids are hidden, and a list of commands from the owner's other projects is removed (see `logs/README.md`) |
 | `data/owner-tests/` | The product owner's own test files (see [Test files](#test-files)) |
 | `tests/make-large-file.js` | Generates large fake exports |
-| `evidence/` | Test output and screenshots of the page running on each test file |
+| `evidence/` | Test output and screenshots. `evidence/pulse/` shows the current version; the rest are earlier versions, kept as a record (see [Evidence](#evidence)) |
 | `rules.md` | The definition of "stuck", written **before** building. Sections 3, 4, 5 and 7 were updated on 15 Dec for later decisions (64 and 70–77); the original is in the git history ([commit 5bc093d](https://github.com/Edison0987/Pulse/blob/5bc093d/rules.md)) |
 | `done.md` | The definition of "done", revised on 14 Dec as targets for the next version. The original, written before building, is in the git history ([commit 5bc093d](https://github.com/Edison0987/Pulse/blob/5bc093d/done.md)) |
 | `decisions.md` | What changed from those, and why, after looking at the data |
@@ -181,9 +181,41 @@ It was built and tested in Chrome on Windows. The product owner also tested it b
 
 ### Evidence
 
-`evidence/test-output.txt` is the full test run. The screenshots were taken by loading the real `index.html` in headless Chrome and dropping each file onto it. The `JS ERRORS: []` line at the top of each screenshot was added by the test harness and confirms the page threw no errors.
+`evidence/test-output.txt` is the full test run.
 
-**Screen recordings** (Loom), made by the owner, testing the tool by hand. They are listed here by title; the agents did not check what they show.
+#### Pulse now: 3 steps and the interactive guide
+
+Screenshots of the current version, taken on 15 Dec 2026 (22:34–22:36) in headless Chrome with the report date set to 1 Dec 2026. All of them are in [evidence/pulse/](evidence/pulse/), and the [Word guide](docs/How-to-run-Pulse.docx) uses most of them.
+
+| Screenshot | Shows | File used |
+|---|---|---|
+| [`01-guide-start.png`](evidence/pulse/01-guide-start.png) | The start page with step 1 of the interactive guide | `data/sample.csv` |
+| [`02-guide-in-window.png`](evidence/pulse/02-guide-in-window.png) | The guide inside the window, explaining Please check | `data/sample.csv` |
+| [`03-upload-log.png`](evidence/pulse/03-upload-log.png) | The upload log: what the tool found in the file | `data/sample.csv` |
+| [`04-step1-please-check.png`](evidence/pulse/04-step1-please-check.png) | **Step 1, Please check:** who fills in what is missing | `data/sample.csv` |
+| [`05-step1-fill-in.png`](evidence/pulse/05-step1-fill-in.png) | Step 1 after "I'll fill them in now": a box for each candidate | `data/sample.csv` |
+| [`06-step2-hiring-managers.png`](evidence/pulse/06-step2-hiring-managers.png) | **Step 2, Hiring managers:** candidates with no manager, grouped by job | `data/sample.csv` |
+| [`07-step2-email-addresses.png`](evidence/pulse/07-step2-email-addresses.png) | Step 2, further down: the managers' email addresses (made up) | `data/sample.csv` |
+| [`08-summary.png`](evidence/pulse/08-summary.png) | The summary: this week's numbers, the red bar, and each manager's count from file to email | `data/sample.csv` |
+| [`09-summary-assumed.png`](evidence/pulse/09-summary-assumed.png) | The summary, further down: what the tool assumed for you | `data/sample.csv` |
+| [`10-step3-send-email.png`](evidence/pulse/10-step3-send-email.png) | **Step 3, Send emails:** the email for Dana Wu | `data/sample.csv` |
+| [`11-send-with.png`](evidence/pulse/11-send-with.png) | Choosing the email app | `data/sample.csv` |
+| [`12-pdf-folder.png`](evidence/pulse/12-pdf-folder.png) | Choosing a folder for the PDFs | `data/sample.csv` |
+| [`13-gmail-steps.png`](evidence/pulse/13-gmail-steps.png) | The steps to finish the email in Gmail | `data/sample.csv` |
+| [`14-completed.png`](evidence/pulse/14-completed.png) | The last screen: "You have completed the process" | `data/sample.csv` |
+| [`15-continue-later.png`](evidence/pulse/15-continue-later.png) | The page after Finish later, with Continue | `data/sample.csv` |
+| [`20-messy-upload-log.png`](evidence/pulse/20-messy-upload-log.png) | The upload log for a messy file | `tests/fixtures/messy.csv` |
+| [`21-messy-please-check.png`](evidence/pulse/21-messy-please-check.png) | Step 1 on a messy file | `tests/fixtures/messy.csv` |
+| [`22-messy-only-you-can-fix.png`](evidence/pulse/22-messy-only-you-can-fix.png) | Step 1: what only the office can fix (an unknown status, possible duplicates with no email) | `tests/fixtures/messy.csv` |
+| [`23-messy-clashing-details.png`](evidence/pulse/23-messy-clashing-details.png) | Clashing details, opened from Change on the summary | `messy-100-records.csv` |
+| [`24-messy-email-requests.png`](evidence/pulse/24-messy-email-requests.png) | An email that asks the manager for missing details | `messy-100-records.csv` |
+| [`30-settings.png`](evidence/pulse/30-settings.png) | Settings | — |
+
+#### Earlier versions (up to 14 Dec): kept as a record
+
+Everything below shows the tool **before Pulse**: it was called Stuck Candidates, had no guide, and the window had up to 10 steps. It is kept to show how the tool developed.
+
+**Screen recordings** (Loom), made by the owner by 14 Dec, testing the 10-step version or an earlier one by hand. The agents did not check what they show.
 
 | Topic | Recordings |
 |---|---|
@@ -192,7 +224,7 @@ It was built and tested in Chrome on Windows. The product owner also tested it b
 | Checking each email against the raw data | [Part 1](https://www.loom.com/share/4d52dc3cc1194830899a95a398f7966a) · [Part 2](https://www.loom.com/share/9c8878e7081243a98338b69433adcc8c) |
 | On a MacBook | [Part 1](https://www.loom.com/share/5a1c0dacbc2842659f15d1e9e160660f) · [Part 2](https://www.loom.com/share/131ae9dafe89496790d5b98802334292) |
 
-**Older screenshots:** none of these pictures shows the current version. Where the tool's name is visible, it is the old one, Stuck Candidates. Since **14–15 Dec** the fix window has 3 steps (Please check, Hiring managers, Send emails) instead of 10, the tool makes some guesses, there is a guided tour, the page shows only the upload area and the report date, and candidates with no usable date or status count as stuck (CHANGELOG §41–62). For the current screens, see the Word guide [docs/How-to-run-Pulse.docx](docs/How-to-run-Pulse.docx) (screenshots taken 15 Dec). Each picture below shows the page as it was on the day it was taken (the "Taken" column), and the page kept changing after that. Pictures taken before **13 Dec, about 11:00** show the old names "Needs a human check" (now **Needs your attention**) and "No hiring manager" (now **No managers assigned**), and Send emails as step 8. Pictures taken before **13 Dec, 23:49** number the steps one lower than now, because **Missing emails & names** then became step 1: "Needs your attention" was step 8 (now step 9) and Send emails step 9 (now step 10). Pictures taken before **12 Dec, 20:04** also show the old step names, such as "Rows that disagree" (now **Clashing details**). They are kept as a record of each change; the CHANGELOG section in brackets says what changed.
+**Older screenshots:** taken by loading the real `index.html` in headless Chrome and dropping each file onto it. The `JS ERRORS: []` line at the top of each was added by the test harness and confirms the page threw no errors. None of these pictures shows the current version. Where the tool's name is visible, it is the old one, Stuck Candidates. Since **14–15 Dec** the fix window has 3 steps (Please check, Hiring managers, Send emails) instead of 10, the tool makes some guesses, there is a guided tour, the page shows only the upload area and the report date, and candidates with no usable date or status count as stuck (CHANGELOG §41–62). The current screens are in the table above. Each picture below shows the page as it was on the day it was taken (the "Taken" column), and the page kept changing after that. Pictures taken before **13 Dec, about 11:00** show the old names "Needs a human check" (now **Needs your attention**) and "No hiring manager" (now **No managers assigned**), and Send emails as step 8. Pictures taken before **13 Dec, 23:49** number the steps one lower than now, because **Missing emails & names** then became step 1: "Needs your attention" was step 8 (now step 9) and Send emails step 9 (now step 10). Pictures taken before **12 Dec, 20:04** also show the old step names, such as "Rows that disagree" (now **Clashing details**). They are kept as a record of each change; the CHANGELOG section in brackets says what changed.
 
 | Screenshot | Taken | Shows |
 |---|---|---|
