@@ -1577,9 +1577,11 @@
     // Everyone still in "Needs your attention" that the steps above don't cover.
     // Dates can be fixed here; the rest get a next step for the office manager.
     { id: 'attention', title: 'Needs your attention', chip: 'Needs your attention', field: 'date', many: 'dates',
-      need: function (a) { return !!attentionFix(a) && catById('attention').show(a); },
+      need: function (a) { return attentionFixes(a).length > 0; },
+      // Also listed: a candidate held for the office with nothing to fill in anywhere, for the next step.
       show: function (a) {
-        if (a.outcome !== 'review' && !attentionFix(a)) return false;
+        if (attentionFixes(a).length) return true;
+        if (a.outcome !== 'review') return false;
         return !['details', 'conflict', 'status', 'date'].some(function (c) { return catById(c).need(a) && officeFills(c, a); });
       } }
   ];
@@ -1615,9 +1617,9 @@
       var ids = idIssues(a), stored = wiz.detIssue[a.key] || (a.line != null ? wiz.detIssueByLine[a.line] : null);
       return (ids.length ? ids : stored ? stored.details : []).some(officeFillsKind);
     }
-    if (attentionFix(a)) return true;   // only says so for a kind the office fills in
-    var info = wiz.attIssue[a.key] || (a.line != null ? wiz.attIssueByLine[a.line] : null);
-    return !info || info.fix === 'status' || info.fix === 'row' || officeFillsKind(info.fix === 'details' ? 'score' : info.issue === 'old' ? 'old' : 'date');
+    if (attentionFixes(a).length) return true;   // only says so for a kind the office fills in
+    var stored = attStored(a);
+    return !stored || Object.keys(stored.fixes).some(function (f) { return officeFillsFix(stored.fixes[f]); });
   }
   /** Missing or broken email, missing name: step 1. (A score outside 0-100 stays in "Needs your attention".) */
   function idIssues(a) { return (a.detailIssues || []).filter(function (d) { return d !== 'score'; }); }
@@ -1656,17 +1658,23 @@
   }
   /** What can be fixed in step 8: 'row' (damaged row: edit its values), 'status' (unknown
    *  status: pick the right one or add it), 'date', or null (next step only). */
-  function attentionFix(a) {
-    if (a.outcome !== 'review' && !a.undated && !a.passedOn) return null;
-    if (a.malformed) return a.rowGuess ? 'row' : null;
-    if (unknownStatus(a)) return 'status';
+  function attentionFixes(a) {
+    if (a.outcome !== 'review' && !a.undated && !a.passedOn) return [];
+    if (a.malformed) return a.rowGuess ? ['row'] : [];
+    if (a.conflict) return [];   // which status, date and score count depends on the row the office picks
+    // Each problem on its own: a missing email, or one of these, never hides another (QA, 16 Dec).
+    var fixes = unknownStatus(a) ? ['status'] : [];
     // A kind that is asked of the hiring manager is not for the office to fix.
     var issue = dateIssue(a), all = a.outcome === 'review';
     // (A very old date the office typed itself is always asked about: is it right?)
     var typedOld = issue === 'old' && (a.corrected || []).indexOf('status date') !== -1;
-    if (issue && (all || typedOld || officeFillsKind(issue === 'old' ? 'old' : 'date'))) return 'date';
-    return a.detailIssues && a.detailIssues.indexOf('score') !== -1 && (all || officeFillsKind('score')) ? 'details' : null;
+    if (issue && (all || typedOld || officeFillsKind(issue === 'old' ? 'old' : 'date'))) fixes.push('date');
+    if (a.detailIssues && a.detailIssues.indexOf('score') !== -1 && (all || officeFillsKind('score'))) fixes.push('details');
+    return fixes;
   }
+  /** Was this kind of fix (as it was first shown) for the office? */
+  function officeFillsFix(info) { return info.fix === 'status' || info.fix === 'row' || officeFillsKind(info.fix === 'details' ? 'score' : info.issue === 'old' ? 'old' : 'date'); }
+  function attSig(a, fix) { return 'attention:' + (fix || '') + ':' + (fix === 'date' ? dateIssue(a) || '' : ''); }
   function unknownStatus(a) {
     if (!a.statusKey) return false;
     var rules = currentRules();
@@ -1836,6 +1844,10 @@
       }).length;
       out[cat.id] = n; out.total += n;
     });
+    // "Please check (N)" counts candidates: one who misses two things is in two groups, and counted once.
+    out.check = r.applications.filter(function (a) {
+      return SCREENS[0].cats.some(function (c) { return catById(c).need(a) && officeFills(c, a) && !(excludeHandled && wiz.handled[c + '|' + a.key]); });
+    }).length;
     return out;
   }
 
@@ -1906,19 +1918,35 @@
     return { info: { details: [], reasons: [], next: '' }, fixed: true };
   }
   /** What step 8 shows for a row: the live problem, or (once fixed) the problem it had. */
-  function attInfo(a) {
-    var live = attentionFix(a);
-    if (live || a.outcome === 'review') {
+  function attStored(a) { return wiz.attIssue[a.key] || (a.line != null ? wiz.attIssueByLine[a.line] : null); }
+  /** The fixes to show for one row: what is wrong now, and what was wrong and has been answered. [null]: a next step only. */
+  function attShown(a) {
+    var live = attentionFixes(a), stored = attStored(a), past = stored ? Object.keys(stored.fixes).filter(function (f) { return live.indexOf(f) === -1; }) : [];
+    if (a.removedRow) return past.length ? past : [null];
+    var done = past.filter(function (f) {
+      // A date that is only right again because the report date changed was not answered.
+      return officeFillsFix(stored.fixes[f]) && (f !== 'date' || /status date|old date/.test((a.corrected || []).join()));
+    });
+    var out = live.concat(done);
+    return out.length ? out : past.length && a.outcome !== 'review' ? past.slice(0, 1) : [null];
+  }
+  function attInfo(a, fix) {
+    var live = attentionFixes(a).indexOf(fix) !== -1 ? fix : null;
+    var stored = attStored(a);
+    if (live || (fix === null && a.outcome === 'review' && !a.removedRow)) {
       var info = { fix: live, issue: live === 'date' ? dateIssue(a) : null, readings: a.dateReadings ? a.dateReadings.slice() : null,
-        reasons: a.outcome === 'stuck' ? (live === 'date' ? [a.dateIssue.text] : a.reviewReasons.filter(function (r) { return /^Score /.test(r); })) : a.reviewReasons.slice(), rowGuess: a.rowGuess, statusRaw: a.statusRaw, line: a.line, next: nextStepFor(a),
+        reasons: live === 'date' && a.dateIssue ? [a.dateIssue.text] : a.reviewReasons.slice(), rowGuess: a.rowGuess, statusRaw: a.statusRaw, line: a.line, next: nextStepFor(a),
         details: live === 'details' ? ['score'] : null, emailRaw: a.email, scoreRaw: a.scoreRaw,
         who: { name: a.name, email: a.email, job: a.job, status: a.statusLabel || a.statusRaw, lines: a.lines.slice() } };
-      if (live) { wiz.attIssue[a.key] = info; if (a.line != null) wiz.attIssueByLine[a.line] = info; }
+      if (live) {
+        // One entry per row, with what was first wrong for each fix.
+        stored = stored || { fixes: {} };
+        stored.line = info.line; stored.who = info.who; stored.reasons = info.reasons; stored.fixes[live] = info;
+        wiz.attIssue[a.key] = stored; if (a.line != null) wiz.attIssueByLine[a.line] = stored;
+      }
       return { info: info, fixed: false };
     }
-    if (a.removedRow) return { info: wiz.attIssue[a.key], fixed: true };
-    var stored = wiz.attIssue[a.key] || (a.line != null ? wiz.attIssueByLine[a.line] : null);
-    if (stored) { wiz.attIssue[a.key] = stored; return { info: stored, fixed: true }; }
+    if (stored && stored.fixes[fix]) { wiz.attIssue[a.key] = stored; return { info: stored.fixes[fix], fixed: true }; }
     return { info: { fix: null, reasons: [], next: nextStepFor(a) }, fixed: true };
   }
 
@@ -2007,9 +2035,9 @@
     });
     if (!keepCheck && wiz.cat !== 'check') {
       Object.keys(wiz.checkShown).forEach(function (k) {
-        if ((wiz.keys['check:attention'] || []).indexOf(k) === -1 && findApp(k) && !attentionFix(findApp(k))) {
-          wiz.checkShown[k] = wiz.checkShown[k].filter(function (s) { return s.indexOf('attention') !== 0; });
-        }
+        // Something that is wrong again after another date change counts as new.
+        var a = findApp(k), now = a ? attentionFixes(a).map(function (f) { return attSig(a, f); }) : null;
+        if (now) wiz.checkShown[k] = wiz.checkShown[k].filter(function (s) { return s.indexOf('attention') !== 0 || now.indexOf(s) !== -1; });
       });
     }
     wiz.previews = {};       // the emails name the date and the days
@@ -2097,6 +2125,7 @@
     // Candidates (or managers' addresses) still missing on each screen.
     function missingOn(scr, counts) {
       var n = 0;
+      if (scr.id === 'check') return counts.check || 0;
       scr.cats.forEach(function (c) { n += c === 'emails' ? missingEmailCount() : counts[c] || 0; });
       return n;
     }
@@ -2270,11 +2299,11 @@
 
   /**
    * One thing to check for one candidate on "Please check": what is wrong, and the boxes to fix it.
-   * field: for part 'details', 'email' or 'name' (each has its own group).
+   * field: for part 'details', 'email' or 'name'; fix: for part 'attention', one of attShown (each has its own group).
    * Returns { html, fixed (answered already), canFix (has a box), sig (what was offered), group (of CHECK_GROUPS),
    *           must (in no manager's list until the office answers this) }.
    */
-  function checkPartHtml(part, a, idx, field) {
+  function checkPartHtml(part, a, idx, field, fix) {
     var group = field || part, must = false;
     var o = state.overrides[a.key] || {};
     var why = [], cell = '', fixed = false, canFix = true, sig = part, attrs = '';
@@ -2305,7 +2334,7 @@
       cell = '<label class="pc-label">Date <input type="date" class="fix-in" data-key="' + esc(a.key) + '" max="' + esc(state.reportDate) + '" value="' + esc(o.date || '') + '"></label>' +
         '<div class="row-err"></div>';
     } else {
-      var ai = attInfo(a), info = ai.info;
+      var ai = attInfo(a, fix), info = ai.info;
       fixed = ai.fixed; canFix = !!info.fix;
       group = info.fix === 'status' ? 'unknown' : info.fix === 'details' ? 'score' : info.fix === 'date' ? (info.issue === 'old' ? 'old' : 'date') : info.fix === 'row' || a.malformed ? 'row' : 'other';
       must = !fixed && ['unknown', 'row', 'other'].indexOf(group) !== -1;
@@ -2449,6 +2478,7 @@
     rows.forEach(function (a, idx) {
       var ps = [];
       inPart[a.key].forEach(function (c) {
+        if (c === 'attention') { attShown(a).forEach(function (f) { ps.push(checkPartHtml(c, a, idx, null, f)); }); return; }
         if (c !== 'details') { ps.push(checkPartHtml(c, a, idx)); return; }
         // Email and name each have their own group; one left to the hiring manager is not asked here.
         var fields = detInfo(a).info.details, mine = fields.filter(function (d) { return a.outcome === 'review' || officeFillsKind(d); });
@@ -2469,7 +2499,7 @@
       (nFixed ? nFixed + ' fixed (marked ✓): you can still change your answer. ' : '') +
       (nNext ? 'For ' + plural(nNext, 'other') + ', the next step says what to do.' : '') + '</p>' +
       fixToolsHtml('check', rows.length) +
-      '<div class="fix-table-wrap"><table class="fix-table att-table"><tr><th>Candidate</th><th>Job</th><th>Status</th><th>What to fill in</th></tr>' +
+      '<div class="fix-table-wrap att-wrap"><table class="fix-table att-table"><tr><th>Candidate</th><th>Job</th><th>Status</th><th>What to fill in</th></tr>' +
       body + '</table></div>' +
       '<p class="fix-hint">Dates cannot be after the report date (<span id="fixDateLimit">' + esc(Core.formatDate(Core.toReportDate(state.reportDate))) + '</span>). ' +
       'What you type is used for this report only; the export file is not changed. Candidates who are finished (rejected, hired...) are not listed.</p>' +
@@ -2510,10 +2540,8 @@
     SCREENS[0].cats.forEach(function (c) {
       parts[c].forEach(function (a) {
         if (counted[a.key]) return;
-        var live = c === 'details' ? idIssues(a).length > 0 : c === 'attention' ? !!attentionFix(a) : catById(c).need(a);
-        if (!live) return;
-        var sig = c === 'attention' ? 'attention:' + attentionFix(a) + ':' + (attentionFix(a) === 'date' ? dateIssue(a) : '') : c;
-        if ((wiz.checkShown[a.key] || []).indexOf(sig) === -1) { counted[a.key] = true; n++; }
+        var sigs = c === 'attention' ? attentionFixes(a).map(function (f) { return attSig(a, f); }) : (c === 'details' ? idIssues(a).length > 0 : catById(c).need(a)) ? [c] : [];
+        if (sigs.some(function (sig) { return (wiz.checkShown[a.key] || []).indexOf(sig) === -1; })) { counted[a.key] = true; n++; }
       });
     });
     return n;
@@ -2922,16 +2950,35 @@
         if (!nm || !st || !dt) msg = 'Name, status and status date are needed';
         else if (!Core.parseDate(dt).date) msg = 'The status date is not a date the tool can read';
       }
-      if (msg) {
-        var e2 = el.querySelector('.row-err');
-        if (e2) e2.textContent = msg;
-        errors++;
-      }
+      var e2 = el.querySelector('.row-err');
+      if (e2 && (msg || !el.querySelector('.fix-in'))) e2.textContent = msg;   // a corrected mistake is no longer marked
+      if (msg) errors++;
     }
     return errors;
   }
+  /** Save stopped: says who and what, and goes there, also when a search or a folded group hides it (QA, 16 Dec). */
   function showSaveErrors(errors) {
-    $('fixError').textContent = plural(errors, 'row needs', 'rows need') + ' fixing (marked in red), or clear them to skip.';
+    var body = $('fixBody');
+    var err = Array.prototype.filter.call(body.querySelectorAll('.row-err'), function (e) { return !!e.textContent; })[0];
+    var box = err && (err.closest('.pc-part') || err.closest('td') || err.parentNode);
+    var inp = (box && (box.querySelector('.invalid') || box.querySelector('.att-edit:not(.hidden) input, .att-days, input, select'))) || body.querySelector('.invalid');
+    var row = inp && inp.closest('tr');
+    if (row && row.classList.contains('hidden')) {
+      ['fixOnlyPossible', 'fixOnlyMissing'].forEach(function (id) { if ($(id)) $(id).checked = false; });
+      $('fixFilter').value = '';
+      $('fixFilter').dispatchEvent(new Event('input'));
+    }
+    var tb = inp && inp.closest('.pc-group.folded');
+    if (tb) foldGroup(tb, false);
+    var name = row && row.querySelector('b') ? row.querySelector('b').textContent : inp && inp.getAttribute('data-mgr') || '';
+    var label = !inp ? '' : inp.classList.contains('att-d') ? DETAIL_FIELDS[inp.getAttribute('data-f')] : inp.type === 'date' ? 'Date' : inp.hasAttribute('data-mgr') ? 'Email address' : '';
+    $('fixError').textContent = (name ? name + ' needs fixing' : plural(errors, 'row needs', 'rows need') + ' fixing (marked in red)') +
+      (err ? '. ' + (label ? label + ': ' + err.textContent.charAt(0).toLowerCase() + err.textContent.slice(1) : err.textContent) : '') + '. Correct it, or clear it to skip.' +
+      (name && errors > 1 ? ' ' + plural(errors - 1, 'more row needs', 'more rows need') + ' fixing too (marked in red).' : '');
+    if (inp && $('fixDialog').open) {
+      inp.focus({ preventScroll: true });
+      inp.scrollIntoView({ block: 'center' });
+    }
   }
 
   /** Saves a status or a date typed for one candidate; returns 1 if one was given. */
@@ -3020,18 +3067,20 @@
     var parts = Array.prototype.slice.call(body.querySelectorAll('.pc-part'));
     var errors = 0;
     parts.forEach(function (p) { errors += validateEl(p, p.getAttribute('data-part')); });
-    if (errors) {
-      // Never ask for a correction that can't be seen.
-      Array.prototype.forEach.call(body.querySelectorAll('.pc-group.folded'), function (tb) { if (tb.querySelector('.invalid')) foldGroup(tb, false); });
-      return { errors: errors, saved: 0 };
-    }
-    var saved = 0, settingsChanged = false;
+    if (errors) return { errors: errors, saved: 0 };   // showSaveErrors goes to the first one
+    var saved = 0, settingsChanged = false, best = {};
     parts.forEach(function (p) {
       var part = p.getAttribute('data-part'), key = p.getAttribute('data-key');
       if (part === 'details') { var det = p.querySelector('.att-details'); if (det) saved += saveDetailsRow(det, 'details', key); }
       else if (part === 'conflict') saved += saveConflictEl(p);
       else if (part === 'status' || part === 'date') saved += saveFieldEl(part, p);
-      else { var r = saveAttentionEl(p, key); saved += r.n; if (r.settings) settingsChanged = true; }
+      else {
+        var r = saveAttentionEl(p, key), h = 'attention|' + key, rank = ['skipped', 'details', 'saved'];
+        saved += r.n; if (r.settings) settingsChanged = true;
+        // One record per candidate: a blank in one group does not undo the answer in another.
+        if (h in best && rank.indexOf(best[h]) > rank.indexOf(wiz.handled[h])) wiz.handled[h] = best[h];
+        if (wiz.handled[h]) best[h] = wiz.handled[h];
+      }
     });
     if (settingsChanged) saveSettings();
     render();   // recompute with the new values (lists stay held back)
@@ -3221,8 +3270,9 @@
       return 'Score → ' + o.score;
     }
     if (catId === 'manager') return 'Hiring manager → ' + (app.assignedManager || '—');
-    if (catId === 'attention' && wiz.attText && wiz.attText[app.key]) return wiz.attText[app.key];
-    if (catId === 'attention') return o.dateOk ? 'Old date confirmed as correct (' + Core.formatDate(app.date) + ')' : 'Status date → ' + (app.date ? Core.formatDate(app.date) : o.date);
+    var dateAnswer = o.date || o.dateOk;
+    if (catId === 'attention' && wiz.attText && wiz.attText[app.key]) return wiz.attText[app.key] + (dateAnswer ? '; ' + changeText('attentionDate', app) : '');
+    if (catId === 'attention' || catId === 'attentionDate') return o.dateOk ? 'Old date confirmed as correct (' + Core.formatDate(app.date) + ')' : 'Status date → ' + (app.date ? Core.formatDate(app.date) : o.date);
     return catById(catId).field;
   }
   var MISSING_TEXT = { details: 'Email or name still missing', conflict: 'Clashing details not resolved', status: 'Status still missing', date: 'Status date still missing',
@@ -3396,7 +3446,7 @@
       if (wiz.handled[k] === 'saved') {
         (byCat[catId] = byCat[catId] || []).push({ app: app, text: changeText(catId, app) }); nSaved++;
         // e.g. a date picked under Needs your attention that is more than a year old
-        if (catById(catId).need(app)) skipped.push({ app: app, text: (kindsOf(app).length ? 'Still not clear: left to the hiring manager' : (MISSING_TEXT[catId] || 'Still to check') + ': ' + (app.reviewReasons[0] || '')) });
+        if (catById(catId).need(app)) skipped.push({ app: app, text: (kindsOf(app).length ? 'Still missing ' + kindsOf(app).map(function (k) { return KIND_SHORT[k]; }).join(', ') + ': left to the hiring manager' : (MISSING_TEXT[catId] || 'Still to check') + ': ' + (app.reviewReasons[0] || '')) });
       }
       else if (catById(catId).need(app)) skipped.push({ app: app, text: kindsOf(app).length ? 'Left to the hiring manager' : MISSING_TEXT[catId] || 'Skipped' });
     });

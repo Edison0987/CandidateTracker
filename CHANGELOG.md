@@ -74,6 +74,7 @@ Each entry says what I asked for, what changed, and how it was checked. Where a 
 | 63. Published as Pulse, with a temporary timer | 15 Dec | 119 |
 | 64. Please check, grouped by what is missing | 16 Dec | 119 |
 | 65. Recording timer removed | 16 Dec | 119 |
+| 66. Fixes from the review of section 64 | 16 Dec | 119 |
 
 ---
 
@@ -1329,3 +1330,19 @@ What was done:
 **Asked for:** "im done with the timer, feel free to remove it now".
 
 **What changed:** `index-timer.html` and `temp-timer.js` (section 63) are deleted, here and on the live site. **No change to Pulse itself:** `index.html` and `src/` never used them.
+
+## 66. Fixes from the review of section 64
+
+**Asked for:** fix the three findings in `qa/round5/second/section64/REVIEW.md` (grouped Please check, [decision 80](decisions.md)).
+
+**What changed:**
+- **1 (Medium), a missing email hid other problems:** every problem is now listed on its own, in its own group: a missing email or name, an unclear or very old date, an odd score, an unknown status. Before, a missing email hid the others until it was answered, and only one of the others was shown at a time. A status, date or score still waits when the candidate's rows disagree, because it depends on which row is picked.
+- **Counting:** "Please check (N)" counts a candidate once, also with several problems. The summary lists every answer given for one candidate.
+- **2 (Medium), a mistake hidden by a search:** when a save stops, Pulse goes to the first mistake: it clears the search, opens a folded group, scrolls to the box and puts the cursor in it. The message says who and what, for example "Finn Gray needs fixing. Date: after the report date." The other answers stay. Hiring managers works the same way. A corrected mistake is no longer marked.
+- **3 (Low), narrow screens:** up to 700 pixels wide, each candidate's answer is under their name, with no scrolling sideways, and the title of the group stays in view.
+
+**Not changed:** the rules, who is stuck and the emails.
+
+**Checked:** 119 tests pass. New browser script `tests/browser/section64.js`, 28 checks: a missing email together with each of the four other problems, answered either way round, reading the saved email; four problems on one candidate; mistakes behind a search and a folded group, on both screens; 420 pixels wide. The four earlier scripts pass (22, 29, 20 and 10), and QA2's nine cases for this screen were run again from a copy.
+
+**QA:** QA2 passed this build on 16 Dec ([review](qa/round5/second/section66/REVIEW.md)). **Still open (Low):** when an unknown status and other details of one candidate are answered together, Back shows only the status to change again. The other answers are kept and used; to change them, upload the file again.

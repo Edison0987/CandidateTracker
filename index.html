@@ -282,6 +282,21 @@
   .pc-tools { display: flex; gap: 8px 18px; flex-wrap: wrap; align-items: center; margin-top: 8px; color: var(--ink); }
   .pc-tools .fix-bulk { margin-left: 0; }
   .pc-also { font-size: 12px; color: var(--warn); margin-top: 2px; }
+  /* Narrow screens: each candidate's answer under their name, so nothing is off to the side (QA, 16 Dec). */
+  @media (max-width: 700px) {
+    .fix-table-wrap.att-wrap { max-height: none; overflow: visible; }
+    .att-table, .att-table tbody, .att-table tr, .att-table td { display: block; width: auto; }
+    .att-table > tbody:first-child > tr:first-child { display: none; }   /* the column names */
+    .att-table tr[data-key] { border-bottom: 1px solid var(--line); padding: 10px 8px; }
+    .att-table tr[data-key] td { border: 0; padding: 0; }
+    .att-table tr[data-key] td:nth-child(2), .att-table tr[data-key] td:nth-child(3) { display: inline; font-size: 13px; color: var(--muted); }
+    .att-table tr[data-key] td:nth-child(3)::before { content: "\00a0· "; }
+    .att-table .pc-cell { min-width: 0; margin-top: 8px; }
+    .att-table .att-edit { grid-template-columns: minmax(0, 1fr); }
+    .att-table .pc-title { position: sticky; top: 0; z-index: 1; }
+    .pc-group .pc-title td { position: static; }
+    .pc-tools .fix-bulk { flex-wrap: wrap; }
+  }
   .pc-why { font-size: 13px; margin-bottom: 6px; }
   .pc-label { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
   .send-nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
