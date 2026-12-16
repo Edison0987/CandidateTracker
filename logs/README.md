@@ -7,8 +7,8 @@ Copied from Claude Code's session store, and for the second QA reviewer from Cod
 | `da484f21-….jsonl` | Development agent: the main build, from 11 Dec 23:59 |
 | `97728997-….jsonl` | Independent QA agent: test rounds 1–5, and the round 3 fixes |
 | `abed3468-….jsonl` | Documentation agent: decision log, limitations, checklist, note draft |
-| `db3263d7-….jsonl` | Development agent, second session (14–15 Dec): project review, fewer steps in the fix window, guided tour, and everything up to the submission (decisions 54–77) |
-| `qa2-codex-01a2789e-….jsonl` | Second, independent QA reviewer ("QA2"), in Codex: round 5 and the rechecks, 15 Dec |
+| `db3263d7-….jsonl` | Development agent, second session (14–16 Dec): project review, fewer steps in the fix window, guided tour, and everything up to the submission (decisions 54–80) |
+| `qa2-codex-01a2789e-….jsonl` | Second, independent QA reviewer ("QA2"), in Codex: round 5 and the rechecks, 15–16 Dec |
 
 **Edits, for privacy only:**
 - The product owner's personal email address is replaced with `[email hidden]` everywhere it appeared, and its first part, on its own, with `[hidden]`. Every commit in this repository's history has the same edit.

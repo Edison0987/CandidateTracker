@@ -2,7 +2,9 @@
 
 **Revised on 14 Dec 2026 by the product owner.** This replaces the definition of done written before building (11 Dec, 23:51). That original is still in the git history: [done.md at commit 5bc093d](https://github.com/Edison0987/Pulse/blob/5bc093d/done.md).
 
-These are the targets for the next version of the tool. None of them has been checked yet. Each one says how it will be checked.
+These are the targets for the next version of the tool. Each one says how it will be checked.
+
+*Where they stand (16 Dec):* QA round 5 checked them on 15 Dec ([report, section 4 D](qa/round5/ROUND5-REPORT.md)). 2, 3, 4 and 9 passed. 5 and 6 failed, were fixed, and passed the recheck. 10 was met by copying the session logs again. **1, 7 and 8 are still open:** they need a first-time user. (The product owner, who knows the tool, timed Pulse on 16 Dec from upload to the last email prepared: 2:30 with sample.csv, and 3:41 with a messy file on a MacBook.)
 
 ## Revision acceptance criteria
 

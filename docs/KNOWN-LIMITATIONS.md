@@ -1,6 +1,6 @@
 # Known limitations
 
-What Pulse (called Stuck Candidates until 15 Dec 2026) does not do, or does not yet do correctly, as of **15 Dec 2026, evening (UTC+8)**. The build is the one listed in [SUBMISSION-CHECKLIST.md](SUBMISSION-CHECKLIST.md) (CHANGELOG §0–63, 119 tests). It is **online** since 15 Dec 23:51 (commit `72136f8`). This replaces the version written for §56 earlier that evening.
+What Pulse (called Stuck Candidates until 15 Dec 2026) does not do, or does not yet do correctly, as of **16 Dec 2026, 14:50 (UTC+8)**. The build is the one listed in [SUBMISSION-CHECKLIST.md](SUBMISSION-CHECKLIST.md) (CHANGELOG §0–66, 119 tests). It is **online** since 16 Dec 14:41 (commit `8896cd6`).
 
 The limitations fall into four groups:
 1. Limits that come from the export itself.
@@ -8,7 +8,7 @@ The limitations fall into four groups:
 3. Defects found by independent QA that are still open.
 4. Things not verified, or only partly.
 
-> **Independent testing:** QA round 4 covered CHANGELOG §26–34 and then checked the §35 fixes. **Round 5 (15 Dec) covered §36–56**, by two QA agents working separately ([report](../qa/round5/ROUND5-REPORT.md), [second report](../qa/round5/second/ROUND5-REPORT.md)). The second one then rechecked each round of fixes (§57, §58, §59) and **approved the §60 build** ([review](../qa/round5/second/section60/REVIEW.md)). It also **passed the renamed build (§62)** ([review](../qa/round5/second/pulse/REVIEW.md)). The documentation agent ran `npm test` (119 of 119) and the development agent's three browser scripts (59 of 59 checks) on it, and walked through it in headless Chrome: no errors in the page.
+> **Independent testing:** QA round 4 covered CHANGELOG §26–34 and then checked the §35 fixes. **Round 5 (15 Dec) covered §36–56**, by two QA agents working separately ([report](../qa/round5/ROUND5-REPORT.md), [second report](../qa/round5/second/ROUND5-REPORT.md)). The second one then rechecked each round of fixes (§57, §58, §59) and **approved the §60 build** ([review](../qa/round5/second/section60/REVIEW.md)). It also **passed the renamed build (§62)** ([review](../qa/round5/second/pulse/REVIEW.md)). On 16 Dec it checked the grouped Please check screen (§64, [review](../qa/round5/second/section64/REVIEW.md)), and **passed the fixes, which are the current build** (§66, [review](../qa/round5/second/section66/REVIEW.md)), with one Low finding left (§66 below). The documentation agent ran `npm test` (119 of 119) and the five browser scripts (109 of 109 checks) on the current build, and walked through it in headless Chrome: no errors in the page.
 
 ---
 
@@ -57,13 +57,14 @@ Sources: [round 5](../qa/round5/ROUND5-REPORT.md) (which re-checked the older on
 
 | # | What happens | Status now |
 |---|---|---|
+| §66 (QA2) | If an unknown status and other details of the same candidate are answered together, **Back** shows only the status to change again. The other answers are kept and used; to change them, upload the file again. | Open (QA2, 16 Dec) |
 | R5-8, R3-5 | Deleting every row is a dead end: Back opens an empty, broken Hiring managers screen. Start again or a new upload recovers. | Open (QA round 5) |
 | R5-9 | **Undo** on one corrected typo undoes it for everyone with that spelling, and the button doesn't say so. It only causes extra questions, never a wrong email. | Open (QA round 5; the button is unchanged in `app.js`) |
 | R5-10 | When a typed email joins two rows, "What you changed" can show the other row's date. The email is right. | Open (QA round 5) |
 | R5-12 | If the newest row has a blank status, it is used over an older row that has one, so the manager is asked for a status the file contains. | Still there (re-run by the documentation agent on the current build) |
 | R5-13 | A "Total" row at the end of the export becomes a stuck candidate called "Total", with no manager. | Still there (same check) |
 | R5-15 | The step numbers count different things: on the sample, Hiring managers shows 12 (10 candidates + 2 email addresses), then 10 on its own screen. | Still there (seen in the same walk-through) |
-| R5-16 | 12,000 rows with thousands of problems: 2 to 5 seconds on some screens. The normal 12,000-row file stays under 0.9 s a step. | Open (QA round 5) |
+| R5-16 | 12,000 rows with thousands of problems: 2 to 5 seconds on some screens. The normal 12,000-row file stays under 0.9 s a step. | Open (QA round 5). The development agent measured about 1.5 s for the screen with the boxes after §64 |
 | R4-7 (part) | A manager written only in lower or upper case ("dana wu") is greeted "Hi dana,". (Job spellings across the file were fixed in §36.) | Open; a decision for the product owner (QA question 4) |
 | R4-10 | Duplicate rows with the date written two ways (`12 Nov 2026` and `11/12/2026`), in a file that doesn't show its date style, are not merged: the manager is told the records disagree, though they don't. | Open (QA round 5) |
 | N8 | A placeholder job title (`TBD`) stops duplicate rows being detected: two identical rows are listed twice. | Still there (documentation agent, current build) |
@@ -84,20 +85,22 @@ Also cosmetic: the stray-quote warning says "1 line of the file were swallowed",
 
 ## 4. Not verified, or only partly
 
-- **The live page.** Its four tool files are identical to the ones QA passed (documentation agent, 15 Dec, 23:57), and the development agent ran the sample file through the live timer copy without errors (§63). QA has not tested the live page.
+- **The live page.** Its files are identical to the ones QA2 passed (checked by the documentation agent, 16 Dec, 14:48), and the development agent reports all 28 checks for §66 passing on it. QA has not tested the live page.
+- **Just after an update, a browser can still run its saved copy of the old version.** The product owner saw this on 16 Dec: the browser may reuse a saved file for about 10 minutes. Ctrl+Shift+R (Cmd+Shift+R on a Mac) loads the new one.
 - **The browser's own folder window and permission message** (§54). An automatic test can't click them. Also not checked: whether Chrome remembers the folder when the page is opened from disk.
 - **The window and the tour have no automated tests.** `npm test` covers the rules, the email, the picture and the PDF. Everything on screen was checked by hand or by scripts outside `npm test` (`tests/browser/` and `qa/`), which need Chrome and are run by hand.
 - **A first-time user.** Criteria 1, 7 and 8 of [done.md](../done.md) need a person who has never used the tool, timed, with only the one-page guide. Not done yet.
-- **Sending a real email.** The product owner sent one through Gmail on 13 Dec, 10:41, before the on-screen Gmail guide existed. Nobody has opened a ready-email file in Outlook desktop or Apple Mail, or tried the current Gmail guide on a real screen.
-- **Other browsers:** all agent and QA browser checks used Chrome on Windows. The product owner tested an **earlier version** by hand in Chrome on a MacBook and in Microsoft Edge on Windows (reported 14 Dec 20:45, before the 3-step window; Loom links in the README); the agents have not checked those runs. **The current version has not been tested on a Mac or in Edge** (a MacBook test is planned, §63). Firefox and Safari have not been tested.
+- **Sending a real email.** The product owner sent one through Gmail on 13 Dec, 10:41, before the on-screen Gmail guide existed. Nobody has opened a ready-email file in Outlook desktop or Apple Mail, and no delivered email from the current version is recorded. (The product owner's recordings of 16 Dec show the Gmail route.)
+- **Other browsers:** all agent and QA browser checks used Chrome on Windows. The product owner ran Pulse by hand in Chrome on a MacBook (16 Dec, 00:55, before the fixes of §66) and an **earlier version** in Microsoft Edge on Windows (14 Dec, before the 3-step window). Pulse itself has not been tested in Edge. Firefox and Safari have not been tested.
 - **Setup time:** the product owner tried the README and said it was well under 10 minutes. It's not recorded whether that was on a separate, clean computer. The online page needs no setup at all.
 - **Accessibility and multiple tabs:** keyboard-only use, screen readers, and two tabs at once.
 - **Real Discovered exports.** Testing used the sample, made-up files, and the product owner's own test files (`data/owner-tests/`). No real export has been tried.
 - **What has been verified:**
-  - `npm test`: 119 of 119 pass, and `tests/browser/` 59 of 59 checks (documentation agent, 15 Dec, 23:35, on the current build).
+  - `npm test`: 119 of 119 pass, and `tests/browser/` 109 of 109 checks (documentation agent, 16 Dec, 14:48, on the current build).
+  - The product owner tried the §66 build by hand on 16 Dec: "i checked it and it looks good".
   - Counts from `src/core.js` at 1 Dec 2026, with the page's own settings (same check): `sample.csv` 29 stuck, 0 to check, 11 on track, 4 finished; `messy.csv` 16, 4, 3, 1; both 100-row files 62, 2, 18, 9 (at 15 Dec: 80, 2, 0, 9); the 30-row file 18, 0, 9, 3. These are the numbers in the second QA's table too.
   - `src/core.js` reads the 12,000-row file in about 0.5 s in Node (same check).
   - QA's checks, in `qa/round5/` and earlier rounds. In round 5, QA wrote its own version of the rules, sharing no code with the tool; the two agreed on 8 files and 1,000 random ones, apart from a few differences explained in the report.
-  - The development agent's own Chrome checks, as reported in CHANGELOG §35–62.
-  - The documentation agent's walk-through of the current build in headless Chrome (15 Dec, evening), with `data/sample.csv`, `tests/fixtures/messy.csv` and `data/owner-tests/messy-100-records.csv`: the tour on the first three screens, both choices on Please check, a typed date, the screen for what only the office can fix, Clashing details, Hiring managers, the summary with the red bar, Send by Gmail and by Copy, the folder question, "Almost done", "You have completed the process", Start again (both answers), Send again after adding candidates, and Continue. No errors in the page.
+  - The development agent's own Chrome checks, as reported in CHANGELOG §35–66.
+  - The documentation agent's walk-through of the current build in headless Chrome (16 Dec, about 14:40), with `data/sample.csv`, `tests/fixtures/messy.csv` and `data/owner-tests/messy-100-records.csv`: the tour on the first three screens, both choices on Please check, a typed date, the screen for what only the office can fix, Clashing details, Hiring managers, the summary with the red bar, Send by Gmail and by Copy, the folder question, "Almost done", "You have completed the process", Start again (both answers), Send again after adding candidates, and Continue. No errors in the page.
   - The three files in `data/owner-tests/` are read without errors by `src/core.js` in Node (documentation agent, 14 Dec, evening).
