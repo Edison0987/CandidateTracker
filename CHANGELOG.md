@@ -73,6 +73,7 @@ Each entry says what I asked for, what changed, and how it was checked. Where a 
 | 62. New name: Pulse | 15 Dec | 119 |
 | 63. Published as Pulse, with a temporary timer | 15 Dec | 119 |
 | 64. Please check, grouped by what is missing | 16 Dec | 119 |
+| 65. Recording timer removed | 16 Dec | 119 |
 
 ---
 
@@ -1322,3 +1323,9 @@ What was done:
 **Not changed:** the rules, who is stuck, the emails, and what each answer does.
 
 **Checked:** 119 tests pass. New browser script `tests/browser/groups.js`, 22 checks (the owner's 100 rows, `messy.csv`, two problems on one candidate, only some kinds chosen); the three earlier scripts pass (29, 20 and 10). With 12,000 rows and 3,691 boxes the screen shows in about 1.5 seconds.
+
+## 65. Recording timer removed
+
+**Asked for:** "im done with the timer, feel free to remove it now".
+
+**What changed:** `index-timer.html` and `temp-timer.js` (section 63) are deleted, here and on the live site. **No change to Pulse itself:** `index.html` and `src/` never used them.
